@@ -12,11 +12,11 @@ const festDate = new Date(SITE.eventDate).toLocaleDateString('en-IN', {
 // Edit the questions and answers here. Answers may contain links to other pages.
 const FAQ = [
   ['What is Tremor?',
-    <>Tremor is the flagship annual intercollegiate fest of the BMS department at {SITE.college}, Mumbai, with management, cultural and sports events. See the <PageLink to="/archive">archive</PageLink> for past seasons.</>],
+    <>Tremor is the flagship Annual Intercollege fest started the BMS Department now an IPDP initiative at K.P.B. Hinduja College of Commerce See the <PageLink to="/archive">archive</PageLink> for past seasons.</>],
   [`When and where is ${SITE.festName} ${SITE.edition}?`,
     <>Season 9 · ECLIPSE begins on {festDate} at {SITE.college}, {SITE.address.replace(/,\s*$/, '')}. The full schedule will be on the <PageLink to="/events">Events</PageLink> page.</>],
   ['Who can take part?',
-    <>Students of any college can take part. Students register through their college’s contingent, managed by the college’s two representatives, the CL and the ACL.</>],
+    <>Students of any college can take part. Students register through their college’s contingent, and through their college's contingent code which is assigned, or PRNC registrations.</>],
   ['How do I register for an event?',
     <>Your college’s CL or ACL <Link to="/signin">signs in to the college portal</Link>, adds each student and registers them for events. If you are a student, contact your college’s CL.</>],
   ['What is a CC code and how do we get one?',

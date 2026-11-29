@@ -8,8 +8,8 @@ export const SITE = {
   url: 'https://tremor.in',
   ogImage: '/images/og-image.png', // for social media sharing
   eventDate: '2027-01-03T01:00:00+05:30',       // countdown target
-  contactEmail: 'tremortech09@gmail.com',
-  contactPhone: '99494 20780',
+  contactEmail: 'tremor@hindujacollege.com',
+  contactPhone: '+91 99494 20780',
   // PR HOD and Events HOD (shown on the Contact page for student / event queries)
   eventsPhone: '+91 94288 64245',
   // Sponsorship enquiries (shown on the Contact page when "Sponsors" is selected)
