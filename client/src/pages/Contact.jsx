@@ -86,7 +86,7 @@ export default function Contact() {
 
           <TiltCard className="glass">
             <h3>Direct</h3>
-            <p className="muted"><a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a><br />{SITE.contactPhone}</p>
+            <p className="muted"><a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
             <p className="muted small">{SITE.college}, {SITE.address}</p>
           </TiltCard>
         </div>
