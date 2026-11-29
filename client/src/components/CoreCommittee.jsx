@@ -102,8 +102,8 @@ const DEPARTMENT_LIST = [
         'This line became the starting point for Tremor Season 9.',
         'Hi, I’m Adidev Singh, Co-Chairperson of Tremor Season 9. Being here is deeply emotional for me. I’ve been part of Tremor since Season 7, and stepping into this role feels like a dream I’ve carried with me for a long time.',
         'For this season, I wanted to create a world where everyone feels free to express themselves, comfortable in their own skin, and welcomed just as they are. The idea of rebirth and liberation became our guiding vision, with the visual spectacle of Beyoncé’s 2023 Renaissance World Tour serving as one of its inspirations.',
-        'Beyoncé’s music has always reminded me to keep moving forward. Life brings moments that do not define the ending. A new dawn can follow, a chance to begin again, and discover yourself. That feeling of hope, freedom, and renewal is at the heart of Tremor Season 9.'
-      ], '“It’s a new birth. I hope you feel liberated, but the renaissance is not over.”')
+        'RENAISSANCE has always reminded me to keep moving forward. Life brings moments that do not define the ending. A new dawn can follow, a chance to begin again, and discover yourself. That feeling of hope, freedom, and renewal is at the heart of Tremor Season 9.'
+      ], '“It’s a new birth. I hope you feel liberated, but the RENAISSANCE is not over.”')
     ]
   },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
