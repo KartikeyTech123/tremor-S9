@@ -31,7 +31,7 @@ const person = (role, name = 'Name', email = '', photo = '', bio = '', quote = '
 
 const WINGS = [
   { id: 'lead', name: 'Leadership', note: 'Faculty mentors, CP & Co-CP steering the vision' },
-  { id: 'dept', name: 'The Architects', note: 'Events, Public Relations, Technical & Production, Media, Creative and every team that runs the fest' }
+  { id: 'dept', name: 'The Architects', note: 'Events, Media & Cinema, Technicals & Productions, Public Relations and every team that runs the fest' }
 ];
 
 const twoHods = () => [person('HOD'), person('HOD')];
@@ -108,16 +108,20 @@ const DEPARTMENT_LIST = [
   },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
     lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.' },
+  { wing: 'dept', id: 'media', tab: 'Media & Cinema', title: 'Media and Cinema',
+    lead: 'Visual storytellers —', desc: 'capturing Tremor S9 through photography, video, and cinema.' },
+  { wing: 'dept', id: 'technicals', tab: 'Technicals & Productions', title: 'Technicals and Productions',
+    lead: 'Engine behind the scenes —', desc: 'running the sound, lights, stage production and technical setup for every event of the fest.' },
   { wing: 'dept', id: 'pr', tab: 'Public Relations', title: 'Public Relations',
     lead: 'The public voice of Tremor S9 —', desc: 'driving inter-college outreach, press relations, and festival buzz.' },
-  { wing: 'dept', id: 'technicals', tab: 'Technical & Production', title: 'Technical and Production',
-    lead: 'Engine behind the scenes —', desc: 'running the sound, lights, stage production and technical setup for every event of the fest.' },
-  { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
-    lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.' },
   { wing: 'dept', id: 'marketing', tab: 'Marketing & Finance', title: 'Marketing and Finance',
     lead: 'Powering growth and discipline —', desc: 'securing sponsors, leading promotions, and managing the budget.' },
-  { wing: 'dept', id: 'executions', tab: 'Executions', title: 'Executions',
+  { wing: 'dept', id: 'creative', tab: 'Creatives & Design', title: 'Creatives and Design',
+    lead: 'Visual identity architects —', desc: 'crafting stage backdrops, brand collateral, and aesthetic installations across Tremor S9.' },
+  { wing: 'dept', id: 'executions', tab: 'Execution & Operations', title: 'Execution and Operations',
     lead: 'Showtime operators —', desc: 'turning plans into seamless live ground logistics across the fest.' },
+  { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
+    lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.' },
   {
     wing: 'dept',
     id: 'web',
@@ -127,11 +131,7 @@ const DEPARTMENT_LIST = [
     desc: 'coding the features, designing every screen, and making Tremor S9 easy to find on search.',
     complete: true, // these four roles are the whole team, so no "coming soon" panel
     people: [person('Developer'), person('UI/UX'), person('UI/UX'), person('SEO')]
-  },
-  { wing: 'dept', id: 'media', tab: 'Media & Cinema', title: 'Media and Cinema',
-    lead: 'Visual storytellers —', desc: 'capturing Tremor S9 through photography, video, and cinema.' },
-  { wing: 'dept', id: 'creative', tab: 'Creative & Designs', title: 'Creative and Designs',
-    lead: 'Visual identity architects —', desc: 'crafting stage backdrops, brand collateral, and aesthetic installations across Tremor S9.' }
+  }
 ];
 
 const DEPARTMENTS = DEPARTMENT_LIST.map((d) => ({ kind: 'team', ...d, people: d.people || twoHods() }));
