@@ -1,0 +1,526 @@
+// server/src/routes/college.js
+// CL / ACL portal. Mounted at /api/college. Nothing here touches staff sessions.
+//
+// Sign-in (no session needed):
+//   GET  /auth/me          current CL / ACL, or { account: null }
+//   POST /auth/register    { role: "cl"|"acl", cc_code, college_name, email, phone, password }
+//                          needs a CC code uploaded by the CP; each code allows one CL + one ACL
+//   POST /auth/login       { email, password }
+//   POST /auth/logout
+//
+// Portal (CL or ACL of a college; both have the same access):
+//   GET    /overview                              counts + every event with this college's count
+//   GET    /students                              this college's students and their events
+//   POST   /students                              add  (multipart form) full_name, phone, email,
+//                                                 department, year, age + files "aadhaar" and "college_id"
+//   PUT    /students/:id                          edit (same fields; attach a file only to replace it)
+//   GET    /students/:id/docs/:kind               view the student's aadhaar / college_id file
+//   DELETE /students/:id
+//   POST   /students/:id/registrations            { event_id }
+//   DELETE /students/:id/registrations/:eventId
+//   POST   /registrations/bulk                    { event_id, student_ids: [..] }
+//   GET    /export.xlsx                           this college's Excel file
+
+import express from 'express';
+import { one, many, exec, pool, ACCOUNT_ROLES } from '../db.js';
+import {
+  httpError, wrap, exposeErrors, intId, refId, cleanEmail, cleanParticipant, text
+} from '../contingentShared.js';
+import {
+  requireCollege, sessionAccount, publicAccount, findAccountByEmail, passwordMatches, hashPassword,
+  setSessionCookie, clearSessionCookie, revokeSessions, loginGuard
+} from '../collegeSession.js';
+import { write, alert } from '../tracking.js';
+import { sendRegistrationsExcel } from '../exportRegistrations.js';
+import { getSignupMode, nextCcCode } from '../signupMode.js';
+import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
+
+const router = express.Router();
+
+// Responses here contain personal data: never cache them.
+router.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+// ---------------- sign-in ----------------
+
+router.get(
+  '/auth/me',
+  wrap(async (req, res) => {
+    const acc = await sessionAccount(req);
+    if (!acc) {
+      if (req.cookies?.tremor_college) clearSessionCookie(res);
+      return res.json({ account: null });
+    }
+    res.json({ ...publicAccount(acc), mode: await getSignupMode() });
+  })
+);
+
+// Public: tells the sign-in page whether to ask for a CC code ("classic") or not ("temporary").
+router.get(
+  '/auth/mode',
+  wrap(async (req, res) => {
+    res.json({ mode: await getSignupMode() });
+  })
+);
+
+router.post(
+  '/auth/login',
+  wrap(async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rawEmail = String(req.body?.email ?? '');
+    const password = String(req.body?.password ?? '');
+    if (!rawEmail.trim() || !password || password.length > 128 || rawEmail.length > 254) {
+      throw httpError(400, 'Enter your email and password.');
+    }
+    let email;
+    try {
+      email = cleanEmail(rawEmail, { required: true });
+    } catch {
+      throw httpError(401, 'Invalid email or password.');
+    }
+
+    const wait = loginGuard.lockedMinutes(email, ip);
+    if (wait) {
+      write({ req, status: 429, event: 'login_blocked', target: `college:${email}` });
+      throw httpError(429, `Too many wrong attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`);
+    }
+
+    const acc = await findAccountByEmail(email);
+    const ok = await passwordMatches(password, acc?.password_hash);
+    if (!acc || !ok) {
+      const { emailLocked, ipLocked } = loginGuard.failed(email, ip);
+      // "login_failed" / "login_blocked" are the names your Analytics tab already counts
+      write({ req, status: 401, event: 'login_failed', target: `college:${email}` });
+      if (emailLocked) alert('College login locked after 5 wrong passwords', ip, email);
+      if (ipLocked) alert('College login: 30 failed attempts from one IP', ip, email);
+      throw httpError(401, 'Invalid email or password.');
+    }
+
+    loginGuard.succeeded(email);
+    await exec(`UPDATE college_accounts SET last_login_at = now() WHERE id = $1`, [acc.id]);
+    setSessionCookie(res, acc);
+    req.account = { id: acc.id, role: acc.role }; // so the activity log shows college_cl / college_acl
+    write({ req, event: 'login_success', target: `${acc.role}:${acc.college_name}` });
+    res.json(publicAccount(acc));
+  })
+);
+
+// ---- temporary mode: no CC code is asked; the college gets the next one in order ----
+// The college is found by its name. If the other leader (CL or ACL) of the same college has already
+// registered, this person joins that college and sees the same CC code. A third login is refused.
+async function registerTemporary(req, res, role) {
+  const collegeName = text(req.body?.college_name, 150);
+  if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
+  const email = cleanEmail(req.body?.email, { required: true });
+  const phone = cleanPhone(req.body?.phone);
+  const password = String(req.body?.password ?? '');
+  if (password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8 to 128 characters.');
+  if (await one(`SELECT id FROM users WHERE lower(email) = $1`, [email]) ||
+      await one(`SELECT id FROM college_accounts WHERE lower(email) = $1`, [email])) {
+    throw httpError(409, 'This email is already registered. Sign in instead.');
+  }
+  const hash = await hashPassword(password);
+
+  const client = await pool.connect();
+  let accountId;
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(740211)`); // one registration at a time
+    const all = (await client.query(`SELECT id, name, cc_code FROM colleges`)).rows;
+    let college = all.find((c) => norm(c.name) === norm(collegeName));
+    if (!college) {
+      const code = await nextCcCode(client);
+      college = (await client.query(
+        `INSERT INTO colleges (cc_code, name) VALUES ($1, $2) RETURNING id, name, cc_code`, [code, collegeName]
+      )).rows[0];
+    } else if (!college.cc_code) {
+      const code = await nextCcCode(client);
+      await client.query(`UPDATE colleges SET cc_code = $1 WHERE id = $2`, [code, college.id]);
+    }
+    const taken = (await client.query(`SELECT role FROM college_accounts WHERE college_id = $1`, [college.id])).rows;
+    if (taken.length >= 2) throw httpError(409, 'This college already has a CL and an ACL. Contact Team Tremor if this is a mistake.');
+    if (taken.some((t) => t.role === role)) {
+      throw httpError(409, `A ${role.toUpperCase()} has already registered for this college.${role === 'cl' ? ' Register as ACL instead.' : ' Register as CL instead.'}`);
+    }
+    const nameFromEmail = email.split('@')[0].slice(0, 100);
+    const ins = await client.query(
+      `INSERT INTO college_accounts (college_id, role, name, email, phone, password_hash)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [college.id, role, nameFromEmail, email, phone, hash]
+    );
+    accountId = ins.rows[0].id;
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const acc = await findAccountByEmail(email);
+  setSessionCookie(res, acc);
+  req.account = { id: accountId, role };
+  write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name} (${acc.college_cc_code})` });
+  res.status(201).json({ ...publicAccount(acc), mode: 'temporary', congratulations: true });
+}
+
+// ---- registration with a CC code ----
+// An unknown code gets its own message so real users know to re-check it; the college name of an
+// existing code is never shown to anyone who doesn't already know it.
+const norm = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// CL / ACL phone number: required, digits only (spaces and dashes are removed), optional + at the start.
+function cleanPhone(v) {
+  const phone = text(v, 20).replace(/[\s-]/g, '');
+  if (!/^\+?[0-9]{10,15}$/.test(phone)) throw httpError(400, 'Enter a valid phone number (10 to 15 digits, optional + at the start).');
+  return phone;
+}
+
+router.post(
+  '/auth/register',
+  wrap(async (req, res) => {
+    const role = String(req.body?.role || '').toLowerCase();
+    if (!ACCOUNT_ROLES.includes(role)) throw httpError(400, 'Choose CL or ACL.');
+    if ((await getSignupMode()) === 'temporary') return registerTemporary(req, res, role);
+    const code = text(req.body?.cc_code, 12).toUpperCase().replace(/\s+/g, '');
+    if (!code) throw httpError(400, 'Enter your CC code.');
+    const collegeName = text(req.body?.college_name, 150);
+    if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
+    const email = cleanEmail(req.body?.email, { required: true });
+    const phone = cleanPhone(req.body?.phone);
+    const password = String(req.body?.password ?? '');
+    if (password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8 to 128 characters.');
+
+    const known = await one(`SELECT code FROM cc_codes WHERE code = $1`, [code]);
+    if (!known) {
+      write({ req, status: 400, event: 'register_failed', target: 'college:bad-cc-code' });
+      throw httpError(400, 'This CC code is not valid. Check it with Team Tremor.');
+    }
+    if (await one(`SELECT id FROM users WHERE lower(email) = $1`, [email]) ||
+        await one(`SELECT id FROM college_accounts WHERE lower(email) = $1`, [email])) {
+      throw httpError(409, 'This email is already registered. Sign in instead.');
+    }
+    const hash = await hashPassword(password);
+
+    // One transaction, and the code row is locked, so two people can't take the last place together.
+    const client = await pool.connect();
+    let accountId;
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT code FROM cc_codes WHERE code = $1 FOR UPDATE`, [code]);
+      let college = (await client.query(`SELECT id, name FROM colleges WHERE upper(cc_code) = $1`, [code])).rows[0];
+      if (!college) {
+        const nameTaken = (await client.query(`SELECT 1 FROM colleges WHERE lower(name) = lower($1)`, [collegeName])).rows[0];
+        if (nameTaken) throw httpError(409, 'A college with this name is already registered with another CC code. Contact Team Tremor.');
+        college = (await client.query(
+          `INSERT INTO colleges (cc_code, name) VALUES ($1, $2) RETURNING id, name`, [code, collegeName]
+        )).rows[0];
+      } else if (norm(college.name) !== norm(collegeName)) {
+        throw httpError(400, 'The college name does not match the one this CC code was registered with.');
+      }
+      const taken = (await client.query(`SELECT role FROM college_accounts WHERE college_id = $1`, [college.id])).rows;
+      if (taken.length >= 2) throw httpError(409, 'This CC code already has two logins (CL and ACL). No more can be added.');
+      if (taken.some((t) => t.role === role)) {
+        throw httpError(409, `A ${role.toUpperCase()} has already registered with this CC code.${role === 'cl' ? ' Register as ACL instead.' : ' Register as CL instead.'}`);
+      }
+      const nameFromEmail = email.split('@')[0].slice(0, 100);
+      const ins = await client.query(
+        `INSERT INTO college_accounts (college_id, role, name, email, phone, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [college.id, role, nameFromEmail, email, phone, hash]
+      );
+      accountId = ins.rows[0].id;
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const acc = await findAccountByEmail(email);
+    setSessionCookie(res, acc); // signed in straight away; the portal is the same one as before
+    req.account = { id: accountId, role };
+    write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name}` });
+    res.status(201).json(publicAccount(acc));
+  })
+);
+
+router.post(
+  '/auth/logout',
+  wrap(async (req, res) => {
+    const acc = await sessionAccount(req);
+    if (acc) {
+      await revokeSessions(acc.id); // ends this session everywhere, not just this browser
+      req.account = { id: acc.id, role: acc.role };
+      write({ req, event: 'logout', target: `${acc.role}:${acc.college_name}` });
+    }
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  })
+);
+
+// ---------------- portal (signed-in CL / ACL only) ----------------
+
+router.use(requireCollege);
+
+// Temporary mode: the portal (students, events, documents, Excel) is paused. Nothing is deleted;
+// it comes back as soon as staff switch back to "classic".
+router.use(
+  wrap(async (req, res, next) => {
+    if ((await getSignupMode()) === 'temporary') {
+      throw httpError(423, 'The contingent portal is paused for now. Your registration and CC code are saved.');
+    }
+    next();
+  })
+);
+
+async function ownStudent(req) {
+  const id = intId(req.params.id, 'student');
+  const row = await one(
+    `SELECT id, full_name FROM participants WHERE id = $1 AND college_id = $2`,
+    [id, req.college.id]
+  );
+  if (!row) throw httpError(404, 'Student not found.');
+  return row;
+}
+
+async function openEvent(eventIdRaw) {
+  const eventId = refId(eventIdRaw, 'event');
+  const event = await one(`SELECT id, name, status FROM events WHERE id = $1`, [eventId]);
+  if (!event) throw httpError(404, 'Event not found.');
+  if (event.status !== 'open') throw httpError(409, `Registrations for ${event.name} are not open.`);
+  return event;
+}
+
+router.get(
+  '/overview',
+  wrap(async (req, res) => {
+    const totals = await one(
+      `SELECT
+         (SELECT count(*)::int FROM participants WHERE college_id = $1) AS students,
+         (SELECT count(*)::int
+            FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
+           WHERE p.college_id = $1) AS registrations,
+         (SELECT count(DISTINCT r.participant_id)::int
+            FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
+           WHERE p.college_id = $1) AS students_in_events,
+         (SELECT count(DISTINCT r.event_id)::int
+            FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
+           WHERE p.college_id = $1) AS events_entered`,
+      [req.college.id]
+    );
+    const events = await many(
+      `SELECT e.id, e.name, e.category, e.event_date, e.status,
+              count(p.id)::int AS registered
+         FROM events e
+         LEFT JOIN participant_registrations r ON r.event_id = e.id
+         LEFT JOIN participants p ON p.id = r.participant_id AND p.college_id = $1
+        GROUP BY e.id
+        ORDER BY e.event_date NULLS LAST, e.name`,
+      [req.college.id]
+    );
+    res.json({
+      ...publicAccountFromReq(req),
+      totals,
+      events
+    });
+  })
+);
+
+function publicAccountFromReq(req) {
+  return { account: req.account, college: req.college };
+}
+
+router.get(
+  '/students',
+  wrap(async (req, res) => {
+    const rows = await many(
+      `SELECT p.id, p.full_name, p.phone, p.email, p.department, p.year, p.age, p.created_at,
+              ${DOC_COLUMNS_SQL},
+              COALESCE(
+                json_agg(
+                  json_build_object('event_id', r.event_id, 'event_name', e.name)
+                  ORDER BY e.name
+                ) FILTER (WHERE r.id IS NOT NULL),
+                '[]'
+              ) AS registrations
+         FROM participants p
+         LEFT JOIN participant_registrations r ON r.participant_id = p.id
+         LEFT JOIN events e ON e.id = r.event_id
+        WHERE p.college_id = $1
+        GROUP BY p.id
+        ORDER BY p.full_name`,
+      [req.college.id]
+    );
+    res.json(rows);
+  })
+);
+
+async function assertPhoneFree(collegeId, phone, exceptId = null) {
+  if (!phone) return;
+  const dup = await one(
+    `SELECT id FROM participants WHERE college_id = $1 AND phone = $2 AND ($3::int IS NULL OR id <> $3::int)`,
+    [collegeId, phone, exceptId]
+  );
+  if (dup) throw httpError(409, 'A student with this phone number is already in your list.');
+}
+
+router.post(
+  '/students',
+  docUpload,
+  wrap(async (req, res) => {
+    try {
+      const d = cleanParticipant(req.body);
+      const docs = uploadedDocs(req, { required: true });
+      await assertPhoneFree(req.college.id, d.phone);
+      const row = await one(
+        `INSERT INTO participants
+           (college_id, full_name, phone, email, department, year, age, added_by, aadhaar_file, college_id_file)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id`,
+        [req.college.id, d.full_name, d.phone, d.email, d.department, d.year, d.age, req.account.id,
+          docs.aadhaar, docs.college_id]
+      );
+      res.status(201).json({ id: row.id });
+    } catch (err) {
+      removeUploaded(req); // never keep files for a student that was not saved
+      throw err;
+    }
+  })
+);
+
+router.put(
+  '/students/:id',
+  docUpload,
+  wrap(async (req, res) => {
+    try {
+      const student = await ownStudent(req);
+      const d = cleanParticipant(req.body);
+      const docs = uploadedDocs(req);
+      await assertPhoneFree(req.college.id, d.phone, student.id);
+      const old = await one(
+        `SELECT aadhaar_file, college_id_file FROM participants WHERE id = $1 AND college_id = $2`,
+        [student.id, req.college.id]
+      );
+      await exec(
+        `UPDATE participants
+            SET full_name = $1, phone = $2, email = $3, department = $4, year = $5, age = $6,
+                aadhaar_file = COALESCE($9, aadhaar_file),
+                college_id_file = COALESCE($10, college_id_file),
+                updated_at = now()
+          WHERE id = $7 AND college_id = $8`,
+        [d.full_name, d.phone, d.email, d.department, d.year, d.age, student.id, req.college.id,
+          docs.aadhaar || null, docs.college_id || null]
+      );
+      // Remove the files that were replaced
+      if (docs.aadhaar) removeDoc(old?.aadhaar_file);
+      if (docs.college_id) removeDoc(old?.college_id_file);
+      res.json({ ok: true });
+    } catch (err) {
+      removeUploaded(req);
+      throw err;
+    }
+  })
+);
+
+router.get(
+  '/students/:id/docs/:kind',
+  wrap(async (req, res) => {
+    const kind = docKind(req.params.kind);
+    const student = await ownStudent(req);
+    const row = await one(
+      `SELECT ${DOC_KINDS[kind].column} AS file FROM participants WHERE id = $1 AND college_id = $2`,
+      [student.id, req.college.id]
+    );
+    write({ req, event: 'doc_view', target: `${kind}: student ${student.id}` });
+    sendDoc(res, row?.file, `${student.full_name}-${kind}`);
+  })
+);
+
+router.delete(
+  '/students/:id',
+  wrap(async (req, res) => {
+    const student = await ownStudent(req);
+    const gone = await one(
+      `DELETE FROM participants WHERE id = $1 AND college_id = $2 RETURNING aadhaar_file, college_id_file`,
+      [student.id, req.college.id]
+    );
+    removeDoc(gone?.aadhaar_file);
+    removeDoc(gone?.college_id_file);
+    res.json({ ok: true });
+  })
+);
+
+router.post(
+  '/students/:id/registrations',
+  wrap(async (req, res) => {
+    const student = await ownStudent(req);
+    const event = await openEvent(req.body?.event_id);
+    const row = await one(
+      `INSERT INTO participant_registrations (participant_id, event_id, added_by)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (participant_id, event_id) DO NOTHING
+       RETURNING id`,
+      [student.id, event.id, req.account.id]
+    );
+    if (!row) throw httpError(409, `${student.full_name} is already registered for ${event.name}.`);
+    res.status(201).json({ id: row.id });
+  })
+);
+
+router.delete(
+  '/students/:id/registrations/:eventId',
+  wrap(async (req, res) => {
+    const student = await ownStudent(req);
+    const eventId = refId(req.params.eventId, 'event');
+    const event = await one(`SELECT name, status FROM events WHERE id = $1`, [eventId]);
+    if (event && event.status === 'closed') {
+      throw httpError(409, `${event.name} is closed. Contact the organising committee to make changes.`);
+    }
+    await exec(
+      `DELETE FROM participant_registrations WHERE participant_id = $1 AND event_id = $2`,
+      [student.id, eventId]
+    );
+    res.json({ ok: true });
+  })
+);
+
+router.post(
+  '/registrations/bulk',
+  wrap(async (req, res) => {
+    const raw = Array.isArray(req.body?.student_ids) ? req.body.student_ids : [];
+    const ids = [...new Set(raw.map((v) => intId(v, 'student')))];
+    if (!ids.length) throw httpError(400, 'Select at least one student.');
+    if (ids.length > 500) throw httpError(400, 'Register at most 500 students at a time.');
+
+    const event = await openEvent(req.body?.event_id);
+    const owned = await one(
+      `SELECT count(*)::int AS n FROM participants WHERE college_id = $1 AND id = ANY($2::int[])`,
+      [req.college.id, ids]
+    );
+    if (owned.n !== ids.length) throw httpError(404, 'Some selected students are not in your list.');
+
+    const added = await many(
+      `INSERT INTO participant_registrations (participant_id, event_id, added_by)
+       SELECT pid, $2, $3 FROM unnest($1::int[]) AS pid
+       ON CONFLICT (participant_id, event_id) DO NOTHING
+       RETURNING id`,
+      [ids, event.id, req.account.id]
+    );
+    res.status(201).json({ event: event.name, added: added.length, already_registered: ids.length - added.length });
+  })
+);
+
+router.get(
+  '/export.xlsx',
+  wrap(async (req, res) => {
+    await sendRegistrationsExcel(res, { collegeId: req.college.id, label: req.college.cc_code || req.college.name });
+  })
+);
+
+router.use(exposeErrors);
+
+export default router;

@@ -1,0 +1,244 @@
+// server/src/exportRegistrations.js  (college version, replaces the old file)
+// One-click Excel download, built fresh from the database on every click.
+//
+//   "Summary"        each event: how many students registered
+//   "Colleges"       each college: students and registrations
+//   "Students"       every student with the list of events they're in
+//   "Registrations"  one row per student per event, with all details
+//   one sheet per event category (Cultural, Sports, ...)
+//
+// Used by:
+//   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
+//   CL / ACL                  -> only their own college
+
+import ExcelJS from 'exceljs';
+import { many } from './db.js';
+
+const REG_COLUMNS = [
+  { header: 'Sr No', key: 'sr', width: 7 },
+  { header: 'College', key: 'college', width: 32 },
+  { header: 'Event', key: 'event', width: 26 },
+  { header: 'Category', key: 'category', width: 14 },
+  { header: 'Event Date', key: 'eventDate', width: 13 },
+  { header: 'Student Name', key: 'name', width: 26 },
+  { header: 'Department', key: 'department', width: 15 },
+  { header: 'Year', key: 'year', width: 8 },
+  { header: 'Phone', key: 'phone', width: 15 },
+  { header: 'Email', key: 'email', width: 28 },
+  { header: 'Age', key: 'age', width: 6 },
+  { header: 'Registered By', key: 'addedBy', width: 20 },
+  { header: 'Registered On', key: 'registeredAt', width: 18 }
+];
+
+const STUDENT_COLUMNS = [
+  { header: 'Sr No', key: 'sr', width: 7 },
+  { header: 'College', key: 'college', width: 32 },
+  { header: 'Student Name', key: 'name', width: 26 },
+  { header: 'Department', key: 'department', width: 15 },
+  { header: 'Year', key: 'year', width: 8 },
+  { header: 'Phone', key: 'phone', width: 15 },
+  { header: 'Email', key: 'email', width: 28 },
+  { header: 'Age', key: 'age', width: 6 },
+  { header: 'No. of Events', key: 'eventCount', width: 13 },
+  { header: 'Events', key: 'events', width: 60 }
+];
+
+const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF03070B' } };
+const HEADER_FONT = { bold: true, color: { argb: 'FF9FE9FF' } };
+const STRIPE_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF8FF' } };
+
+// ---------- data ----------
+
+export function fetchRegistrationRows(collegeId = null) {
+  return many(
+    `SELECT e.category, e.name AS event_name, e.event_date,
+            r.created_at AS registered_at,
+            CASE WHEN c.cc_code IS NULL THEN c.name ELSE c.cc_code || ' – ' || c.name END AS college,
+            p.full_name, p.department, p.year, p.phone, p.email, p.age,
+            a.name AS added_by_name, a.role AS added_by_role
+       FROM participant_registrations r
+       JOIN participants p ON p.id = r.participant_id
+       JOIN colleges     c ON c.id = p.college_id
+       JOIN events       e ON e.id = r.event_id
+       LEFT JOIN college_accounts a ON a.id = r.added_by
+      WHERE ($1::int IS NULL OR p.college_id = $1::int)
+      ORDER BY e.category NULLS LAST, e.name, c.name, p.full_name`,
+    [collegeId]
+  );
+}
+
+export function fetchStudentRows(collegeId = null) {
+  return many(
+    `SELECT CASE WHEN c.cc_code IS NULL THEN c.name ELSE c.cc_code || ' – ' || c.name END AS college, p.full_name, p.department, p.year, p.phone, p.email, p.age,
+            count(r.id)::int AS event_count,
+            COALESCE(string_agg(e.name, ', ' ORDER BY e.name), '') AS events
+       FROM participants p
+       JOIN colleges c ON c.id = p.college_id
+       LEFT JOIN participant_registrations r ON r.participant_id = p.id
+       LEFT JOIN events e ON e.id = r.event_id
+      WHERE ($1::int IS NULL OR p.college_id = $1::int)
+      GROUP BY p.id, c.name, c.cc_code
+      ORDER BY c.name, p.full_name`,
+    [collegeId]
+  );
+}
+
+// ---------- workbook ----------
+
+function sheetName(raw, used) {
+  let base = String(raw || 'Uncategorised').replace(/[[\]*?/\\:]/g, ' ').trim() || 'Uncategorised';
+  base = base.slice(0, 31);
+  let name = base;
+  let n = 2;
+  while (used.has(name.toLowerCase())) {
+    const suffix = ` (${n++})`;
+    name = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+function toDate(value) {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+// events.event_date is free text ("2026-12-10", "Day 1, 10 AM", ...). Real dates become
+// Excel dates; anything else is written exactly as the Events HOD typed it.
+function eventDateCell(value) {
+  if (!value) return '';
+  if (value instanceof Date) return value;
+  const s = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return toDate(s) ?? s;
+  return s;
+}
+
+function finishSheet(ws, columnCount) {
+  const header = ws.getRow(1);
+  header.font = HEADER_FONT;
+  header.fill = HEADER_FILL;
+  header.height = 20;
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  if (ws.rowCount > 1) {
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnCount } };
+  }
+}
+
+function addRegistrationSheet(wb, name, rows) {
+  const ws = wb.addWorksheet(name);
+  ws.columns = REG_COLUMNS;
+  rows.forEach((r, i) => {
+    const row = ws.addRow({
+      sr: i + 1,
+      college: r.college,
+      event: r.event_name,
+      category: r.category || '',
+      eventDate: eventDateCell(r.event_date),
+      name: r.full_name,
+      department: r.department || '',
+      year: r.year || '',
+      phone: r.phone || '', // text, so a leading + or 0 is kept
+      email: r.email || '',
+      age: r.age ?? '',
+      addedBy: r.added_by_name ? `${r.added_by_name} (${String(r.added_by_role).toUpperCase()})` : '',
+      registeredAt: toDate(r.registered_at)
+    });
+    if (i % 2 === 1) row.fill = STRIPE_FILL;
+  });
+  ws.getColumn('eventDate').numFmt = 'dd-mmm-yyyy';
+  ws.getColumn('registeredAt').numFmt = 'dd-mmm-yyyy hh:mm';
+  finishSheet(ws, REG_COLUMNS.length);
+}
+
+export function buildWorkbook(registrations, students) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Tremor S9 website';
+  wb.created = new Date();
+  const used = new Set();
+
+  const byCategory = new Map();
+  for (const r of registrations) {
+    const cat = (r.category || '').trim() || 'Uncategorised';
+    if (!byCategory.has(cat)) byCategory.set(cat, []);
+    byCategory.get(cat).push(r);
+  }
+
+  // Summary: per event
+  const summary = wb.addWorksheet(sheetName('Summary', used));
+  summary.columns = [
+    { header: 'Category', key: 'category', width: 20 },
+    { header: 'Event', key: 'event', width: 32 },
+    { header: 'Students Registered', key: 'count', width: 20 }
+  ];
+  for (const [cat, list] of byCategory) {
+    const perEvent = new Map();
+    for (const r of list) perEvent.set(r.event_name, (perEvent.get(r.event_name) || 0) + 1);
+    for (const [event, count] of perEvent) summary.addRow({ category: cat, event, count });
+  }
+  summary.addRow({ category: 'TOTAL', event: '', count: registrations.length }).font = { bold: true };
+  finishSheet(summary, 3);
+
+  // Colleges
+  const perCollege = new Map();
+  for (const s of students) {
+    if (!perCollege.has(s.college)) perCollege.set(s.college, { students: 0, registered: 0, registrations: 0 });
+    const c = perCollege.get(s.college);
+    c.students += 1;
+    if (s.event_count > 0) c.registered += 1;
+    c.registrations += s.event_count;
+  }
+  const colleges = wb.addWorksheet(sheetName('Colleges', used));
+  colleges.columns = [
+    { header: 'College', key: 'college', width: 40 },
+    { header: 'Students Added', key: 'students', width: 16 },
+    { header: 'Students in Events', key: 'registered', width: 18 },
+    { header: 'Total Registrations', key: 'registrations', width: 20 }
+  ];
+  [...perCollege.entries()]
+    .sort((a, b) => b[1].registrations - a[1].registrations)
+    .forEach(([college, c]) => colleges.addRow({ college, ...c }));
+  finishSheet(colleges, 4);
+
+  // Students
+  const st = wb.addWorksheet(sheetName('Students', used));
+  st.columns = STUDENT_COLUMNS;
+  students.forEach((s, i) => {
+    const row = st.addRow({
+      sr: i + 1,
+      college: s.college,
+      name: s.full_name,
+      department: s.department || '',
+      year: s.year || '',
+      phone: s.phone || '',
+      email: s.email || '',
+      age: s.age ?? '',
+      eventCount: s.event_count,
+      events: s.events
+    });
+    if (i % 2 === 1) row.fill = STRIPE_FILL;
+  });
+  finishSheet(st, STUDENT_COLUMNS.length);
+
+  addRegistrationSheet(wb, sheetName('Registrations', used), registrations);
+  for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list);
+
+  return wb;
+}
+
+/** Builds and streams the file. collegeId = null means every college. */
+export async function sendRegistrationsExcel(res, { collegeId = null, label = 'registrations' } = {}) {
+  const [registrations, students] = await Promise.all([
+    fetchRegistrationRows(collegeId),
+    fetchStudentRows(collegeId)
+  ]);
+  const wb = buildWorkbook(registrations, students);
+  const today = new Date().toISOString().slice(0, 10);
+  const safe = String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'registrations';
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="tremor-${safe}-${today}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  await wb.xlsx.write(res);
+  res.end();
+}

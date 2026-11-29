@@ -1,0 +1,77 @@
+// server/src/exportSignups.js
+// Excel of every college that registered, taken straight from the database on each click.
+//
+//   "Colleges"  one row per college: CC code, college, CL and ACL e-mail, when it registered
+//   "Logins"    one row per CL / ACL login, in the order they registered
+//
+// Used by CP and PR HOD (Colleges tab -> "Download sign-ups").
+
+import ExcelJS from 'exceljs';
+import { many } from './db.js';
+
+const num = (code) => {
+  const m = /^CC-(\d+)$/i.exec(code || '');
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+};
+
+const HEAD = { bold: true, color: { argb: 'FFFFFFFF' } };
+const FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3A5E' } };
+
+function sheet(wb, name, columns, rows) {
+  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = columns;
+  ws.getRow(1).eachCell((c) => { c.font = HEAD; c.fill = FILL; c.alignment = { vertical: 'middle' }; });
+  rows.forEach((r) => ws.addRow(r));
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  return ws;
+}
+
+const when = (v) => (v ? new Date(v) : '');
+const fmt = 'dd-mmm-yyyy hh:mm';
+
+export async function buildSignupsWorkbook() {
+  const colleges = await many(
+    `SELECT c.id, c.cc_code, c.name, c.city, c.created_at,
+            (SELECT email FROM college_accounts WHERE college_id = c.id AND role = 'cl')  AS cl_email,
+            (SELECT email FROM college_accounts WHERE college_id = c.id AND role = 'acl') AS acl_email
+       FROM colleges c`
+  );
+  const logins = await many(
+    `SELECT a.id, a.role, a.name, a.email, a.created_at, a.last_login_at, c.cc_code, c.name AS college
+       FROM college_accounts a JOIN colleges c ON c.id = a.college_id
+      ORDER BY a.created_at, a.id`
+  );
+  colleges.sort((a, b) => num(a.cc_code) - num(b.cc_code) || String(a.cc_code).localeCompare(String(b.cc_code)));
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Tremor';
+  sheet(wb, 'Colleges', [
+    { header: 'Sr No', key: 'sr', width: 7 },
+    { header: 'CC Code', key: 'cc', width: 11 },
+    { header: 'College', key: 'college', width: 38 },
+    { header: 'CL email', key: 'cl', width: 34 },
+    { header: 'ACL email', key: 'acl', width: 34 },
+    { header: 'Registered', key: 'at', width: 18, style: { numFmt: fmt } }
+  ], colleges.map((c, i) => ({ sr: i + 1, cc: c.cc_code || '', college: c.name, cl: c.cl_email || '', acl: c.acl_email || '', at: when(c.created_at) })));
+
+  sheet(wb, 'Logins', [
+    { header: 'Sr No', key: 'sr', width: 7 },
+    { header: 'CC Code', key: 'cc', width: 11 },
+    { header: 'College', key: 'college', width: 38 },
+    { header: 'Role', key: 'role', width: 8 },
+    { header: 'Email', key: 'email', width: 34 },
+    { header: 'Registered', key: 'at', width: 18, style: { numFmt: fmt } },
+    { header: 'Last sign-in', key: 'last', width: 18, style: { numFmt: fmt } }
+  ], logins.map((a, i) => ({ sr: i + 1, cc: a.cc_code || '', college: a.college, role: a.role.toUpperCase(), email: a.email, at: when(a.created_at), last: when(a.last_login_at) })));
+  return wb;
+}
+
+export async function sendSignupsExcel(res) {
+  const wb = await buildSignupsWorkbook();
+  const today = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="tremor-signups-${today}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  await wb.xlsx.write(res);
+  res.end();
+}
