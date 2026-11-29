@@ -69,7 +69,7 @@ const DEPARTMENT_LIST = [
         'She builds a culture of discipline, teamwork and continuous learning in every member.',
         'She is one of the team’s backbones, and her constant support and encouragement give the team the confidence to take on every challenge.'
       ]),
-      person('Faculty Mentor', 'Prof. Pritesh Shinde', '', '/images/faculty/pritesh-shinde.jpg', [
+      person('Faculty Mentor', 'Prof. Pritesh Shinde', '', '/images/faculty/pritesh-shinde2.jpg', [
         'A dedicated mentor whose technical insight shapes the team’s approach to design and problem-solving.',
         'He pushes students to think critically, test boldly and refine their work until it meets the highest standard.',
         'He is always available to guide the team through tough deadlines and difficult phases of a project.',
@@ -98,7 +98,7 @@ const DEPARTMENT_LIST = [
         'With Season 9, we envision a space where individuality is celebrated, boundaries are challenged and everyone is free to express themselves. Inspired by rebirth, renaissance and liberation, we aim to create an experience that goes beyond expectations.',
         'This season is about people, passion and bringing different stories together to create something extraordinary. We hope to leave behind memories that last long after the celebrations end.'
       ], '“We didn’t come this far to make something ordinary. We came to create something that has never been seen before.”'),
-      person('Co-Chairperson', 'Mr. Adidev Singh', '', '/images/core/adidev-singh.jpg', [
+      person('Co-Chairperson', 'Mr. Adidev Singh', '', '/images/core/adidev-singh2.jpg', [
         'This line became the starting point for Tremor Season 9.',
         'Hi, I’m Adidev Singh, Co-Chairperson of Tremor Season 9. Being here is deeply emotional for me. I’ve been part of Tremor since Season 7, and stepping into this role feels like a dream I’ve carried with me for a long time.',
         'For this season, I wanted to create a world where everyone feels free to express themselves, comfortable in their own skin, and welcomed just as they are. The idea of rebirth and liberation became our guiding vision, with the visual spectacle of Beyoncé’s 2023 Renaissance World Tour serving as one of its inspirations.',
