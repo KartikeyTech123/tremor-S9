@@ -101,10 +101,6 @@ export default function About() {
             Get ready for Tremor Season 9, a cultural extravaganza bigger, bolder, and more unforgettable than
             ever before.
           </p>
-          <p className="muted about-more">
-            Relive past seasons in the <PageLink to="/archive">archive</PageLink>, meet the <Link to="/members">core committee</Link>,
-            or explore this year’s <PageLink to="/events">events</PageLink>.
-          </p>
         </div>
         <div className="ab-media ab-media-round">
           <img src="/images/tremor-logo.png" alt={`${SITE.festName} ${SITE.edition} logo`} loading="lazy" />

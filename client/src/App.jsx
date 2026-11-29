@@ -23,6 +23,11 @@ import { Gate } from './lib/launch.jsx';
 export default function App() {
   const { pathname, hash } = useLocation();
 
+  // Lets styles.css style one page differently: body[data-page="about"] { ... }
+  useLayoutEffect(() => {
+    document.body.dataset.page = pathname.split('/')[1] || 'home';
+  }, [pathname]);
+
   // Every new page opens at the top. A link with #section (e.g. /about#faq) goes to that section instead.
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
