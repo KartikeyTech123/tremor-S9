@@ -7,7 +7,7 @@ import { api } from '../lib/api.js';
 import { SITE } from '../config.js';
 
 const ROUTE_TEXT = {
-  event: [ 'Events HOD', 'PR HOD'],
+  event: [ 'PR HOD'],
   sponsor: ['Marketing HOD',]
 };
 
@@ -28,7 +28,7 @@ export default function Contact() {
 
   // Phone shown on the "Routed to" card for the selected kind of query
   const phone = kind === 'event'
-    ? { label: 'PR & Events HOD', number: SITE.eventsPhone }
+    ? { label: 'PR HOD', number: SITE.eventsPhone }
     : { label: 'Sponsorships', number: SITE.sponsorPhone };
 
   const contacts = members.filter((m) => m.team === 'core' && m.email && ROUTE_TEXT[kind].includes(m.role));
@@ -71,8 +71,8 @@ export default function Contact() {
 
           <TiltCard className="glass">
             <span className="tag">Routed to</span>
-            <h3>{kind === 'event' ? 'Event & student queries' : 'Sponsorship enquiries'}</h3>
-            <p className="muted">{ROUTE_TEXT[kind].join(' · ')}</p>
+            <h3>{kind === 'event' ? 'Event & CL AND ACL queries' : 'Sponsorship enquiries'}</h3>
+            {kind !== 'event' && <p className="muted">{ROUTE_TEXT[kind].join(' · ')}</p>}
             {phone.number && (
               <p className="muted">
                 {phone.label}: <a href={`tel:${phone.number.replace(/[^\d+]/g, '')}`}>{phone.number}</a>
@@ -87,7 +87,7 @@ export default function Contact() {
 
           <TiltCard className="glass">
             <h3>Direct</h3>
-            <p className="muted"><a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a><br />{SITE.contactPhone}</p>
+            <p className="muted"><a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a><br /></p>
             <p className="muted small">{SITE.college}, {SITE.address}</p>
           </TiltCard>
         </div>
@@ -97,7 +97,7 @@ export default function Contact() {
             <label>Full name<input required minLength={2} maxLength={80} value={form.name} onChange={set('name')} /></label>
             <label>Email<input required type="email" value={form.email} onChange={set('email')} /></label>
             <label>Phone<input type="tel" value={form.phone} onChange={set('phone')} /></label>
-            <label>{kind === 'sponsor' ? 'Company' : 'College'}<input value={form.org} onChange={set('org')} /></label>
+            <label>{kind === 'sponsor' ? 'Company' : 'CC Code'}<input value={form.org} onChange={set('org')} /></label>
           </div>
           <label>Subject
             <select value={form.subject} onChange={set('subject')}>
