@@ -12,7 +12,7 @@ const festDate = new Date(SITE.eventDate).toLocaleDateString('en-IN', {
 // Edit the questions and answers here. Answers may contain links to other pages.
 const FAQ = [
   ['What is Tremor?',
-    <>Tremor is the flagship Annual Intercollege fest started the BMS Department now an IPDP initiative at K.P.B. Hinduja College of Commerce See the <PageLink to="/archive">archive</PageLink> for past seasons.</>],
+    <>Tremor is the flagship Annual Intercollege fest, started by the BMS Department and now an IPDP initiative at K.P.B. Hinduja College of Commerce. See the <PageLink to="/archive">archive</PageLink> for past seasons.</>],
   [`When and where is ${SITE.festName} ${SITE.edition}?`,
     <>Season 9 · Begins on {festDate} at {SITE.college}, {SITE.address.replace(/,\s*$/, '')}. The full schedule will be on the <PageLink to="/events">Events</PageLink> page.</>],
   ['Who can take part?',
@@ -60,16 +60,16 @@ export default function About() {
       <section className="page-hero">
         <p className="eyebrow fade-up">Our story</p>
         <h1 className="chrome-text fade-up">About Us</h1>
-        <ScrollWords className="lead" text={`TREMOR is the flagship annual conclave of the Department of Integrated Professional Degree Programmes (IPDP) at K.P.B. Hinduja College of Commerce, Mumbai. It brings together students, thinkers and industry voices for a celebration of ideas, talent and ambition..`} />
+        <ScrollWords className="lead" text={`TREMOR is the flagship annual conclave of the Department of Integrated Professional Degree Programmes (IPDP) at K.P.B. Hinduja College of Commerce, Mumbai. It brings together students, thinkers and industry voices for a celebration of ideas, talent and ambition.`} />
       </section>
 
       {/* 1. About the college: crest on the left, text on the right */}
       <section className="block ab-split" id="college" aria-labelledby="ab-college-title">
         <div className="ab-media">
-          <img src="/images/college-logo.png" alt="K.P.B. Hinduja College of Commerce crest" loading="lazy" />
+          <img src="/images/college-logo.png" alt="K.P.B Hinduja College of Commerce crest" loading="lazy" />
         </div>
         <div className="ab-text">
-          <h2 className="section-title chrome-text" id="ab-college-title">About Hinduja College</h2>
+          <h2 className="section-title chrome-text" id="ab-college-title">About K.P.B Hinduja College</h2>
           <p>
             K.P.B Hinduja College of Commerce is a leading institution in Mumbai, known for its strong academic
             tradition and focus on preparing students for a changing world. With a wide range of programmes in
