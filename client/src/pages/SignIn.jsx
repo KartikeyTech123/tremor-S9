@@ -12,7 +12,7 @@ import { collegeApi } from '../lib/api.js';
 import { useBackground } from '../lib/background.jsx';
 import { MEDIA } from '../config.js';
 
-const EMPTY = { role: 'cl', cc_code: '', college_name: '', email: '', phone: '', password: '', confirm: '' };
+const EMPTY = { role: 'cl', cc_code: '', college_name: '', name: '', email: '', phone: '', password: '', confirm: '' };
 
 // Works on /signin alone: the Sign in / Register switch is local state, so no extra route is needed.
 // /signin#register opens the Register tab directly. (/register also works if you added that route.)
@@ -80,6 +80,7 @@ export default function SignIn({ mode = 'login' }) {
     if (isRegister) {
       if (needsCode && !form.cc_code.trim()) return setError('Enter your CC code.');
       if (form.college_name.trim().length < 3) return setError('Enter your college name.');
+      if (form.name.trim().length < 2) return setError(`Enter the ${form.role === 'acl' ? 'ACL' : 'CL'}'s full name.`);
       if (!/^\+?[0-9]{10,15}$/.test(form.phone.replace(/[\s-]/g, ''))) return setError('Enter a valid phone number (10 to 15 digits).');
       if (form.password.length < 8) return setError('Password must be at least 8 characters.');
       if (form.password !== form.confirm) return setError('The two passwords do not match.');
@@ -87,7 +88,7 @@ export default function SignIn({ mode = 'login' }) {
     setBusy(true);
     try {
       if (isRegister) {
-        const body = { role: form.role, college_name: form.college_name.trim(), email: form.email.trim(), phone: form.phone.trim(), password: form.password };
+        const body = { role: form.role, college_name: form.college_name.trim(), name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), password: form.password };
         if (needsCode) body.cc_code = form.cc_code.trim();
         const done = await collegeApi('/auth/register', { method: 'POST', body });
         setForm(EMPTY);
@@ -157,6 +158,10 @@ export default function SignIn({ mode = 'login' }) {
                 College name
                 <input value={form.college_name} onChange={set('college_name')} maxLength={150} autoComplete="organization" required />
               </label>
+              <label>
+                {form.role === 'acl' ? 'ACL' : 'CL'} full name
+                <input value={form.name} onChange={set('name')} maxLength={100} autoComplete="name" placeholder="As it should appear on records" required />
+              </label>
             </>
           )}
           <label>
@@ -210,7 +215,7 @@ export default function SignIn({ mode = 'login' }) {
       {congrats && (
         <div className="cx-congrats" role="dialog" aria-modal="true" aria-labelledby="cx-congrats-title">
           <div className="cx-congrats-card">
-            <span className="cx-congrats-spark" aria-hidden="true">✦</span>
+            <img className="cx-congrats-butterfly" src="/images/butterfly.webp" alt="" aria-hidden="true" draggable="false" />
             <h2 id="cx-congrats-title">Congratulations!</h2>
             <p>You are registered{congrats.role ? ` as ${congrats.role.toUpperCase()}` : ''}{congrats.college ? ` for ${congrats.college}` : ''}.</p>
             <p className="cx-congrats-label">Your CC code</p>

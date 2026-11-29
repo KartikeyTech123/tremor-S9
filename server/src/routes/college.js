@@ -3,7 +3,7 @@
 //
 // Sign-in (no session needed):
 //   GET  /auth/me          current CL / ACL, or { account: null }
-//   POST /auth/register    { role: "cl"|"acl", cc_code, college_name, email, phone, password }
+//   POST /auth/register    { role: "cl"|"acl", cc_code, college_name, name, email, phone, password }
 //                          needs a CC code uploaded by the CP; each code allows one CL + one ACL
 //   POST /auth/login       { email, password }
 //   POST /auth/logout
@@ -115,6 +115,7 @@ async function registerTemporary(req, res, role) {
   if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
   const email = cleanEmail(req.body?.email, { required: true });
   const phone = cleanPhone(req.body?.phone);
+  const fullName = cleanName(req.body?.name);
   const password = String(req.body?.password ?? '');
   if (password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8 to 128 characters.');
   if (await one(`SELECT id FROM users WHERE lower(email) = $1`, [email]) ||
@@ -144,11 +145,10 @@ async function registerTemporary(req, res, role) {
     if (taken.some((t) => t.role === role)) {
       throw httpError(409, `A ${role.toUpperCase()} has already registered for this college.${role === 'cl' ? ' Register as ACL instead.' : ' Register as CL instead.'}`);
     }
-    const nameFromEmail = email.split('@')[0].slice(0, 100);
     const ins = await client.query(
       `INSERT INTO college_accounts (college_id, role, name, email, phone, password_hash)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [college.id, role, nameFromEmail, email, phone, hash]
+      [college.id, role, fullName, email, phone, hash]
     );
     accountId = ins.rows[0].id;
     await client.query('COMMIT');
@@ -172,6 +172,13 @@ async function registerTemporary(req, res, role) {
 const norm = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 // CL / ACL phone number: required, digits only (spaces and dashes are removed), optional + at the start.
+// CL / ACL full name: required, 2 to 100 characters.
+function cleanName(v) {
+  const name = text(v, 100);
+  if (name.length < 2) throw httpError(400, 'Enter your full name.');
+  return name;
+}
+
 function cleanPhone(v) {
   const phone = text(v, 20).replace(/[\s-]/g, '');
   if (!/^\+?[0-9]{10,15}$/.test(phone)) throw httpError(400, 'Enter a valid phone number (10 to 15 digits, optional + at the start).');
@@ -190,6 +197,7 @@ router.post(
     if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
     const email = cleanEmail(req.body?.email, { required: true });
     const phone = cleanPhone(req.body?.phone);
+    const fullName = cleanName(req.body?.name);
     const password = String(req.body?.password ?? '');
     if (password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8 to 128 characters.');
 
@@ -225,11 +233,10 @@ router.post(
       if (taken.some((t) => t.role === role)) {
         throw httpError(409, `A ${role.toUpperCase()} has already registered with this CC code.${role === 'cl' ? ' Register as ACL instead.' : ' Register as CL instead.'}`);
       }
-      const nameFromEmail = email.split('@')[0].slice(0, 100);
       const ins = await client.query(
         `INSERT INTO college_accounts (college_id, role, name, email, phone, password_hash)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [college.id, role, nameFromEmail, email, phone, hash]
+        [college.id, role, fullName, email, phone, hash]
       );
       accountId = ins.rows[0].id;
       await client.query('COMMIT');
