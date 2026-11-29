@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import BackgroundVideo from './components/BackgroundVideo.jsx';
 import IntroGate from './components/IntroGate.jsx';
@@ -21,7 +21,17 @@ import { Gate } from './lib/launch.jsx';
 // CollegesPanel (the staff Colleges tab) is NOT a route. It is shown inside Dashboard.jsx.
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+
+  // Every new page opens at the top. A link with #section (e.g. /about#faq) goes to that section instead.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (!hash) return undefined;
+    const t = setTimeout(() => {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [pathname, hash]);
 
   // Activity tracking: page views and clicks on anything marked data-track
   useEffect(() => { track('page_view', pathname); }, [pathname]);
@@ -61,7 +71,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
-      <Footer />
+      {/* The footer is shown on Home and About Us only */}
+      {(pathname === '/' || pathname.replace(/\/+$/, '') === '/about') && <Footer />}
     </IntroGate>
   );
 }
