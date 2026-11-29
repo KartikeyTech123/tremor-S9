@@ -77,7 +77,7 @@ function Strip() {
     <span className="hm-strip-group" key={k}>
       <span className="hm-strip-item">K.P.B HINDUJA COLLEGE</span>
       <img className="hm-strip-butterfly" src={BUTTERFLY} alt="" draggable="false" />
-      <span className="hm-strip-item">TREMOR S9</span>
+      <span className="hm-strip-item">TREMOR</span>
       <img className="hm-strip-horse" src={HORSE} alt="" draggable="false" />
     </span>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { PageLink } from '../lib/launch.jsx';
 import { MEDIA, SITE } from '../config.js';
 import PageShell from '../components/PageShell.jsx';
 import ScrollWords from '../components/ScrollWords.jsx';
@@ -11,9 +12,9 @@ const festDate = new Date(SITE.eventDate).toLocaleDateString('en-IN', {
 // Edit the questions and answers here. Answers may contain links to other pages.
 const FAQ = [
   ['What is Tremor?',
-    <>TREMOR is the flagship annual conclave fest of the Department of Integrated Professional Degree Programmes (IPDP) at K.P.B. Hinduja College of Commerce, Mumbai. It brings together students, thinkers and industry voices for a celebration of ideas, talent and ambition.<Link to="/archive">archive</Link> for past seasons.</>],
+    <>Tremor is the flagship annual intercollegiate fest of the BMS department at {SITE.college}, Mumbai, with management, cultural and sports events. See the <PageLink to="/archive">archive</PageLink> for past seasons.</>],
   [`When and where is ${SITE.festName} ${SITE.edition}?`,
-    <>Season 9 · ECLIPSE begins on {festDate} at {SITE.college}, {SITE.address.replace(/,\s*$/, '')}. The full schedule will be on the <Link to="/events">Events</Link> page.</>],
+    <>Season 9 · ECLIPSE begins on {festDate} at {SITE.college}, {SITE.address.replace(/,\s*$/, '')}. The full schedule will be on the <PageLink to="/events">Events</PageLink> page.</>],
   ['Who can take part?',
     <>Students of any college can take part. Students register through their college’s contingent, managed by the college’s two representatives, the CL and the ACL.</>],
   ['How do I register for an event?',
@@ -23,9 +24,9 @@ const FAQ = [
   ['Which documents does each student need?',
     <>A copy of the student’s Aadhaar card (masked, if possible) and college ID card, as JPG, PNG or PDF, up to 5 MB each. Bring the college ID card to the venue too.</>],
   ['Where can I read the rules of each event?',
-    <>Every event card on the <Link to="/events">Events</Link> page has its rules and regulations.</>],
+    <>Every event card on the <PageLink to="/events">Events</PageLink> page has its rules and regulations.</>],
   ['How can my company sponsor Tremor?',
-    <>Send a sponsorship enquiry through the <Link to="/contact?kind=sponsor">contact form</Link>, and our Marketing team will get back to you. See our current <Link to="/sponsors">sponsors</Link>.</>],
+    <>Send a sponsorship enquiry through the <Link to="/contact?kind=sponsor">contact form</Link>, and our Marketing team will get back to you. See our current <PageLink to="/sponsors">sponsors</PageLink>.</>],
   ['How is my personal data protected?',
     <>ID documents are stored privately and only seen by your college’s CL / ACL and the Tremor team that verifies them. Read the <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms &amp; Conditions</Link>.</>],
   ['I have another question.',
@@ -59,18 +60,16 @@ export default function About() {
       <section className="page-hero">
         <p className="eyebrow fade-up">Our story</p>
         <h1 className="chrome-text fade-up">About Us</h1>
-        <ScrollWords className="lead" text={`${SITE.festName} TREMOR is the flagship annual conclave of the Department of Integrated Professional Degree Programmes (IPDP) at K.P.B. Hinduja College of Commerce, Mumbai. It brings together students, thinkers and industry voices for a celebration of ideas, talent and ambition.`} />
+        <ScrollWords className="lead" text={`${SITE.festName} is the flagship annual intercollegiate festival hosted by the Department of Bachelor of Management Studies (BMS and BBA) at ${SITE.college}, in ${SITE.address}.`} />
       </section>
 
       {/* 1. About the college: crest on the left, text on the right */}
       <section className="block ab-split" id="college" aria-labelledby="ab-college-title">
         <div className="ab-media">
-          <a href="https://www.hindujacollege.com" target="_blank" rel="noopener noreferrer">
-            <img src="/images/college-logo.png" alt="K.P.B. Hinduja College of Commerce crest" loading="lazy" />
-          </a>
+          <img src="/images/college-logo.png" alt="K.P.B. Hinduja College of Commerce crest" loading="lazy" />
         </div>
         <div className="ab-text">
-          <h2 className="section-title chrome-text" id="ab-college-title">About K.P.B Hinduja College</h2>
+          <h2 className="section-title chrome-text" id="ab-college-title">About Hinduja College</h2>
           <p>
             K.P.B Hinduja College of Commerce is a leading institution in Mumbai, known for its strong academic
             tradition and focus on preparing students for a changing world. With a wide range of programmes in
@@ -101,6 +100,10 @@ export default function About() {
           <p>
             Get ready for Tremor Season 9, a cultural extravaganza bigger, bolder, and more unforgettable than
             ever before.
+          </p>
+          <p className="muted about-more">
+            Relive past seasons in the <PageLink to="/archive">archive</PageLink>, meet the <Link to="/members">core committee</Link>,
+            or explore this year’s <PageLink to="/events">events</PageLink>.
           </p>
         </div>
         <div className="ab-media ab-media-round">
