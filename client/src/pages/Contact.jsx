@@ -7,10 +7,9 @@ import { api } from '../lib/api.js';
 import { SITE } from '../config.js';
 
 const ROUTE_TEXT = {
-  event: [ 'Events HOD', 'PR HOD'],
+  event: [],
   sponsor: ['Marketing HOD',]
 };
-
 export default function Contact() {
   const [params] = useSearchParams();
   const [kind, setKind] = useState(params.get('kind') === 'sponsor' ? 'sponsor' : 'event');
@@ -28,7 +27,7 @@ export default function Contact() {
 
   // Phone shown on the "Routed to" card for the selected kind of query
   const phone = kind === 'event'
-    ? { label: 'PR & Events HOD', number: SITE.eventsPhone }
+    ? { label:'PR HOD', number: SITE.eventsPhone }
     : { label: 'Sponsorships', number: SITE.sponsorPhone };
 
   const contacts = members.filter((m) => m.team === 'core' && m.email && ROUTE_TEXT[kind].includes(m.role));
@@ -71,7 +70,7 @@ export default function Contact() {
 
           <TiltCard className="glass">
             <span className="tag">Routed to</span>
-            <h3>{kind === 'event' ? 'Event & student queries' : 'Sponsorship enquiries'}</h3>
+            <h3>{kind === 'event' ? 'Event & CL And ACL' : 'Sponsorship enquiries'}</h3>
             <p className="muted">{ROUTE_TEXT[kind].join(' · ')}</p>
             {phone.number && (
               <p className="muted">
