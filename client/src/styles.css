@@ -5602,7 +5602,9 @@ body[data-page="about"] .bg-video {
 
   .cm .cm-profile.cm-feature .cm-face,
   .cm .cm-hod.cm-hod-row .cm-face {
-    width: min(100%, 260px)
+    width: min(100%, 260px);
+    justify-self: center;
+    margin-inline: auto
   }
 
   .cm .cm-hods.is-wide {
