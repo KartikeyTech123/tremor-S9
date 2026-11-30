@@ -1,7 +1,7 @@
 // server/src/exportSignups.js
 // Excel of every college that registered, taken straight from the database on each click.
 //
-//   "Colleges"  one row per college: CC code, college, CL and ACL e-mail, when it registered
+//   "Colleges"  one row per college: CC code, college, CL and ACL name / phone / e-mail, when it registered
 //   "Logins"    one row per CL / ACL login, in the order they registered
 //
 // Used by CP and PR HOD (Colleges tab -> "Download sign-ups").
@@ -32,12 +32,14 @@ const fmt = 'dd-mmm-yyyy hh:mm';
 export async function buildSignupsWorkbook() {
   const colleges = await many(
     `SELECT c.id, c.cc_code, c.name, c.city, c.created_at,
-            (SELECT email FROM college_accounts WHERE college_id = c.id AND role = 'cl')  AS cl_email,
-            (SELECT email FROM college_accounts WHERE college_id = c.id AND role = 'acl') AS acl_email
-       FROM colleges c`
+            cl.name AS cl_name, cl.phone AS cl_phone, cl.email AS cl_email,
+            acl.name AS acl_name, acl.phone AS acl_phone, acl.email AS acl_email
+       FROM colleges c
+       LEFT JOIN college_accounts cl  ON cl.college_id = c.id AND cl.role = 'cl'
+       LEFT JOIN college_accounts acl ON acl.college_id = c.id AND acl.role = 'acl'`
   );
   const logins = await many(
-    `SELECT a.id, a.role, a.name, a.email, a.created_at, a.last_login_at, c.cc_code, c.name AS college
+    `SELECT a.id, a.role, a.name, a.phone, a.email, a.created_at, a.last_login_at, c.cc_code, c.name AS college
        FROM college_accounts a JOIN colleges c ON c.id = a.college_id
       ORDER BY a.created_at, a.id`
   );
@@ -49,20 +51,31 @@ export async function buildSignupsWorkbook() {
     { header: 'Sr No', key: 'sr', width: 7 },
     { header: 'CC Code', key: 'cc', width: 11 },
     { header: 'College', key: 'college', width: 38 },
+    { header: 'CL name', key: 'clName', width: 26 },
+    { header: 'CL phone', key: 'clPhone', width: 16 },
     { header: 'CL email', key: 'cl', width: 34 },
+    { header: 'ACL name', key: 'aclName', width: 26 },
+    { header: 'ACL phone', key: 'aclPhone', width: 16 },
     { header: 'ACL email', key: 'acl', width: 34 },
     { header: 'Registered', key: 'at', width: 18, style: { numFmt: fmt } }
-  ], colleges.map((c, i) => ({ sr: i + 1, cc: c.cc_code || '', college: c.name, cl: c.cl_email || '', acl: c.acl_email || '', at: when(c.created_at) })));
+  ], colleges.map((c, i) => ({
+    sr: i + 1, cc: c.cc_code || '', college: c.name,
+    clName: c.cl_name || '', clPhone: c.cl_phone || '', cl: c.cl_email || '',
+    aclName: c.acl_name || '', aclPhone: c.acl_phone || '', acl: c.acl_email || '',
+    at: when(c.created_at)
+  })));
 
   sheet(wb, 'Logins', [
     { header: 'Sr No', key: 'sr', width: 7 },
     { header: 'CC Code', key: 'cc', width: 11 },
     { header: 'College', key: 'college', width: 38 },
     { header: 'Role', key: 'role', width: 8 },
+    { header: 'Name', key: 'name', width: 26 },
+    { header: 'Phone', key: 'phone', width: 16 },
     { header: 'Email', key: 'email', width: 34 },
     { header: 'Registered', key: 'at', width: 18, style: { numFmt: fmt } },
     { header: 'Last sign-in', key: 'last', width: 18, style: { numFmt: fmt } }
-  ], logins.map((a, i) => ({ sr: i + 1, cc: a.cc_code || '', college: a.college, role: a.role.toUpperCase(), email: a.email, at: when(a.created_at), last: when(a.last_login_at) })));
+  ], logins.map((a, i) => ({ sr: i + 1, cc: a.cc_code || '', college: a.college, role: a.role.toUpperCase(), name: a.name || '', phone: a.phone || '', email: a.email, at: when(a.created_at), last: when(a.last_login_at) })));
   return wb;
 }
 

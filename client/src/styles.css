@@ -4210,6 +4210,12 @@ body.nf404-open {
   color: var(--cx-muted);
 }
 
+.cx-leaders dd small {
+  display: block;
+  font-size: .75rem;
+  color: var(--cx-muted);
+}
+
 .cx-leaders dd {
   margin: 0;
   font-size: .85rem;

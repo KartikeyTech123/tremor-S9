@@ -219,6 +219,7 @@ export default function CollegesPanel({ role }) {
       acl: c.accounts.find((a) => a.role === 'acl')?.name
     };
   }
+  const leaderPhone = (c, roleId) => c.accounts?.find((a) => a.role === roleId)?.phone || '—';
   const leaderName = (c, roleId) => leaders[c.id]?.[roleId] || c.accounts?.find((a) => a.role === roleId)?.name || '—';
   const stats = {
     codes: codes.length,
@@ -379,8 +380,8 @@ export default function CollegesPanel({ role }) {
                     </div>
                     {(cl || acl) && (
                       <dl className="cx-leaders">
-                        <div><dt>CL</dt><dd>{cl?.name || '—'}</dd></div>
-                        <div><dt>ACL</dt><dd>{acl?.name || '—'}</dd></div>
+                        <div><dt>CL</dt><dd>{cl?.name || '—'}{cl?.phone && <small>{cl.phone}</small>}</dd></div>
+                        <div><dt>ACL</dt><dd>{acl?.name || '—'}{acl?.phone && <small>{acl.phone}</small>}</dd></div>
                       </dl>
                     )}
                     {c.college_id ? (
@@ -454,6 +455,8 @@ export default function CollegesPanel({ role }) {
                   <th>City</th>
                   <th>CL name</th>
                   <th>ACL name</th>
+                  {isCp && <th>CL phone</th>}
+                  {isCp && <th>ACL phone</th>}
                   <th>Students</th>
                   <th>Registrations</th>
                   {isCp && <th>CL / ACL logins</th>}
@@ -468,6 +471,8 @@ export default function CollegesPanel({ role }) {
                     <td>{c.city || '—'}</td>
                     <td>{leaderName(c, 'cl')}</td>
                     <td>{leaderName(c, 'acl')}</td>
+                    {isCp && <td>{leaderPhone(c, 'cl')}</td>}
+                    {isCp && <td>{leaderPhone(c, 'acl')}</td>}
                     <td>{c.students}</td>
                     <td>{c.registrations}</td>
                     {isCp && (
@@ -479,7 +484,7 @@ export default function CollegesPanel({ role }) {
                             <div key={a.id} style={{ ...cellRow, marginBottom: 6 }}>
                               <span className="pill">{a.role.toUpperCase()}</span>
                               <span className="small">
-                                {a.name} · {a.email}
+                                {a.name} · {a.email}{a.phone ? ` · ${a.phone}` : ''}
                                 {a.last_login_at ? ` · last in ${formatDate(a.last_login_at)}` : ' · never signed in'}
                               </span>
                               <button type="button" className="btn" onClick={() => resetPassword(a, c)}>

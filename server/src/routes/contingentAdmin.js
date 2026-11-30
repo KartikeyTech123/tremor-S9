@@ -144,7 +144,7 @@ router.get(
                 WHERE p.college_id = c.id) AS registrations,
               CASE WHEN $1 THEN COALESCE(
                 (SELECT json_agg(json_build_object(
-                          'id', a.id, 'role', a.role, 'name', a.name, 'email', a.email,
+                          'id', a.id, 'role', a.role, 'name', a.name, 'email', a.email, 'phone', a.phone,
                           'last_login_at', a.last_login_at) ORDER BY a.role)
                    FROM college_accounts a WHERE a.college_id = c.id),
                 '[]') END AS accounts
@@ -296,6 +296,7 @@ router.get(
               COALESCE((SELECT json_agg(json_build_object(
                           'id', a.id, 'role', a.role, 'name', a.name,
                           'email', CASE WHEN $1 THEN a.email END,
+                          'phone', CASE WHEN $1 THEN a.phone END,
                           'last_login_at', a.last_login_at) ORDER BY a.role)
                  FROM college_accounts a WHERE a.college_id = c.id), '[]') AS accounts
          FROM cc_codes k
