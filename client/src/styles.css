@@ -5692,6 +5692,14 @@ body[data-page="contact"] .bg-fallback {
 }
 
 /* =====================================================================
+   TERMS (/terms) + PRIVACY (/privacy): full-screen background image
+   ===================================================================== */
+body[data-page="terms"] .bg-fallback,
+body[data-page="privacy"] .bg-fallback {
+  background: #000 url('/images/legal-bg.webp') center / cover no-repeat
+}
+
+/* =====================================================================
    STAFF LOGIN + DASHBOARD: full-screen background image
    ===================================================================== */
 body[data-page="staff-login"] .bg-fallback,
@@ -5732,4 +5740,255 @@ body[data-page="signin"] .cx-auth-card {
   backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .45)
+}
+
+/* =====================================================================
+   TERMS + PRIVACY: silver "moonlight" look to match the butterfly background
+   (overrides the base .legal-body rules above)
+   ===================================================================== */
+.legal .page-hero {
+  text-align: center;
+  padding-bottom: 10px
+}
+
+.legal .page-hero .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: rgba(255, 255, 255, .7);
+  letter-spacing: .32em
+}
+
+.legal .page-hero .eyebrow::before,
+.legal .page-hero .eyebrow::after {
+  content: "";
+  width: 46px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8))
+}
+
+.legal .page-hero .eyebrow::after {
+  transform: scaleX(-1)
+}
+
+.legal .page-hero h1 {
+  font-size: clamp(2rem, 5.4vw, 3.6rem);
+  background: linear-gradient(100deg, #8d9299 0%, #ffffff 22%, #b9bec6 40%, #ffffff 55%, #7d828a 75%, #f4f6f8 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: legalShine 7s ease-in-out infinite;
+  filter: drop-shadow(0 0 22px rgba(255, 255, 255, .18))
+}
+
+@keyframes legalShine {
+  0%, 100% { background-position: 0% 50% }
+  50% { background-position: 100% 50% }
+}
+
+.legal .page-hero .muted {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 7px 18px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  color: rgba(255, 255, 255, .78);
+  font-size: .9rem;
+  letter-spacing: .06em
+}
+
+.legal .legal-body {
+  max-width: 940px;
+  padding: clamp(24px, 5vw, 56px);
+  font-size: clamp(1.02rem, 1.1vw + .7rem, 1.14rem);
+  line-height: 1.85;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .07), transparent 60%),
+    rgba(6, 7, 9, .62);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 28px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .12);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1)
+}
+
+/* Silver light streak across the top edge of the card */
+.legal .legal-body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent);
+  box-shadow: 0 0 18px 2px rgba(255, 255, 255, .35);
+  pointer-events: none
+}
+
+.legal .legal-body::after {
+  background: linear-gradient(120deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .05) 35%, rgba(255, 255, 255, .4) 60%, rgba(255, 255, 255, .05))
+}
+
+.legal .legal-body > p:first-child {
+  font-size: 1.08em;
+  color: #fff;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1)
+}
+
+.legal .legal-body h2 {
+  position: relative;
+  font-size: clamp(.95rem, .6vw + .75rem, 1.15rem);
+  letter-spacing: .1em;
+  line-height: 1.5;
+  color: #fff;
+  margin: 44px 0 14px;
+  padding: 0 0 12px 22px;
+  text-shadow: 0 0 14px rgba(255, 255, 255, .25);
+  scroll-margin-top: 110px
+}
+
+/* Glowing marker + fading underline on each section heading */
+.legal .legal-body h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .45em;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: #fff;
+  box-shadow: 0 0 10px 2px rgba(255, 255, 255, .7)
+}
+
+.legal .legal-body h2::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .06) 70%, transparent);
+  transform-origin: left;
+  transition: transform .6s ease
+}
+
+.legal .legal-body h2:hover::after {
+  transform: scaleX(1.02);
+  background: linear-gradient(90deg, #fff, rgba(255, 255, 255, .2) 80%, transparent)
+}
+
+.legal .legal-body p,
+.legal .legal-body li {
+  color: rgba(236, 239, 243, .86)
+}
+
+.legal .legal-body strong {
+  color: #fff
+}
+
+.legal .legal-body ul {
+  list-style: none;
+  padding-left: 4px;
+  gap: 12px
+}
+
+.legal .legal-body li {
+  position: relative;
+  padding: 12px 16px 12px 40px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .06);
+  transition: background .3s, border-color .3s, transform .3s
+}
+
+.legal .legal-body li:hover {
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 255, 255, .2);
+  transform: translateX(4px)
+}
+
+.legal .legal-body li::before {
+  content: "✦";
+  position: absolute;
+  left: 15px;
+  top: 12px;
+  color: #fff;
+  font-size: .85em;
+  text-shadow: 0 0 8px rgba(255, 255, 255, .8)
+}
+
+.legal .legal-body a {
+  color: #fff;
+  text-decoration-color: rgba(255, 255, 255, .45);
+  transition: text-decoration-color .3s, text-shadow .3s
+}
+
+.legal .legal-body a:hover {
+  text-decoration-color: #fff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, .6)
+}
+
+.legal .legal-table {
+  font-size: .95rem;
+  margin: 16px 0 20px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .025)
+}
+
+.legal .legal-table th,
+.legal .legal-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  color: rgba(236, 239, 243, .86)
+}
+
+.legal .legal-table th {
+  color: #fff;
+  font-family: var(--head);
+  font-size: .78rem;
+  letter-spacing: .12em;
+  background: rgba(255, 255, 255, .06)
+}
+
+.legal .legal-table tr:last-child td {
+  border-bottom: 0
+}
+
+.legal .legal-table tbody tr:hover td {
+  background: rgba(255, 255, 255, .04)
+}
+
+@media (max-width: 600px) {
+  .legal .page-hero .eyebrow::before,
+  .legal .page-hero .eyebrow::after {
+    width: 22px
+  }
+
+  .legal .legal-body {
+    border-radius: 20px
+  }
+
+  .legal .legal-body li {
+    padding: 10px 12px 10px 34px
+  }
+
+  .legal .legal-body li::before {
+    left: 12px;
+    top: 10px
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legal .page-hero h1 {
+    animation: none
+  }
+
+  .legal .legal-body li,
+  .legal .legal-body h2::after {
+    transition: none
+  }
 }

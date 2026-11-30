@@ -16,6 +16,8 @@ import SignIn from './pages/SignIn.jsx';
 import StaffLogin from './pages/StaffLogin.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import CollegePortal from './pages/CollegePortal.jsx';
+import Privacy from './pages/Privacy.jsx';
+import Terms from './pages/Terms.jsx';
 import { Gate } from './lib/launch.jsx';
 
 // CollegesPanel (the staff Colleges tab) is NOT a route. It is shown inside Dashboard.jsx.
@@ -63,6 +65,8 @@ export default function App() {
           <Route path="/members" element={<Members team="core" />} />
           <Route path="/members/web" element={<Members team="web" />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
 
           {/* CL / ACL: sign in, then their own dashboard (separate from the staff login) */}
           <Route path="/signin" element={<SignIn />} />
