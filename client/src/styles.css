@@ -6051,64 +6051,8 @@ body[data-page="signin"] .cx-auth-card {
     transform: none
   }
 
-  /* Cookie table becomes one card per cookie */
-  .legal .legal-table,
-  .legal .legal-table tbody,
-  .legal .legal-table tr,
-  .legal .legal-table td {
-    display: block;
-    width: 100%
-  }
-
+  /* The cookie table is hidden on phones */
   .legal .legal-table {
-    border: 0;
-    background: none;
-    border-radius: 0
-  }
-
-  .legal .legal-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0)
-  }
-
-  .legal .legal-table tr {
-    margin-bottom: 12px;
-    border: 1px solid rgba(255, 255, 255, .14);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, .035);
-    overflow: hidden
-  }
-
-  .legal .legal-table td {
-    display: grid;
-    grid-template-columns: 82px 1fr;
-    gap: 10px;
-    padding: 10px 14px;
-    white-space: normal
-  }
-
-  .legal .legal-table td::before {
-    content: attr(data-label);
-    font-family: var(--head);
-    font-size: .62rem;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, .55);
-    padding-top: .3em
-  }
-
-  .legal .legal-table td:first-child {
-    background: rgba(255, 255, 255, .06)
-  }
-
-  .legal .legal-table tr:last-child td {
-    border-bottom: 1px solid rgba(255, 255, 255, .08)
-  }
-
-  .legal .legal-table td:last-child {
-    border-bottom: 0
+    display: none
   }
 }
