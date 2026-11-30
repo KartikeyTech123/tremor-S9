@@ -5992,3 +5992,123 @@ body[data-page="signin"] .cx-auth-card {
     transition: none
   }
 }
+
+/* ---------- TERMS + PRIVACY: table and mobile layout fixes ---------- */
+.legal .legal-body {
+  overflow-wrap: anywhere
+}
+
+.legal .legal-table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  table-layout: auto
+}
+
+.legal .legal-table td:first-child {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #fff;
+  white-space: nowrap
+}
+
+@media (max-width: 700px) {
+  .legal.page-shell {
+    padding: 104px 16px 48px
+  }
+
+  .legal .page-hero h1 {
+    font-size: clamp(1.6rem, 8vw, 2.2rem);
+    letter-spacing: .04em;
+    overflow-wrap: anywhere
+  }
+
+  .legal .page-hero .eyebrow {
+    font-size: .62rem;
+    letter-spacing: .22em;
+    gap: 10px
+  }
+
+  .legal .legal-body {
+    padding: 22px 18px;
+    font-size: 1rem;
+    line-height: 1.75
+  }
+
+  .legal .legal-body h2 {
+    font-size: .92rem;
+    letter-spacing: .06em;
+    margin: 34px 0 12px;
+    padding-left: 20px
+  }
+
+  .legal .legal-body h2::after {
+    left: 20px
+  }
+
+  .legal .legal-body li:hover {
+    transform: none
+  }
+
+  /* Cookie table becomes one card per cookie */
+  .legal .legal-table,
+  .legal .legal-table tbody,
+  .legal .legal-table tr,
+  .legal .legal-table td {
+    display: block;
+    width: 100%
+  }
+
+  .legal .legal-table {
+    border: 0;
+    background: none;
+    border-radius: 0
+  }
+
+  .legal .legal-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0)
+  }
+
+  .legal .legal-table tr {
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .035);
+    overflow: hidden
+  }
+
+  .legal .legal-table td {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    gap: 10px;
+    padding: 10px 14px;
+    white-space: normal
+  }
+
+  .legal .legal-table td::before {
+    content: attr(data-label);
+    font-family: var(--head);
+    font-size: .62rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, .55);
+    padding-top: .3em
+  }
+
+  .legal .legal-table td:first-child {
+    background: rgba(255, 255, 255, .06)
+  }
+
+  .legal .legal-table tr:last-child td {
+    border-bottom: 1px solid rgba(255, 255, 255, .08)
+  }
+
+  .legal .legal-table td:last-child {
+    border-bottom: 0
+  }
+}

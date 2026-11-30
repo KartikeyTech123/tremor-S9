@@ -52,11 +52,11 @@ export default function Privacy() {
         <table className="legal-table">
           <thead><tr><th>Name</th><th>Purpose</th><th>Lasts</th></tr></thead>
           <tbody>
-            <tr><td>tremor_vid</td><td>Anonymous visitor ID to count visits</td><td>180 days</td></tr>
-            <tr><td>tremor_csrf</td><td>Security: blocks forged requests from other sites</td><td>Until the browser closes</td></tr>
-            <tr><td>tremor_session</td><td>Keeps Tremor team members signed in</td><td>Browser session, max 1 hour</td></tr>
-            <tr><td>tremor_college</td><td>Keeps CL / ACL signed in</td><td>Browser session, max 4 hours</td></tr>
-            <tr><td>_ga, _ga_*</td><td>Google Analytics (only after you accept)</td><td>Up to 2 years</td></tr>
+            <tr><td data-label="Name">tremor_vid</td><td data-label="Purpose">Anonymous visitor ID to count visits</td><td data-label="Lasts">180 days</td></tr>
+            <tr><td data-label="Name">tremor_csrf</td><td data-label="Purpose">Security: blocks forged requests from other sites</td><td data-label="Lasts">Until the browser closes</td></tr>
+            <tr><td data-label="Name">tremor_session</td><td data-label="Purpose">Keeps Tremor team members signed in</td><td data-label="Lasts">Browser session, max 1 hour</td></tr>
+            <tr><td data-label="Name">tremor_college</td><td data-label="Purpose">Keeps CL / ACL signed in</td><td data-label="Lasts">Browser session, max 4 hours</td></tr>
+            <tr><td data-label="Name">_ga, _ga_*</td><td data-label="Purpose">Google Analytics (only after you accept)</td><td data-label="Lasts">Up to 2 years</td></tr>
           </tbody>
         </table>
         <p>
