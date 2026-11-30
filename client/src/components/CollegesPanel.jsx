@@ -211,6 +211,15 @@ export default function CollegesPanel({ role }) {
   const pages = Math.max(1, Math.ceil(regs.total / regs.page_size));
 
   const used = codes.filter((c) => c.college_id);
+  // CL / ACL names per college (from the CC code list, so the PR HOD sees them too)
+  const leaders = {};
+  for (const c of used) {
+    leaders[c.college_id] = {
+      cl: c.accounts.find((a) => a.role === 'cl')?.name,
+      acl: c.accounts.find((a) => a.role === 'acl')?.name
+    };
+  }
+  const leaderName = (c, roleId) => leaders[c.id]?.[roleId] || c.accounts?.find((a) => a.role === roleId)?.name || '—';
   const stats = {
     codes: codes.length,
     colleges: used.length,
@@ -368,6 +377,12 @@ export default function CollegesPanel({ role }) {
                       <span className={cl ? 'is-filled' : ''}>CL</span>
                       <span className={acl ? 'is-filled' : ''}>ACL</span>
                     </div>
+                    {(cl || acl) && (
+                      <dl className="cx-leaders">
+                        <div><dt>CL</dt><dd>{cl?.name || '—'}</dd></div>
+                        <div><dt>ACL</dt><dd>{acl?.name || '—'}</dd></div>
+                      </dl>
+                    )}
                     {c.college_id ? (
                       <button type="button" className="cx-link" onClick={() => filterBy({ collegeId: String(c.college_id), eventId: '' })}>
                         {c.students} student{c.students === 1 ? '' : 's'} <Icon name="arrow" />
@@ -437,6 +452,8 @@ export default function CollegesPanel({ role }) {
                   <th>CC code</th>
                   <th>College</th>
                   <th>City</th>
+                  <th>CL name</th>
+                  <th>ACL name</th>
                   <th>Students</th>
                   <th>Registrations</th>
                   {isCp && <th>CL / ACL logins</th>}
@@ -449,6 +466,8 @@ export default function CollegesPanel({ role }) {
                     <td>{c.cc_code ? <b>{c.cc_code}</b> : <span className="muted small">Not set · Edit</span>}</td>
                     <td>{c.name}</td>
                     <td>{c.city || '—'}</td>
+                    <td>{leaderName(c, 'cl')}</td>
+                    <td>{leaderName(c, 'acl')}</td>
                     <td>{c.students}</td>
                     <td>{c.registrations}</td>
                     {isCp && (

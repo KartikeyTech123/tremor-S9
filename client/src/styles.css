@@ -4189,6 +4189,36 @@ body.nf404-open {
   box-shadow: 0 0 12px rgba(62, 159, 229, .4);
 }
 
+/* CL / ACL names on a CC code card */
+.cx-leaders {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+
+.cx-leaders div {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.cx-leaders dt {
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--cx-muted);
+}
+
+.cx-leaders dd {
+  margin: 0;
+  font-size: .85rem;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cx-link {
   display: inline-flex;
   align-items: center;
