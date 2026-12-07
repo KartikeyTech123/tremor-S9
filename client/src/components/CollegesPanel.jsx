@@ -258,9 +258,12 @@ export default function CollegesPanel({ role, readOnly = false }) {
     logins: used.reduce((n, c) => n + c.accounts.length, 0),
     full: used.filter((c) => c.accounts.length >= 2).length
   };
+  const temp = mode === 'temporary'; // Temporary login on: hide adding CC codes, show the sign-ups download
   const statusOf = (c) => (!c.college_id ? 'unused' : c.accounts.length >= 2 ? 'full' : 'open');
   const shown = codes.filter((c) => {
-    if (codeFilter !== 'all' && statusOf(c) !== codeFilter) return false;
+    if (temp && statusOf(c) === 'unused') return false; // Temporary login: only the codes given out
+    const f = temp && codeFilter === 'unused' ? 'all' : codeFilter;
+    if (f !== 'all' && statusOf(c) !== f) return false;
     const q = codeSearch.trim().toLowerCase();
     return !q || c.code.toLowerCase().includes(q) || (c.college || '').toLowerCase().includes(q);
   });
@@ -290,7 +293,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
           </span>
           <p>
             {mode === 'temporary'
-              ? 'CL / ACL are not asked for a CC code. Each college gets the next code in order (CC-01, CC-02 …) in a congratulations pop-up. The student portal is paused. Use “Download sign-ups” to get the list.'
+              ? 'CL / ACL are not asked for a CC code. Each college gets the next code in order (CC-01, CC-02 …) in a congratulations pop-up. The student portal is paused. Use “Download sign-ups” below to get the list.'
               : 'CL / ACL register with the CC code Team Tremor gave them, then use the full portal: students, documents and event registrations.'}
           </p>
         </div>
@@ -301,7 +304,6 @@ export default function CollegesPanel({ role, readOnly = false }) {
             <button type="button" className={mode === 'classic' ? 'on' : ''} aria-pressed={mode === 'classic'}
               onClick={() => chooseMode('classic')} disabled={!mode || readOnly}>Normal login (CC code)</button>
           </div>
-          <a className="cx-btn" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
         </div>
       </section>
 
@@ -347,12 +349,26 @@ export default function CollegesPanel({ role, readOnly = false }) {
 
       <section className="cx-hero" id="cx-hero">
         <div className="cx-glass cx-headline">
-          <span className="cx-chip"><Icon name="key" />CL &amp; ACL registration</span>
-          <h2>ONE CODE.<br /><em>TWO LEADERS.</em></h2>
-          <p>
-            Add the CC codes here. A CL and an ACL register themselves with a code, and every code allows two logins only.
-          </p>
-          {isCp ? (
+          {temp ? (
+            <>
+              <span className="cx-chip is-temp"><Icon name="key" />Temporary login</span>
+              <h2>NO CODE NEEDED.<br /><em>AUTO CODES.</em></h2>
+              <p>
+                CL / ACL register with their college name only. The first one from a college gets the next CC code
+                (CC-01, CC-02 …) and the second one joins the same code. Switch to Normal login to add codes yourself.
+              </p>
+              <a className="cx-btn primary" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
+            </>
+          ) : (
+            <>
+              <span className="cx-chip"><Icon name="key" />CL &amp; ACL registration</span>
+              <h2>ONE CODE.<br /><em>TWO LEADERS.</em></h2>
+              <p>
+                Add the CC codes here. A CL and an ACL register themselves with a code, and every code allows two logins only.
+              </p>
+            </>
+          )}
+          {temp ? null : isCp ? (
             <form className="cx-add" onSubmit={addPasted}>
               <label htmlFor="cx-paste" className="sr-only">CC codes</label>
               <textarea
@@ -411,9 +427,9 @@ export default function CollegesPanel({ role, readOnly = false }) {
 
       <section className="cx-codes" id="cx-codes">
         <div className="cx-codes-head">
-          <h3>CC codes <small>{shown.length}</small></h3>
+          <h3>{temp ? 'CC codes given out' : 'CC codes'} <small>{shown.length}</small></h3>
           <div className="cx-tags" role="group" aria-label="Filter codes">
-            {[['all', 'All'], ['unused', 'Unused'], ['open', '1 of 2'], ['full', 'Full']].map(([id, label]) => (
+            {[['all', 'All'], ...(temp ? [] : [['unused', 'Unused']]), ['open', '1 of 2'], ['full', 'Full']].map(([id, label]) => (
               <button key={id} type="button" className={codeFilter === id ? 'is-on' : ''} onClick={() => setCodeFilter(id)}>
                 {label}
               </button>
@@ -432,7 +448,9 @@ export default function CollegesPanel({ role, readOnly = false }) {
         </div>
 
         {codes.length === 0 ? (
-          <p className="muted">No CC codes yet.{isCp ? ' Add the first ones above.' : ''}</p>
+          <p className="muted">
+            {temp ? 'No college has signed up yet. Codes appear here as CL / ACL register.' : `No CC codes yet.${isCp ? ' Add the first ones above.' : ''}`}
+          </p>
         ) : shown.length === 0 ? (
           <p className="muted">No codes match.</p>
         ) : (
@@ -462,7 +480,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                       <button type="button" className="cx-link" onClick={() => filterBy({ collegeId: String(c.college_id), eventId: '' })}>
                         {c.students} student{c.students === 1 ? '' : 's'} <Icon name="arrow" />
                       </button>
-                    ) : isCp ? (
+                    ) : isCp && !temp ? (
                       <button type="button" className="cx-link" onClick={() => deleteCode(c.code)}>Delete code</button>
                     ) : null}
                   </article>
