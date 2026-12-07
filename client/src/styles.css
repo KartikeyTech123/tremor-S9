@@ -4721,6 +4721,63 @@ body[data-page="about"] .bg-video {
   color: #ffd98a;
 }
 
+.cx-chip.is-off {
+  background: rgba(255, 92, 92, .14);
+  border-color: rgba(255, 110, 110, .7);
+  color: #ffb3b3;
+}
+
+/* Temporary login | Normal login: the one that is ON is lit */
+.cx-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .16);
+}
+
+.cx-switch button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  font-size: .78rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--cx-text);
+  background: transparent;
+  transition: background .2s, color .2s;
+}
+
+.cx-switch button:hover:not(:disabled):not(.on) {
+  background: rgba(255, 255, 255, .08);
+}
+
+.cx-switch button.on {
+  color: #04111d;
+  background: linear-gradient(135deg, #9fe9ff, #3b9dff);
+  cursor: default;
+}
+
+.cx-switch button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.cx-btn.danger {
+  color: #ffd2d2;
+  background: rgba(255, 80, 80, .14);
+  border-color: rgba(255, 110, 110, .6);
+}
+
+.cx-btn.danger:hover {
+  background: rgba(255, 80, 80, .24);
+}
+
 @media (max-width: 640px) {
   .cx-mode {
     padding: 16px;
@@ -4734,6 +4791,13 @@ body[data-page="about"] .bg-video {
     flex: 1 1 100%;
     justify-content: center;
     text-align: center;
+    white-space: normal;
+    line-height: 1.35;
+    min-width: 0;
+  }
+
+  .cx-switch button {
+    flex: 1 1 100%;
   }
 }
 

@@ -73,17 +73,19 @@ export const studentDocUpload = makeDocUpload(STUDENT_MAX_MB);  // Events page s
  * Returns { aadhaar, college_id } stored names for the files in this request.
  * required = true: both files must be attached (adding a new student).
  */
+// required: true / false for both documents, or one for each: { aadhaar: true, college_id: false }
 export function uploadedDocs(req, { required = false } = {}) {
   const out = {};
   for (const [kind, { label }] of Object.entries(DOC_KINDS)) {
     const f = req.files?.[kind]?.[0];
+    const mustHave = typeof required === 'object' ? required[kind] !== false : required;
     if (f) {
       if (!magicOk(f.path)) {
         removeUploaded(req);
         throw httpError(400, `The ${label} file is not a real JPG, PNG or PDF.`);
       }
       out[kind] = f.filename;
-    } else if (required) {
+    } else if (mustHave) {
       removeUploaded(req);
       throw httpError(400, `Attach the student's ${label} (photo or PDF).`);
     }

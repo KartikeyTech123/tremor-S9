@@ -10,7 +10,7 @@
 //
 // Switching back to "classic" brings the portal back exactly as it was. Nothing is deleted.
 
-import { one } from './db.js';
+import { one, pool } from './db.js';
 
 export const MODES = ['classic', 'temporary'];
 const KEY = 'signup_mode';
@@ -30,6 +30,52 @@ export async function setSignupMode(mode) {
     [KEY, mode]
   );
   return mode;
+}
+
+// ---------- event registrations by colleges: open / closed (CP + PR HOD, Contingent tab) ----------
+// Closed = CL / ACL cannot add students to events or take them off. Students, documents and
+// everything already registered stay as they are. Open is the default.
+const REGS_KEY = 'college_event_regs';
+
+export async function collegeRegsOpen() {
+  const row = await one(`SELECT value FROM site_settings WHERE key = $1`, [REGS_KEY]);
+  return row?.value !== 'closed';
+}
+
+export async function setCollegeRegsOpen(open) {
+  await one(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+     RETURNING key`,
+    [REGS_KEY, open ? 'open' : 'closed']
+  );
+  return open;
+}
+
+// ---------- which documents a registration must include (CP + PR HOD, Contingent tab) ----------
+// One switch each for the Aadhaar card and the college ID card. They apply to the individual
+// sign-up on the Events page and to students added in the CL / ACL portal. Off = the upload box is
+// hidden and the file is not asked for. Both are on by default.
+const DOC_KEYS = { aadhaar: 'require_aadhaar', college_id: 'require_college_id' };
+
+export async function getRequiredDocs() {
+  const { rows } = await pool.query(`SELECT key, value FROM site_settings WHERE key = ANY($1::text[])`, [Object.values(DOC_KEYS)]);
+  const off = new Set(rows.filter((r) => r.value === 'no').map((r) => r.key));
+  return Object.fromEntries(Object.entries(DOC_KEYS).map(([kind, key]) => [kind, !off.has(key)]));
+}
+
+/** change: { aadhaar?: boolean, college_id?: boolean } */
+export async function setRequiredDocs(change) {
+  for (const [kind, key] of Object.entries(DOC_KEYS)) {
+    if (typeof change[kind] !== 'boolean') continue;
+    await one(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+       RETURNING key`,
+      [key, change[kind] ? 'yes' : 'no']
+    );
+  }
+  return getRequiredDocs();
 }
 
 // Everything that hands out a code takes this lock first, so two people registering at the same

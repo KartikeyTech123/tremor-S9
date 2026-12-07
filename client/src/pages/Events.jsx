@@ -219,7 +219,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_AGE = 15;
 const MAX_AGE = 25; // must match server/src/routes/Students.js
 
-// Two identity documents, both required (stored privately on the server: studentDocs.js)
+// Two identity documents (stored privately on the server: studentDocs.js). Staff can switch each one
+// off in the dashboard (Contingent tab); /students/status says which are asked for.
 const DOCS = [
   { kind: 'aadhaar', label: 'Aadhaar card', hint: 'Front side, name and number clearly visible' },
   { kind: 'college_id', label: 'College ID card', hint: 'Your current college identity card' }
@@ -245,7 +246,7 @@ function cleanPhone(v) {
   return d;
 }
 
-function check(f, event, terms, docs) {
+function check(f, event, terms, docs, shownDocs) {
   const e = {};
   if (!event) e.event = 'Choose the event you want to take part in.';
   if (f.full_name.trim().length < 2) e.full_name = 'Tell us your full name.';
@@ -254,7 +255,7 @@ function check(f, event, terms, docs) {
   if (!Number.isInteger(age) || age < MIN_AGE || age > MAX_AGE) e.age = `Enter your age in years (${MIN_AGE} to ${MAX_AGE}).`;
   if (!EMAIL_RE.test(f.email.trim())) e.email = 'That email doesn’t look right. Check it once more.';
   if (!/^[6-9]\d{9}$/.test(cleanPhone(f.phone))) e.phone = 'Enter your 10-digit mobile number.';
-  for (const d of DOCS) {
+  for (const d of shownDocs) {
     const p = docProblem(docs[d.kind], d.label);
     if (p) e[d.kind] = p;
   }
@@ -262,8 +263,9 @@ function check(f, event, terms, docs) {
   return e;
 }
 
-function RegisterForm({ fixedEvent, saved, onDone }) {
+function RegisterForm({ fixedEvent, saved, onDone, needDocs }) {
   const { byCat, find } = useCatalog();
+  const shownDocs = DOCS.filter((d) => needDocs?.[d.kind] !== false); // only the switched-on documents
   const [f, setF] = useState(() => ({ ...EMPTY, ...saved.current }));
   const [event, setEvent] = useState(fixedEvent ? fixedEvent.slug : '');
   const [terms, setTerms] = useState(false);
@@ -289,7 +291,7 @@ function RegisterForm({ fixedEvent, saved, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setMsg('');
-    const found = check(f, event, terms, docs);
+    const found = check(f, event, terms, docs, shownDocs);
     setErrs(found);
     if (Object.keys(found).length) { setTries((n) => n + 1); return; }
     setBusy(true);
@@ -305,10 +307,10 @@ function RegisterForm({ fixedEvent, saved, onDone }) {
         website,
         opened_at: openedAt.current
       };
-      // Sent as a form (not JSON) because it carries the two files
+      // Sent as a form (not JSON) because it carries the files
       const form = new FormData();
       for (const [k, v] of Object.entries(body)) form.append(k, String(v));
-      for (const d of DOCS) form.append(d.kind, docs[d.kind]);
+      for (const d of shownDocs) form.append(d.kind, docs[d.kind]);
       await api('/students/register', { method: 'POST', form });
       saved.current = { full_name: body.full_name, college: body.college, age: String(body.age), email: body.email, phone: body.phone };
       onDone({ event: find(event), name: body.full_name, email: body.email });
@@ -365,10 +367,10 @@ function RegisterForm({ fixedEvent, saved, onDone }) {
       </div>
       {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 254 })}
 
-      <fieldset className="ev-docs">
-        <legend>Your documents <small>Both are required · JPG, PNG or PDF, under {DOC_MAX_MB} MB each</small></legend>
-        <div className="ev-grid2">
-          {DOCS.map((d) => {
+      {shownDocs.length > 0 && <fieldset className="ev-docs">
+        <legend>{shownDocs.length > 1 ? 'Your documents' : 'Your document'} <small>{shownDocs.length > 1 ? 'Both are required' : 'Required'} · JPG, PNG or PDF, under {DOC_MAX_MB} MB{shownDocs.length > 1 ? ' each' : ''}</small></legend>
+        <div className={shownDocs.length > 1 ? 'ev-grid2' : ''}>
+          {shownDocs.map((d) => {
             const file = docs[d.kind];
             return (
               <label key={d.kind} className={`ev-file${file ? ' has-file' : ''}${errs[d.kind] ? ' is-bad' : ''}`}>
@@ -400,7 +402,7 @@ function RegisterForm({ fixedEvent, saved, onDone }) {
             );
           })}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className="ev-hp" aria-hidden="true">
         <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
@@ -424,7 +426,7 @@ function RegisterForm({ fixedEvent, saved, onDone }) {
 }
 
 /* ---------- Pop-up: one event's rules, or the registration form ---------- */
-function EventModal({ game, onClose, saved, regOpen }) {
+function EventModal({ game, onClose, saved, regOpen, needDocs }) {
   const box = useRef(null);
   const body = useRef(null);
   const lastFocus = useRef(null);
@@ -524,6 +526,7 @@ function EventModal({ game, onClose, saved, regOpen }) {
                 key={current ? current.slug : 'any'}
                 fixedEvent={current && game ? current : null}
                 saved={saved}
+                needDocs={needDocs}
                 onDone={(d) => { setDone(d); setView('done'); }}
               />
             ) : (
@@ -751,6 +754,7 @@ export default function Events() {
   const saved = useRef({}); // the student's details, so a second registration needs no retyping
   const root = useRef(null);
   const [regOpen, setRegOpen] = useState(true);
+  const [needDocs, setNeedDocs] = useState({ aadhaar: true, college_id: true }); // which uploads to ask for
   const [catalog, setCatalog] = useState(() => makeCatalog(FALLBACK));
 
   const c = CATEGORIES[sp.get('c')] ? sp.get('c') : null;
@@ -762,7 +766,10 @@ export default function Events() {
   useReveal(root, [c, catalog]);
 
   useEffect(() => {
-    api('/students/status').then((d) => setRegOpen(d.open !== false)).catch(() => {});
+    api('/students/status').then((d) => {
+      setRegOpen(d.open !== false);
+      if (d.docs) setNeedDocs(d.docs);
+    }).catch(() => {});
     api('/fest-events')
       .then((d) => { if (Array.isArray(d.events)) setCatalog(makeCatalog(d.events)); })
       .catch(() => {}); // keep the built-in list
@@ -791,7 +798,7 @@ export default function Events() {
           </>
         )}
       </div>
-      {game && <EventModal key={game.slug} game={game} onClose={closeGame} saved={saved} regOpen={regOpen} />}
+      {game && <EventModal key={game.slug} game={game} onClose={closeGame} saved={saved} regOpen={regOpen} needDocs={needDocs} />}
     </PageShell>
     </CatalogCtx.Provider>
   );

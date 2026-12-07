@@ -30,7 +30,8 @@ const ICONS = {
   users: 'M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 20v-1a4 4 0 0 0-3-3.9M16 4.2a3.5 3.5 0 0 1 0 6.6',
   cap: 'M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3',
-  download: 'M12 3v12M7 10l5 5 5-5M5 21h14'
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  power: 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0'
 };
 function Icon({ name }) {
   return (
@@ -51,6 +52,8 @@ export default function CollegesPanel({ role, readOnly = false }) {
   const [notice, setNotice] = useState('');
   const [codes, setCodes] = useState([]);
   const [mode, setMode] = useState(null); // 'classic' | 'temporary' (CL / ACL sign-up switch)
+  const [regsOpen, setRegsOpen] = useState(null); // can CL / ACL add students to events right now?
+  const [needDocs, setNeedDocs] = useState(null); // { aadhaar, college_id }: which uploads are asked for
   const [codeFilter, setCodeFilter] = useState('all');
   const [codeSearch, setCodeSearch] = useState('');
   const [pasted, setPasted] = useState('');
@@ -88,7 +91,12 @@ export default function CollegesPanel({ role, readOnly = false }) {
 
   const loadMode = useCallback(async () => {
     try {
-      setMode((await staffCollegesApi('/signup-mode')).mode);
+      const [m, r, d] = await Promise.all([
+        staffCollegesApi('/signup-mode'), staffCollegesApi('/event-registrations'), staffCollegesApi('/required-docs')
+      ]);
+      setMode(m.mode);
+      setRegsOpen(r.open);
+      setNeedDocs(d);
     } catch (err) {
       setError(loadError(err));
     }
@@ -119,14 +127,36 @@ export default function CollegesPanel({ role, readOnly = false }) {
     }
   }
 
-  async function flipMode() {
-    const next = mode === 'temporary' ? 'classic' : 'temporary';
+  // The two CL / ACL login types: pressing the one already on does nothing
+  async function chooseMode(next) {
+    if (!mode || next === mode) return;
     const ask = next === 'temporary'
-      ? 'Switch to TEMPORARY sign-up?\n\nCL / ACL will not be asked for a CC code. They get the next CC code in order and the student portal is paused.'
-      : 'Switch back to NORMAL sign-up?\n\nCL / ACL will need a CC code again and the student portal comes back.';
+      ? 'Turn on TEMPORARY login?\n\nCL / ACL will not be asked for a CC code. They get the next CC code in order and the student portal is paused.'
+      : 'Turn on NORMAL login?\n\nCL / ACL will need a CC code again and the student portal comes back.';
     if (!window.confirm(ask)) return;
-    const r = await act(() => staffCollegesApi('/signup-mode', { method: 'PUT', body: { mode: next } }), next === 'temporary' ? 'Temporary sign-up is ON.' : 'Normal sign-up is back ON.');
+    const r = await act(() => staffCollegesApi('/signup-mode', { method: 'PUT', body: { mode: next } }), next === 'temporary' ? 'Temporary login is ON.' : 'Normal login (CC code) is ON.');
     if (r?.mode) setMode(r.mode);
+  }
+
+  async function flipDoc(kind) {
+    const label = kind === 'aadhaar' ? 'Aadhaar card' : 'College ID card';
+    const next = !needDocs[kind];
+    const ask = next
+      ? `Ask for the ${label} again?\n\nNew registrations on the Events page and in the college portal will need it.`
+      : `Stop asking for the ${label}?\n\nIts upload box is hidden on the Events page and in the college portal. Files already uploaded are kept.`;
+    if (!window.confirm(ask)) return;
+    const r = await act(() => staffCollegesApi('/required-docs', { method: 'PUT', body: { [kind]: next } }), `${label}: ${next ? 'required' : 'not asked for'}.`);
+    if (r && typeof r[kind] === 'boolean') setNeedDocs(r);
+  }
+
+  async function flipRegs() {
+    const next = !regsOpen;
+    const ask = next
+      ? 'Turn ON event registrations?\n\nCL / ACL can add their students to events again.'
+      : 'Turn OFF event registrations?\n\nCL / ACL will not be able to add students to events or take them off. Students and registrations already made stay as they are.';
+    if (!window.confirm(ask)) return;
+    const r = await act(() => staffCollegesApi('/event-registrations', { method: 'PUT', body: { open: next } }), next ? 'Event registrations are ON.' : 'Event registrations are OFF.');
+    if (r && typeof r.open === 'boolean') setRegsOpen(r.open);
   }
 
   function filterBy(change) {
@@ -253,22 +283,65 @@ export default function CollegesPanel({ role, readOnly = false }) {
         <a className="cx-btn primary" href={EXPORT_URL}>Excel <Icon name="arrow" /></a>
       </nav>
 
-      <section className="cx-glass cx-mode" aria-label="CL and ACL sign-up mode">
+      <section className="cx-glass cx-mode" aria-label="CL and ACL login type">
         <div>
           <span className={`cx-chip ${mode === 'temporary' ? 'is-temp' : ''}`}>
-            <Icon name="key" />{mode === 'temporary' ? 'Temporary sign-up is ON' : 'Normal sign-up (CC code needed)'}
+            <Icon name="key" />{!mode ? 'CL / ACL login' : mode === 'temporary' ? 'Temporary login is ON' : 'Normal login is ON (CC code needed)'}
           </span>
           <p>
             {mode === 'temporary'
-              ? 'CL / ACL are not asked for a CC code. Each college gets the next code in order (CC-01, CC-02 …) in a congratulations pop-up. The student portal is paused. Download the list below.'
-              : 'CL / ACL register with a CC code and use the full portal. Switch to temporary to give codes in order without asking for one.'}
+              ? 'CL / ACL are not asked for a CC code. Each college gets the next code in order (CC-01, CC-02 …) in a congratulations pop-up. The student portal is paused. Use “Download sign-ups” to get the list.'
+              : 'CL / ACL register with the CC code Team Tremor gave them, then use the full portal: students, documents and event registrations.'}
           </p>
         </div>
         <div className="cx-mode-actions">
-          <a className="cx-btn primary" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
-          <button type="button" className="cx-btn" onClick={flipMode} disabled={!mode || readOnly}>
-            {mode === 'temporary' ? 'Switch back to normal' : 'Switch to temporary'}
+          <div className="cx-switch" role="group" aria-label="Choose the CL / ACL login">
+            <button type="button" className={mode === 'temporary' ? 'on' : ''} aria-pressed={mode === 'temporary'}
+              onClick={() => chooseMode('temporary')} disabled={!mode || readOnly}>Temporary login</button>
+            <button type="button" className={mode === 'classic' ? 'on' : ''} aria-pressed={mode === 'classic'}
+              onClick={() => chooseMode('classic')} disabled={!mode || readOnly}>Normal login (CC code)</button>
+          </div>
+          <a className="cx-btn" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
+        </div>
+      </section>
+
+      <section className="cx-glass cx-mode" aria-label="Event registrations by colleges">
+        <div>
+          <span className={`cx-chip ${regsOpen === false ? 'is-off' : ''}`}>
+            <Icon name="power" />{regsOpen === null ? 'Event registrations' : regsOpen ? 'Event registrations are ON' : 'Event registrations are OFF'}
+          </span>
+          <p>
+            {regsOpen === false
+              ? 'CL / ACL cannot add students to events or take them off. Students and the registrations already made are kept.'
+              : 'CL / ACL can add their students to any open event from their portal. Turn this off to stop all event registrations at once.'}
+            {mode === 'temporary' && ' (The portal is paused anyway while Temporary login is on.)'}
+          </p>
+        </div>
+        <div className="cx-mode-actions">
+          <button type="button" className={`cx-btn ${regsOpen ? 'danger' : 'primary'}`} onClick={flipRegs} disabled={regsOpen === null || readOnly}>
+            <Icon name="power" /> {regsOpen === false ? 'Turn on event registrations' : 'Turn off event registrations'}
           </button>
+        </div>
+      </section>
+
+      <section className="cx-glass cx-mode" aria-label="Documents asked for">
+        <div>
+          <span className="cx-chip"><Icon name="cap" />Documents</span>
+          <p>
+            One switch for each document. They apply to every new registration: the individual sign-up on the
+            Events page and students added in the college portal. Off = the upload box is hidden. Files already uploaded are kept.
+          </p>
+        </div>
+        <div className="cx-mode-actions cx-docs-switches">
+          {[['aadhaar', 'Aadhaar card'], ['college_id', 'College ID card']].map(([kind, label]) => {
+            const on = needDocs?.[kind];
+            return (
+              <button key={kind} type="button" className={`cx-btn ${on === false ? 'danger' : 'primary'}`}
+                onClick={() => flipDoc(kind)} disabled={!needDocs || readOnly} aria-pressed={on === true}>
+                {label}: {needDocs ? (on ? 'Required' : 'Off') : '…'}
+              </button>
+            );
+          })}
         </div>
       </section>
 

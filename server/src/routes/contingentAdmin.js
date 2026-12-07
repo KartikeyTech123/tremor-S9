@@ -35,7 +35,7 @@ import { hashPassword, revokeSessions } from '../collegeSession.js';
 import { write } from '../tracking.js';
 import { collegeLoginCreated } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { getSignupMode, setSignupMode, MODES } from '../signupMode.js';
+import { getSignupMode, setSignupMode, MODES, collegeRegsOpen, setCollegeRegsOpen, getRequiredDocs, setRequiredDocs } from '../signupMode.js';
 import { sendSignupsExcel } from '../exportSignups.js';
 import { docKind, sendDoc, removeDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
@@ -100,6 +100,55 @@ router.put(
     await setSignupMode(mode);
     write({ req, event: 'staff_action', target: `CL / ACL sign-up mode set to ${mode}` });
     res.json({ mode });
+  })
+);
+
+// ---------- event registrations by CL / ACL: open or closed (CP + PR HOD) ----------
+
+router.get(
+  '/event-registrations',
+  viewers,
+  wrap(async (req, res) => {
+    res.json({ open: await collegeRegsOpen() });
+  })
+);
+
+router.put(
+  '/event-registrations',
+  viewers,
+  wrap(async (req, res) => {
+    if (typeof req.body?.open !== 'boolean') throw httpError(400, 'Send open: true or false.');
+    await setCollegeRegsOpen(req.body.open);
+    write({ req, event: 'staff_action', target: `College event registrations ${req.body.open ? 'opened' : 'closed'}` });
+    res.json({ open: req.body.open });
+  })
+);
+
+// ---------- required documents: Aadhaar card and college ID card, one switch each (CP + PR HOD) ----------
+
+router.get(
+  '/required-docs',
+  viewers,
+  wrap(async (req, res) => {
+    res.json(await getRequiredDocs());
+  })
+);
+
+router.put(
+  '/required-docs',
+  viewers,
+  wrap(async (req, res) => {
+    const change = {};
+    for (const kind of ['aadhaar', 'college_id']) {
+      if (req.body?.[kind] === undefined) continue;
+      if (typeof req.body[kind] !== 'boolean') throw httpError(400, `Send ${kind}: true or false.`);
+      change[kind] = req.body[kind];
+    }
+    if (!Object.keys(change).length) throw httpError(400, 'Send aadhaar and / or college_id: true or false.');
+    const docs = await setRequiredDocs(change);
+    const said = Object.entries(change).map(([k, v]) => `${k === 'aadhaar' ? 'Aadhaar' : 'College ID'} ${v ? 'required' : 'not required'}`).join(', ');
+    write({ req, event: 'staff_action', target: `Documents: ${said}` });
+    res.json(docs);
   })
 );
 

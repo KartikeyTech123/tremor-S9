@@ -25,6 +25,7 @@ import { write } from '../tracking.js';
 import { sendStudentsExcel } from '../exportStudents.js';
 import { CATEGORY_LABELS, findFestEvent, listFestEvents } from '../festEvents.js';
 import { studentRegistered } from '../mailer.js';
+import { getRequiredDocs } from '../signupMode.js';
 import { studentDocUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
 
 // ---------- events ----------
@@ -96,7 +97,8 @@ export const studentPublicRoutes = express.Router();
 
 studentPublicRoutes.get('/status', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ open: await isOpen() });
+  // docs: which uploads the Events page form must show ({ aadhaar: true, college_id: true })
+  res.json({ open: await isOpen(), docs: await getRequiredDocs() });
 }));
 
 // Same spam checks as the contact form: hidden "website" field and a minimum fill time
@@ -136,7 +138,7 @@ async function register(req, res) {
   if (body.accepted_terms !== true && body.accepted_terms !== 'true') {
     throw httpError(400, 'Please accept the terms and conditions to register.');
   }
-  const docs = uploadedDocs(req, { required: true }); // Aadhaar card + college ID card
+  const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // Aadhaar / college ID, as switched on
 
   const saved = await one(
     `INSERT INTO student_signups

@@ -19,6 +19,8 @@
 //   POST   /students/:id/registrations            { event_id }
 //   DELETE /students/:id/registrations/:eventId
 //   POST   /registrations/bulk                    { event_id, student_ids: [..] }
+//                                                 (the three registration routes are refused while staff
+//                                                 have closed college event registrations: signupMode.js)
 //   GET    /export.xlsx                           this college's Excel file
 
 import express from 'express';
@@ -33,7 +35,7 @@ import {
 import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { getSignupMode, nextCcCode } from '../signupMode.js';
+import { getSignupMode, nextCcCode, collegeRegsOpen, getRequiredDocs } from '../signupMode.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -298,7 +300,15 @@ async function ownStudent(req) {
   return row;
 }
 
+// Staff can close all event registrations by colleges at once (Contingent tab in the dashboard)
+async function assertRegsOpen() {
+  if (!(await collegeRegsOpen())) {
+    throw httpError(409, 'Event registrations are closed right now. Team Tremor will let you know when they open again.');
+  }
+}
+
 async function openEvent(eventIdRaw) {
+  await assertRegsOpen();
   const eventId = refId(eventIdRaw, 'event');
   const event = await one(`SELECT id, name, status FROM events WHERE id = $1`, [eventId]);
   if (!event) throw httpError(404, 'Event not found.');
@@ -336,7 +346,9 @@ router.get(
     res.json({
       ...publicAccountFromReq(req),
       totals,
-      events
+      events,
+      event_registrations_open: await collegeRegsOpen(),
+      required_docs: await getRequiredDocs() // which uploads the add-student form must show
     });
   })
 );
@@ -385,7 +397,7 @@ router.post(
   wrap(async (req, res) => {
     try {
       const d = cleanParticipant(req.body);
-      const docs = uploadedDocs(req, { required: true });
+      const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // as switched on by staff
       await assertPhoneFree(req.college.id, d.phone);
       const row = await one(
         `INSERT INTO participants
@@ -485,6 +497,7 @@ router.post(
 router.delete(
   '/students/:id/registrations/:eventId',
   wrap(async (req, res) => {
+    await assertRegsOpen();
     const student = await ownStudent(req);
     const eventId = refId(req.params.eventId, 'event');
     const event = await one(`SELECT name, status FROM events WHERE id = $1`, [eventId]);

@@ -42,7 +42,9 @@ export default function CollegePortal() {
   const formRef = useRef(null);
   const listRef = useRef(null);
 
-  const openEvents = useMemo(() => events.filter((e) => e.status === 'open'), [events]);
+  const [regsOpen, setRegsOpen] = useState(true); // staff can turn all event registrations off
+  const [needDocs, setNeedDocs] = useState({ aadhaar: true, college_id: true }); // which uploads staff ask for
+  const openEvents = useMemo(() => (regsOpen ? events.filter((e) => e.status === 'open') : []), [events, regsOpen]);
   const eventById = useMemo(() => new Map(events.map((e) => [String(e.id), e])), [events]);
 
   const handleError = useCallback(
@@ -75,6 +77,8 @@ export default function CollegePortal() {
       setMe({ account: ov.account, college: ov.college });
       setTotals(ov.totals);
       setEvents(ov.events);
+      setRegsOpen(ov.event_registrations_open !== false);
+      if (ov.required_docs) setNeedDocs(ov.required_docs);
       setStudents(list);
       setSelected((prev) => new Set([...prev].filter((id) => list.some((s) => s.id === id))));
     } catch (err) {
@@ -161,7 +165,7 @@ export default function CollegePortal() {
     }
     if (!editingId) {
       for (const kind of Object.keys(DOC_LABEL)) {
-        if (!files[kind]) {
+        if (needDocs[kind] !== false && !files[kind]) {
           setError(`Upload the student's ${DOC_LABEL[kind]}.`);
           return;
         }
@@ -455,16 +459,22 @@ export default function CollegePortal() {
                 Age
                 <input type="number" min={10} max={100} value={form.age} onChange={setField('age')} />
               </label>
-              <label>
-                Aadhaar card {editingId ? '(attach only to replace)' : '*'}
-                <input key={`a${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('aadhaar')} />
-              </label>
-              <label>
-                College ID card {editingId ? '(attach only to replace)' : '*'}
-                <input key={`c${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('college_id')} />
-              </label>
+              {needDocs.aadhaar !== false && (
+                <label>
+                  Aadhaar card {editingId ? '(attach only to replace)' : '*'}
+                  <input key={`a${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('aadhaar')} />
+                </label>
+              )}
+              {needDocs.college_id !== false && (
+                <label>
+                  College ID card {editingId ? '(attach only to replace)' : '*'}
+                  <input key={`c${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('college_id')} />
+                </label>
+              )}
             </div>
-            <p className="muted small">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
+            {(needDocs.aadhaar !== false || needDocs.college_id !== false) && (
+              <p className="muted small">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
+            )}
             <div className="row">
               <button className="btn primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add student'}
@@ -510,7 +520,9 @@ export default function CollegePortal() {
 
           {openEvents.length === 0 ? (
             <p className="muted small">
-              Event registration has not opened yet. You can add your students now and register them once events open.
+              {regsOpen
+                ? 'Event registration has not opened yet. You can add your students now and register them once events open.'
+                : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
             </p>
           ) : (
             <div className="row" style={{ alignItems: 'center', marginBottom: 14 }}>
@@ -594,14 +606,16 @@ export default function CollegePortal() {
                             s.registrations.map((r) => (
                               <span key={r.event_id} className="pill" style={chip}>
                                 {r.event_name}
-                                <button
-                                  type="button"
-                                  style={chipX}
-                                  aria-label={`Remove ${s.full_name} from ${r.event_name}`}
-                                  onClick={() => unregister(s, r)}
-                                >
-                                  ×
-                                </button>
+                                {regsOpen && (
+                                  <button
+                                    type="button"
+                                    style={chipX}
+                                    aria-label={`Remove ${s.full_name} from ${r.event_name}`}
+                                    onClick={() => unregister(s, r)}
+                                  >
+                                    ×
+                                  </button>
+                                )}
                               </span>
                             ))
                           )}
