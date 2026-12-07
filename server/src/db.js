@@ -21,8 +21,14 @@ export const many = async (text, params = []) => (await pool.query(text, params)
 export const one = async (text, params = []) => (await pool.query(text, params)).rows[0] ?? null;
 export const exec = (text, params = []) => pool.query(text, params);
 
-// Staff roles (secret staff login page, stored in "users")
-export const STAFF_ROLES = ['cp', 'event_hod', 'marketing_hod', 'finance_hod', 'media', 'pr'];
+// Staff logins (secret staff login page, stored in "users").
+// "role" is the department, which decides the dashboard tabs; "level" is HOD, Manager or Member.
+// HOD and Manager can view and change their department's tabs; a Member can only view them.
+// The CP (Chairperson) has no level and can do everything.
+export const DEPARTMENTS = ['events', 'marketing', 'finance', 'media', 'pr'];
+// Team logins are the CP plus one HOD level per department (Manager and Member logins were retired).
+export const LEVELS = ['hod'];
+export const STAFF_ROLES = ['cp', ...DEPARTMENTS];
 // College roles (login at /signin, stored in "college_accounts", never in "users")
 export const ACCOUNT_ROLES = ['cl', 'acl'];
 
@@ -191,11 +197,81 @@ CREATE TABLE IF NOT EXISTS site_settings (
   value TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Staff sessions can be ended everywhere (logout, password change). Older databases may lack it.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+
+-- Students who register themselves on the Events page (not through a CL / ACL).
+-- One row per student per event. The same email can't register twice for the same event.
+-- CP and PR HOD see and edit these in the dashboard (Student registrations tab).
+CREATE TABLE IF NOT EXISTS student_signups (
+  id SERIAL PRIMARY KEY,
+  event_slug TEXT NOT NULL,
+  event_name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  college TEXT NOT NULL,
+  age INTEGER NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'confirmed', 'cancelled')),
+  notes TEXT,
+  terms_accepted_at TIMESTAMPTZ NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS student_signups_email_event ON student_signups (lower(email), event_slug);
+CREATE INDEX IF NOT EXISTS student_signups_created_idx ON student_signups (created_at DESC);
+-- Each student uploads their Aadhaar card and college ID card with the sign-up (studentDocs.js).
+-- Only the random file name is kept; the files live in server/private/student-docs (never public).
+ALTER TABLE student_signups ADD COLUMN IF NOT EXISTS aadhaar_file TEXT;
+ALTER TABLE student_signups ADD COLUMN IF NOT EXISTS college_id_file TEXT;
+
+-- Staff logins: department (role) + level. Older logins are moved over once:
+-- event_hod -> events / hod, marketing_hod -> marketing / hod, finance_hod -> finance / hod,
+-- pr -> pr / hod, media -> media / manager (the media team could already upload and edit).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS level TEXT;
+UPDATE users SET role = 'events',    level = COALESCE(level, 'hod') WHERE role = 'event_hod';
+UPDATE users SET role = 'marketing', level = COALESCE(level, 'hod') WHERE role = 'marketing_hod';
+UPDATE users SET role = 'finance',   level = COALESCE(level, 'hod') WHERE role = 'finance_hod';
+UPDATE users SET level = 'hod'     WHERE role = 'pr'    AND level IS NULL;
+UPDATE users SET level = 'manager' WHERE role = 'media' AND level IS NULL;
+-- Only HOD logins now: older Manager and Member logins become their department's HOD
+UPDATE users SET level = 'hod' WHERE role IN ('events','marketing','finance','media','pr') AND level IS DISTINCT FROM 'hod';
+
+-- Team chart: department + level (HOD, Manager, Member). "role" keeps the full title,
+-- e.g. "Events HOD", which the contact form uses to route messages.
+ALTER TABLE members ADD COLUMN IF NOT EXISTS department TEXT;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS level TEXT;
+
+-- The events on the Events page. Rows with a slug are on the page; older rows (no slug)
+-- are only kept for the college portal until the team deletes them.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS kind TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS tier TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS hook TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS facts_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS about TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS podium INTEGER NOT NULL DEFAULT 3;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS events_slug_unique ON events (slug);
 `;
 
 // Creates the tables if they do not exist
 export async function migrate() {
   await pool.query(SCHEMA);
+  await splitMemberTitles();
+}
+
+// "Events HOD" -> department "Events", level "HOD". Titles like "Chairperson (CP)" are left as they are.
+const MEMBER_LEVELS = { hod: 'HOD', manager: 'Manager', member: 'Member' };
+async function splitMemberTitles() {
+  const rows = await many('SELECT id, role FROM members WHERE level IS NULL');
+  for (const r of rows) {
+    const m = /^(.+?)\s+(hod|manager|member)$/i.exec(String(r.role).trim());
+    if (m) await exec('UPDATE members SET department = $1, level = $2 WHERE id = $3', [m[1], MEMBER_LEVELS[m[2].toLowerCase()], r.id]);
+  }
 }
 
 // Creates only what is required to start: the Chairperson login (from CP_EMAIL / CP_PASSWORD).

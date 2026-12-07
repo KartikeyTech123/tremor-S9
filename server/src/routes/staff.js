@@ -4,21 +4,28 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
-import { one, many, exec } from '../db.js';
+import { one, many, exec, DEPARTMENTS, LEVELS } from '../db.js';
 import { requireRole } from '../security.js';
 import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../http.js';
+import {
+  listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
+} from '../festEvents.js';
 
 const router = Router();
 
 // College registrations, CL / ACL logins and the Excel download live in routes/contingentAdmin.js
 // (mounted at /api/staff/contingent).
 
-// Roles the CP can create from the Team logins tab (pr = PR HOD)
-const STAFF_ROLES = ['event_hod', 'marketing_hod', 'finance_hod', 'media', 'pr'];
-// Contact queries each role can see: "event" = CL / ACL queries, "sponsor" = sponsor queries
-const QUERY_KINDS = { cp: ['event', 'sponsor'], event_hod: ['event'], marketing_hod: ['sponsor'], finance_hod: ['sponsor'] };
+// Each team login is a department's HOD (role = the department). Departments and the tabs they open:
+//   events     Contact queries (CL / ACL), Events & rules
+//   marketing  Contact queries (sponsors), Sponsors
+//   finance    Contact queries (sponsors)
+//   media      Past sessions: photo & video
+//   pr         Colleges & contingents, Student registrations
+// Contact queries each department can see: "event" = CL / ACL queries, "sponsor" = sponsor queries
+const QUERY_KINDS = { cp: ['event', 'sponsor'], events: ['event'], marketing: ['sponsor'], finance: ['sponsor'] };
 const QUERY_ROLES = Object.keys(QUERY_KINDS);
 const placeholders = (arr, start = 1) => arr.map((_, i) => `$${i + start}`).join(',');
 
@@ -63,41 +70,73 @@ router.patch('/queries/:id', requireRole(...QUERY_ROLES), wrap(async (req, res) 
   res.json({ ok: true });
 }));
 
-// ---------- Events (CP and Event HOD) ----------
-const eventFields = (b) => ({
-  name: clean(b.name, 120),
-  category: clean(b.category, 40),
-  event_date: clean(b.event_date, 60),
-  status: ['coming_soon', 'open', 'closed'].includes(b.status) ? b.status : 'coming_soon',
-  rules: JSON.stringify(strs(b.rules, 20, 200))
-});
+// ---------- Events & rules (CP and the Events department) ----------
+// The events on the public Events page (see festEvents.js). Changes show on the page straight away.
+const EVENT_EDITORS = ['cp', 'events'];
 
-router.get('/events', requireRole('cp', 'event_hod'), wrap(async (req, res) => {
-  const rows = await many('SELECT * FROM events ORDER BY id');
-  res.json(rows.map((e) => ({ ...e, rules: JSON.parse(e.rules_json) })));
+function eventFields(b) {
+  const f = {
+    name: clean(b.name, 120),
+    cat: CATEGORY_ORDER.includes(b.cat) ? b.cat : '',
+    tier: TIERS.includes(b.tier) ? b.tier : '',
+    kind: clean(b.kind, 60),
+    hook: clean(b.hook, 240),
+    facts: strs(b.facts, 8, 120),
+    about: clean(b.about, 2000),
+    rules: strs(b.rules, 30, 600),
+    podium: Number(b.podium) === 2 ? 2 : 3,
+    status: EVENT_STATUSES.includes(b.status) ? b.status : 'open',
+    event_date: clean(b.event_date, 60),
+    sort: Number.isSafeInteger(Number(b.sort)) ? Math.max(0, Math.min(100000, Number(b.sort))) : 0
+  };
+  if (f.name.length < 2) return { error: 'Give the event a name.' };
+  if (!f.cat) return { error: 'Choose a category.' };
+  if (!f.tier) return { error: 'Choose a tier (Flagship, Tier 1 or Tier 2).' };
+  if (f.hook.length < 5) return { error: 'Write the one-line hook shown on the event card.' };
+  if (!f.rules.length) return { error: 'Add at least one rule (one per line).' };
+  return { f };
+}
+
+const eventValues = (f) => [
+  f.cat, f.name, f.kind || null, f.tier, f.hook, JSON.stringify(f.facts), f.about,
+  JSON.stringify(f.rules), f.podium, f.status, f.event_date || null, f.sort, Date.now()
+];
+
+router.get('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
+  res.json({ events: await listFestEvents(), older: await listOlderEvents() });
 }));
 
-router.post('/events', requireRole('cp', 'event_hod'), wrap(async (req, res) => {
-  const f = eventFields(req.body);
-  if (!f.name) return res.status(400).json({ error: 'Event name is required.' });
-  await exec(
-    'INSERT INTO events (name, category, event_date, rules_json, status, updated_at) VALUES ($1,$2,$3,$4,$5,$6)',
-    [f.name, f.category || 'General', f.event_date, f.rules, f.status, Date.now()]
+router.post('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
+  const { f, error } = eventFields(req.body || {});
+  if (error) return res.status(400).json({ error });
+  if (!req.body.sort) {
+    // New events go to the end of their category
+    f.sort = ((await one('SELECT max(sort)::int AS s FROM events WHERE category = $1 AND slug IS NOT NULL', [f.cat]))?.s || 0) + 10;
+  }
+  const slug = await freeSlug(f.name);
+  const row = await one(
+    `INSERT INTO events (category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at, slug)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+    [...eventValues(f), slug]
   );
   write({ req, event: 'staff_action', target: `event created: ${f.name}` });
-  res.json({ ok: true });
+  res.json(toEvent(row));
 }));
 
-router.put('/events/:id', requireRole('cp', 'event_hod'), wrap(async (req, res) => {
-  const f = eventFields(req.body);
-  if (!f.name) return res.status(400).json({ error: 'Event name is required.' });
-  const result = await exec(
-    'UPDATE events SET name=$1, category=$2, event_date=$3, rules_json=$4, status=$5, updated_at=$6 WHERE id=$7',
-    [f.name, f.category, f.event_date, f.rules, f.status, Date.now(), Number(req.params.id)]
+router.put('/events/:id', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
+  const { f, error } = eventFields(req.body || {});
+  if (error) return res.status(400).json({ error });
+  const row = await one(
+    `UPDATE events SET category=$1, name=$2, kind=$3, tier=$4, hook=$5, facts_json=$6, about=$7, rules_json=$8,
+            podium=$9, status=$10, event_date=$11, sort=$12, updated_at=$13
+      WHERE id=$14 AND slug IS NOT NULL RETURNING *`,
+    [...eventValues(f), Number(req.params.id)]
   );
-  if (!result.rowCount) return res.status(404).json({ error: 'Event not found' });
+  if (!row) return res.status(404).json({ error: 'Event not found. Refresh the page.' });
+  const ev = toEvent(row);
+  await syncSignups(ev); // student sign-ups show the new name and category
   write({ req, event: 'staff_action', target: `event updated: ${f.name}` });
-  res.json({ ok: true });
+  res.json(ev);
 }));
 
 // ---------- Media upload (CP and media team) ----------
@@ -141,35 +180,58 @@ router.get('/members', requireRole('cp'), wrap(async (req, res) => {
   res.json(await many('SELECT * FROM members ORDER BY sort, id'));
 }));
 
+// Team chart: every new member is a HOD, Manager or Member of a department, e.g. "Events HOD".
+// The full title goes in "role", which the contact form matches ("Events HOD", "Marketing HOD"...).
+const MEMBER_LEVELS = ['HOD', 'Manager', 'Member'];
+function memberTitle(b) {
+  const department = clean(b.department, 40).replace(/\s+/g, ' ');
+  const level = MEMBER_LEVELS.find((l) => l.toLowerCase() === String(b.level || '').toLowerCase());
+  if (department.length < 2) return { error: 'Enter the department, for example Events or Marketing.' };
+  if (!level) return { error: 'Choose HOD, Manager or Member.' };
+  return { department, level, role: `${department} ${level}` };
+}
+
 router.post('/members', requireRole('cp'), wrap(async (req, res) => {
   const team = req.body.team === 'web' ? 'web' : 'core';
   const name = clean(req.body.name, 80);
-  const role = clean(req.body.role, 80);
+  const t = memberTitle(req.body);
   const email = clean(req.body.email, 254).toLowerCase();
   const parentId = req.body.parent_id ? Number(req.body.parent_id) : null;
-  if (!name || !role) return res.status(400).json({ error: 'Name and role are required.' });
+  if (t.error) return res.status(400).json({ error: t.error });
+  if (!name) return res.status(400).json({ error: 'Name is required.' });
   if (email && !isEmail(email)) return res.status(400).json({ error: 'Invalid email' });
   if (parentId !== null && !Number.isSafeInteger(parentId)) return res.status(400).json({ error: 'Invalid parent member.' });
   if (parentId && !(await one('SELECT id FROM members WHERE id = $1', [parentId]))) {
     return res.status(400).json({ error: 'Parent member not found.' });
   }
-  await exec('INSERT INTO members (team, name, role, email, parent_id, sort) VALUES ($1,$2,$3,$4,$5,$6)',
-    [team, name, role, email || null, parentId, Date.now() % 100000]);
-  write({ req, event: 'staff_action', target: `member added: ${role}` });
+  await exec('INSERT INTO members (team, name, role, department, level, email, parent_id, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+    [team, name, t.role, t.department, t.level, email || null, parentId, Date.now() % 100000]);
+  write({ req, event: 'staff_action', target: `member added: ${t.role}` });
   res.json({ ok: true });
 }));
 
+// Name and email can always change. Department and level are changed only when both are sent,
+// so a leadership title such as "Chairperson (CP)" stays as it is.
 router.put('/members/:id', requireRole('cp'), wrap(async (req, res) => {
+  const name = clean(req.body.name, 80);
   const email = clean(req.body.email, 254).toLowerCase();
+  if (!name) return res.status(400).json({ error: 'Name is required.' });
   if (email && !isEmail(email)) return res.status(400).json({ error: 'Invalid email' });
-  if (!clean(req.body.name, 80) || !clean(req.body.role, 80)) return res.status(400).json({ error: 'Name and role are required.' });
-  await exec('UPDATE members SET name = $1, role = $2, email = $3 WHERE id = $4',
-    [clean(req.body.name, 80), clean(req.body.role, 80), email || null, Number(req.params.id)]);
+  const retitle = 'department' in req.body || 'level' in req.body;
+  const t = retitle ? memberTitle(req.body) : {};
+  if (t.error) return res.status(400).json({ error: t.error });
+  const r = await exec(
+    `UPDATE members SET name = $1, email = $2,
+            role = COALESCE($3, role), department = COALESCE($4, department), level = COALESCE($5, level)
+      WHERE id = $6`,
+    [name, email || null, t.role || null, t.department || null, t.level || null, Number(req.params.id)]
+  );
+  if (!r.rowCount) return res.status(404).json({ error: 'Member not found' });
   write({ req, event: 'staff_action', target: `member ${req.params.id} updated` });
   res.json({ ok: true });
 }));
 
-router.post('/sponsors', requireRole('cp', 'marketing_hod'), wrap(async (req, res) => {
+router.post('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) => {
   const tier = clean(req.body.tier, 60);
   const name = clean(req.body.name, 100);
   if (!tier || !name) return res.status(400).json({ error: 'Tier and name are required.' });
@@ -178,17 +240,26 @@ router.post('/sponsors', requireRole('cp', 'marketing_hod'), wrap(async (req, re
   res.json({ ok: true });
 }));
 
-// ---------- Team logins (CP creates HOD, media and PR HOD accounts) ----------
+// ---------- Team logins (CP creates an HOD login for a department) ----------
 router.get('/accounts', requireRole('cp'), wrap(async (req, res) => {
-  res.json(await many("SELECT id, name, email, role FROM users WHERE role <> 'student' ORDER BY role"));
+  res.json(await many(
+    `SELECT id, name, email, role, level FROM users WHERE role <> 'student'
+      ORDER BY role = 'cp' DESC, role, array_position($1::text[], level), name`,
+    [LEVELS]
+  ));
 }));
+
+const loginErr = (role) => (DEPARTMENTS.includes(role) ? '' : 'Choose a department.');
+const LOGIN_LEVEL = 'hod'; // every team login is an HOD
 
 router.post('/accounts', requireRole('cp'), wrap(async (req, res) => {
   const name = clean(req.body.name, 80);
   const email = clean(req.body.email, 254).toLowerCase();
   const role = req.body.role;
+  const level = LOGIN_LEVEL;
   const password = String(req.body.password || '');
-  if (!STAFF_ROLES.includes(role)) return res.status(400).json({ error: 'Choose a valid team role.' });
+  const bad = loginErr(role);
+  if (bad) return res.status(400).json({ error: bad });
   if (!isEmail(email) || name.length < 2) return res.status(400).json({ error: 'Name and valid email are required.' });
   if (password.length < 10 || password.length > 128) return res.status(400).json({ error: 'Team passwords must be 10 to 128 characters.' });
   if (await one('SELECT id FROM users WHERE email = $1', [email])) return res.status(409).json({ error: 'Email already used.' });
@@ -196,29 +267,30 @@ router.post('/accounts', requireRole('cp'), wrap(async (req, res) => {
     return res.status(409).json({ error: 'This email is already a CL / ACL login.' });
   }
   await exec(
-    'INSERT INTO users (name, email, password_hash, role, created_at) VALUES ($1,$2,$3,$4,$5)',
-    [name, email, await bcrypt.hash(password, 12), role, Date.now()]
+    'INSERT INTO users (name, email, password_hash, role, level, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+    [name, email, await bcrypt.hash(password, 12), role, level, Date.now()]
   );
-  write({ req, event: 'staff_action', target: `team account created: ${role}` });
+  write({ req, event: 'staff_action', target: `team login created: ${role} ${level}` });
   res.json({ ok: true });
 }));
 
 // ---------- Full CRUD: read, update, delete (CP) ----------
 
-// Events: delete (college registrations for it are removed automatically)
-router.delete('/events/:id', requireRole('cp', 'event_hod'), wrap(async (req, res) => {
-  const r = await exec('DELETE FROM events WHERE id = $1', [Number(req.params.id)]);
-  if (!r.rowCount) return res.status(404).json({ error: 'Event not found' });
-  write({ req, event: 'staff_action', target: `event ${req.params.id} deleted` });
+// Events: delete (college registrations for it are removed automatically;
+// student sign-ups from the Events page stay in the Student registrations tab)
+router.delete('/events/:id', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
+  const row = await one('DELETE FROM events WHERE id = $1 RETURNING name', [Number(req.params.id)]);
+  if (!row) return res.status(404).json({ error: 'Event not found' });
+  write({ req, event: 'staff_action', target: `event deleted: ${row.name}` });
   res.json({ ok: true });
 }));
 
 // Sponsors: read, update, delete
-router.get('/sponsors', requireRole('cp', 'marketing_hod'), wrap(async (req, res) => {
+router.get('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) => {
   res.json(await many('SELECT id, tier, name, sort FROM sponsors ORDER BY sort, id'));
 }));
 
-router.put('/sponsors/:id', requireRole('cp', 'marketing_hod'), wrap(async (req, res) => {
+router.put('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, res) => {
   const tier = clean(req.body.tier, 60);
   const name = clean(req.body.name, 100);
   if (!tier || !name) return res.status(400).json({ error: 'Tier and name are required.' });
@@ -228,7 +300,7 @@ router.put('/sponsors/:id', requireRole('cp', 'marketing_hod'), wrap(async (req,
   res.json({ ok: true });
 }));
 
-router.delete('/sponsors/:id', requireRole('cp', 'marketing_hod'), wrap(async (req, res) => {
+router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, res) => {
   const r = await exec('DELETE FROM sponsors WHERE id = $1', [Number(req.params.id)]);
   if (!r.rowCount) return res.status(404).json({ error: 'Sponsor not found' });
   write({ req, event: 'staff_action', target: `sponsor ${req.params.id} deleted` });
@@ -293,8 +365,10 @@ router.put('/accounts/:id', requireRole('cp'), wrap(async (req, res) => {
   const name = clean(req.body.name, 80);
   const email = clean(req.body.email, 254).toLowerCase();
   const role = req.body.role;
+  const level = LOGIN_LEVEL;
   const password = String(req.body.password || '');
-  if (!STAFF_ROLES.includes(role)) return res.status(400).json({ error: 'Choose a valid team role.' });
+  const bad = loginErr(role);
+  if (bad) return res.status(400).json({ error: bad });
   if (name.length < 2 || !isEmail(email)) return res.status(400).json({ error: 'Name and valid email are required.' });
   if (password && password.length < 10) return res.status(400).json({ error: 'New password must be at least 10 characters.' });
   if (password.length > 128) return res.status(400).json({ error: 'Password must be 128 characters or fewer.' });
@@ -306,10 +380,10 @@ router.put('/accounts/:id', requireRole('cp'), wrap(async (req, res) => {
   const hash = password ? await bcrypt.hash(password, 12) : null;
   // A new password also signs that person out everywhere (token_version + 1)
   const r = await exec(
-    `UPDATE users SET name = $1, email = $2, role = $3, password_hash = COALESCE($4, password_hash),
+    `UPDATE users SET name = $1, email = $2, role = $3, level = $6, password_hash = COALESCE($4, password_hash),
             token_version = token_version + CASE WHEN $4::text IS NULL THEN 0 ELSE 1 END
      WHERE id = $5 AND role <> 'cp' AND role <> 'student'`,
-    [name, email, role, hash, Number(req.params.id)]
+    [name, email, role, hash, Number(req.params.id), level]
   );
   if (!r.rowCount) return res.status(404).json({ error: 'Team login not found' });
   write({ req, event: 'staff_action', target: `team login ${req.params.id} updated` });

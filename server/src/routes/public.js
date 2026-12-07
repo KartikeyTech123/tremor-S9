@@ -3,6 +3,7 @@ import { many, one, exec } from '../db.js';
 import { write } from '../tracking.js';
 import { clean, isEmail } from '../validate.js';
 import { wrap } from '../http.js';
+import { listFestEvents } from '../festEvents.js';
 
 const router = Router();
 
@@ -15,7 +16,16 @@ const parseRules = (json) => {
   }
 };
 
-// Anyone can see the events. Registering is done only by a college's CL / ACL (routes/college.js).
+// The Events page: every event with its tier, hook, facts, rules and podium, as edited in the
+// dashboard ("Events & rules"). Internal fields (id, sort, timestamps) are left out.
+router.get('/fest-events', wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }) =>
+    ({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }));
+  res.json({ events });
+}));
+
+// Older list used by the college portal. Registering there is done only by a college's CL / ACL (routes/college.js).
 router.get('/events', wrap(async (req, res) => {
   const rows = await many('SELECT id, name, category, event_date, status, rules_json, updated_at FROM events ORDER BY id');
   res.json(rows.map(({ rules_json, ...e }) => ({ ...e, rules: parseRules(rules_json) })));

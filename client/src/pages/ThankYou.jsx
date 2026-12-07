@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
+import { PageLink, isLive } from '../lib/launch.jsx';
 
 // Shown after the contact form is sent. Contact.jsx passes who the message went to.
 export default function ThankYou() {
@@ -20,8 +21,8 @@ export default function ThankYou() {
         </p>
         <div className="ty-actions">
           <Link className="btn primary" to="/" data-track="thanks:home">Back to home</Link>
-          {isSponsor
-            ? <Link className="btn" to="/sponsors" data-track="thanks:sponsors">See our sponsors</Link>
+          {isSponsor && isLive('/sponsors')
+            ? <PageLink className="btn" to="/sponsors" data-track="thanks:sponsors">See our sponsors</PageLink>
             : <Link className="btn" to="/events" data-track="thanks:events">Explore events</Link>}
           <Link className="btn" to="/about#faq" data-track="thanks:faq">Read the FAQ</Link>
         </div>

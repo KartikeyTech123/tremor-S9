@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useAuth } from '../lib/auth.jsx';
+import { useAuth, STAFF_ROLES } from '../lib/auth.jsx';
 import { SITE } from '../config.js';
 import { isLive } from '../lib/launch.jsx';
-
-const STAFF_ROLES = ['cp', 'event_hod', 'marketing_hod', 'finance_hod', 'media'];
 
 // Desktop: vertical menu at the bottom left.
 // Phones and tablets: a three-line button under the college logo (top right) opens the menu.

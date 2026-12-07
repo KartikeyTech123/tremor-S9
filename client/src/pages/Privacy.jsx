@@ -27,7 +27,7 @@ export default function Privacy() {
           <li><b>College representative (CL / ACL) accounts:</b> name, email, college name and CC code. Passwords are stored only as a one-way hash; nobody can read them.</li>
           <li><b>Students registered by their college:</b> full name, and optionally phone, email, department, year and age; the events they are registered for; and a copy of their Aadhaar card and college ID card. Please upload a <b>masked Aadhaar</b> (first 8 digits hidden) where possible.</li>
           <li><b>Activity and security log:</b> pages opened, buttons clicked, sign-ins and failed sign-ins, with your IP address, device and browser type, and the time.</li>
-          <li><b>Analytics (only if you accept):</b> Google Analytics collects anonymised usage data such as pages visited, approximate location and device type.</li>
+          <li><b>Analytics:</b> Google Analytics collects anonymised usage data such as pages visited, approximate location and device type.</li>
         </ul>
 
         <h2>2. Why we use it</h2>
@@ -35,7 +35,7 @@ export default function Privacy() {
           <li>To answer your questions and run event registration.</li>
           <li>To verify that participants are genuine students (ID documents).</li>
           <li>To keep the site secure: detect password guessing, spam and misuse.</li>
-          <li>To understand how the site is used and improve it (analytics, only with your consent).</li>
+          <li>To understand how the site is used and improve it (analytics).</li>
         </ul>
         <p>We do <b>not</b> sell your data, and we do not use it for advertising.</p>
 
@@ -44,7 +44,7 @@ export default function Privacy() {
           <li>Contact messages: only the committee members responsible for that kind of query.</li>
           <li>Student details and ID documents: only that college’s own CL / ACL and Tremor’s Chairperson and PR HOD. ID documents are kept in a private folder that is never published on the web, and every view is logged.</li>
           <li>Our hosting and database providers, who store the data for us.</li>
-          <li>Google, for analytics, only if you accept analytics cookies.</li>
+          <li>Google, for analytics (Google Tag Manager and Google Analytics).</li>
           <li>Authorities, if the law requires it.</li>
         </ul>
 
@@ -56,12 +56,13 @@ export default function Privacy() {
             <tr><td data-label="Name">tremor_csrf</td><td data-label="Purpose">Security: blocks forged requests from other sites</td><td data-label="Lasts">Until the browser closes</td></tr>
             <tr><td data-label="Name">tremor_session</td><td data-label="Purpose">Keeps Tremor team members signed in</td><td data-label="Lasts">Browser session, max 1 hour</td></tr>
             <tr><td data-label="Name">tremor_college</td><td data-label="Purpose">Keeps CL / ACL signed in</td><td data-label="Lasts">Browser session, max 4 hours</td></tr>
-            <tr><td data-label="Name">_ga, _ga_*</td><td data-label="Purpose">Google Analytics (only after you accept)</td><td data-label="Lasts">Up to 2 years</td></tr>
+            <tr><td data-label="Name">_ga, _ga_*</td><td data-label="Purpose">Google Analytics: counts visits and pages viewed</td><td data-label="Lasts">Up to 2 years</td></tr>
           </tbody>
         </table>
         <p>
-          Your analytics choice is saved in your browser. To change it, clear this site’s data in your browser settings
-          and reload the page; the notice will appear again.
+          Google Analytics is not used on the sign-in pages, the college portal or the staff dashboard. To stop it,
+          block cookies for this site in your browser settings, or install Google’s Analytics opt-out browser add-on
+          (tools.google.com/dlpage/gaoptout).
         </p>
 
         <h2>5. How long we keep it</h2>

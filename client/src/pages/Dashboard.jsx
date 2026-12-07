@@ -1,38 +1,42 @@
-import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
 import { api } from '../lib/api.js';
-import { useAuth } from '../lib/auth.jsx';
+import { useAuth, canEdit, staffTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
+import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
+import StudentSignupsPanel from '../components/StudentSignupsPanel.jsx';
 import NotFound from './NotFound.jsx';
 
-// Who can open which tab. The server checks the same rules on every request.
+// Who can open which tab: 'cp' and departments. The server checks the same rules on every request.
+// Inside a tab, HOD and Manager logins can change things; Member logins can only view.
 const TABS = [
-  { id: 'queries', label: 'Contact queries', roles: ['cp', 'event_hod', 'marketing_hod', 'finance_hod'] },
-  { id: 'events', label: 'Events & rules', roles: ['cp', 'event_hod'] },
+  { id: 'queries', label: 'Contact queries', roles: ['cp', 'events', 'marketing', 'finance'] },
+  { id: 'events', label: 'Events & rules', roles: ['cp', 'events'] },
   { id: 'media', label: 'Past sessions: photo & video', roles: ['cp', 'media'] },
-  { id: 'sponsors', label: 'Sponsors', roles: ['cp', 'marketing_hod'] },
+  { id: 'sponsors', label: 'Sponsors', roles: ['cp', 'marketing'] },
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
+  { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'members', label: 'Members & emails', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
 
+// Names for the "Role" column of the activity log (older entries use the old role names)
 const ROLE_NAME = {
-  cp: 'Chairperson (CP)', event_hod: 'Events HOD', marketing_hod: 'Marketing HOD',
-  finance_hod: 'Finance HOD', media: 'Media team', pr: 'PR HOD',
+  cp: 'Chairperson (CP)', events: 'Events team', marketing: 'Marketing team', finance: 'Finance team',
+  media: 'Media team', pr: 'PR team',
+  event_hod: 'Events HOD', marketing_hod: 'Marketing HOD', finance_hod: 'Finance HOD',
   college_cl: 'College CL', college_acl: 'College ACL', guest: 'Guest'
 };
-
-// Roles the CP can give from the Team logins tab
-const TEAM_ROLES = ['event_hod', 'marketing_hod', 'finance_hod', 'media', 'pr'];
 
 // Plain-language names for log entries
 const ACTION = {
   page_view: 'Opened a page', click: 'Clicked a button or link', request: 'Made a server request',
   login_success: 'Signed in', login_failed: 'Wrong password entered',
   login_blocked: 'Blocked after too many attempts', logout: 'Signed out', exit_site: 'Closed the website (cookies cleared)',
-  contact_submit: 'Sent a contact message', staff_action: 'Team change made'
+  contact_submit: 'Sent a contact message', student_register: 'A student registered for an event',
+  staff_action: 'Team change made'
 };
 
 const device = (ua = '') => {
@@ -43,6 +47,8 @@ const device = (ua = '') => {
 };
 
 const when = (ts) => new Date(ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const fmt = (n) => Number(n).toLocaleString('en-IN');
+const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
 // Delete with a confirmation step, then refresh the list
 const removeItem = async (path, question, reload) => {
@@ -65,14 +71,23 @@ const saveItem = async (path, body, reload) => {
   }
 };
 
+// Everything inside is greyed out and can't be changed (Member logins)
+function ReadOnly({ on, children }) {
+  return <fieldset className="dash-fieldset" disabled={on}>{children}</fieldset>;
+}
+
 /* ---------------- Contact queries: read, status update, delete (CP) ---------------- */
-function QueriesTab({ isCp }) {
+function QueriesTab({ isCp, readOnly }) {
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState('');
   const load = () => api('/staff/queries').then(setRows).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   const setStatus = async (id, status) => {
-    await api(`/staff/queries/${id}`, { method: 'PATCH', body: { status } });
+    try {
+      await api(`/staff/queries/${id}`, { method: 'PATCH', body: { status } });
+    } catch (e) {
+      window.alert(e.message);
+    }
     load();
   };
   return (
@@ -89,7 +104,7 @@ function QueriesTab({ isCp }) {
           <small>From {r.name} · {r.email}{r.phone ? ` · ${r.phone}` : ''}{r.org ? ` · ${r.org}` : ''} · {when(r.created_at)}</small>
           <small>Routed to: {JSON.parse(r.routed_to).join(', ')}</small>
           <div className="row">
-            <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)}>
+            <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} disabled={readOnly} aria-label="Status">
               <option value="new">New</option>
               <option value="in_progress">In progress</option>
               <option value="resolved">Resolved</option>
@@ -104,64 +119,99 @@ function QueriesTab({ isCp }) {
   );
 }
 
-/* ---------------- Events: create, edit, delete ---------------- */
-const BLANK_EVENT = { name: '', category: '', event_date: '', status: 'coming_soon', rules: '' };
+/* ---------------- Events & rules: the events on the Events page (CP and Events team) ---------------- */
+const STATUS_NAME = { open: 'Open for registration', coming_soon: 'Coming soon', closed: 'Closed' };
+const BLANK_EVENT = {
+  name: '', cat: 'management', tier: 'Tier 1', kind: '', status: 'open', event_date: '', podium: 3, sort: '',
+  hook: '', facts: '', about: '', rules: ''
+};
+const toForm = (ev) => ({
+  name: ev.name, cat: ev.cat, tier: ev.tier, kind: ev.kind, status: ev.status, event_date: ev.event_date,
+  podium: ev.podium, sort: ev.sort, hook: ev.hook,
+  facts: ev.facts.join('\n'), about: ev.about, rules: ev.rules.join('\n')
+});
 
-function EventForm({ ev, onSaved }) {
-  const [f, setF] = useState(ev
-    ? {
-      name: ev.name, category: ev.category || '', event_date: ev.event_date || '', status: ev.status,
-      rules: (ev.rules || []).join('\n')
-    }
-    : BLANK_EVENT);
+function EventForm({ ev, readOnly, onSaved, onCancel }) {
+  const [f, setF] = useState(ev ? toForm(ev) : BLANK_EVENT);
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const pts = (POINTS[f.tier] || []).slice(0, Number(f.podium) === 2 ? 2 : 3);
 
   const save = async (e) => {
     e.preventDefault();
-    const body = {
-      ...f,
-      rules: f.rules.split('\n').map((s) => s.trim()).filter(Boolean)
-    };
+    setBusy(true);
+    setMsg('');
+    const body = { ...f, facts: lines(f.facts), rules: lines(f.rules), podium: Number(f.podium) };
     try {
-      await api(ev ? `/staff/events/${ev.id}` : '/staff/events', { method: ev ? 'PUT' : 'POST', body });
-      if (ev) {
-        setMsg('Saved.');
-      } else {
-        // Clear the form so the next "Add a new event" starts empty
-        setF(BLANK_EVENT);
-        setMsg('Event created. The form is cleared for the next event.');
-      }
-      onSaved();
+      const saved = await api(ev ? `/staff/events/${ev.id}` : '/staff/events', { method: ev ? 'PUT' : 'POST', body });
+      setMsg(ev ? 'Saved. The Events page shows the change now.' : `${saved.name} is now on the Events page.`);
+      if (!ev) setF(BLANK_EVENT);
+      onSaved(saved);
     } catch (err) {
       setMsg(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <form className="item form" onSubmit={save}>
-      <div className="grid2">
-        <label>Event name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label>Category<input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></label>
-        <label>Date and time<input value={f.event_date} onChange={(e) => setF({ ...f, event_date: e.target.value })} /></label>
-        <label>Status
-          <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-            <option value="coming_soon">Coming soon</option><option value="open">Open for registration</option><option value="closed">Closed</option>
-          </select>
-        </label>
-      </div>
-      <label>Rules and regulations (one per line)<textarea rows={4} value={f.rules} onChange={(e) => setF({ ...f, rules: e.target.value })} /></label>
-      <div className="row">
-        <button className="btn primary">{ev ? 'Save changes' : 'Create event'}</button>
-        {ev && (
-          <button type="button" className="btn" onClick={() => removeItem(`/staff/events/${ev.id}`, `Delete the event "${ev.name}" and all its registrations?`, onSaved)}>
-            Delete event
-          </button>
-        )}
-      </div>
+    <form className="form dash-ev-form" onSubmit={save}>
+      <ReadOnly on={readOnly}>
+        <div className="grid2">
+          <label>Event name<input required minLength={2} maxLength={120} value={f.name} onChange={set('name')} /></label>
+          <label>Type (optional, e.g. murder mystery)<input maxLength={60} value={f.kind} onChange={set('kind')} /></label>
+          <label>Category
+            <select value={f.cat} onChange={set('cat')}>
+              {CATEGORY_ORDER.map((k) => <option key={k} value={k}>{CATEGORIES[k].label}</option>)}
+            </select>
+          </label>
+          <label>Tier
+            <select value={f.tier} onChange={set('tier')}>
+              {TIERS.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </label>
+          <label>Registration
+            <select value={f.status} onChange={set('status')}>
+              {Object.entries(STATUS_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label>Places with points
+            <select value={f.podium} onChange={set('podium')}>
+              <option value={3}>1st, 2nd and 3rd</option>
+              <option value={2}>1st and 2nd only</option>
+            </select>
+          </label>
+          <label>Date and time (optional)<input maxLength={60} value={f.event_date} onChange={set('event_date')} placeholder="e.g. 4 January, 11 am" /></label>
+          <label>Order in its category (smaller comes first)<input type="number" min={0} value={f.sort} onChange={set('sort')} placeholder="Last" /></label>
+        </div>
+        <label>Hook: the one line on the event card<input required minLength={5} maxLength={240} value={f.hook} onChange={set('hook')} /></label>
+        <label>Quick facts: team size, entry cap, time (one per line)<textarea rows={3} value={f.facts} onChange={set('facts')} /></label>
+        <label>How it works<textarea rows={4} maxLength={2000} value={f.about} onChange={set('about')} /></label>
+        <label>Rules (one per line)<textarea required rows={7} value={f.rules} onChange={set('rules')} /></label>
+        <p className="muted small dash-ev-pts">
+          Points for this event: {pts.map((p, i) => `${['1st', '2nd', '3rd'][i]} ${fmt(p)}`).join(' · ')}
+          <span> (set by the tier; change tiers and points in eventsData.js)</span>
+        </p>
+      </ReadOnly>
+      {!readOnly && (
+        <div className="row">
+          <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : ev ? 'Save changes' : 'Add to the Events page'}</button>
+          {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
+          {ev && (
+            <button type="button" className="btn" onClick={() => removeItem(`/staff/events/${ev.id}`,
+              `Delete "${ev.name}" from the Events page?\n\nCollege registrations for it are removed too. Student sign-ups for it stay in the Student registrations tab.`,
+              () => onSaved(null))}>
+              Delete event
+            </button>
+          )}
+        </div>
+      )}
       {msg && <p className="status">{msg}</p>}
     </form>
   );
 }
+
 /* Downloads the registrations Excel file. Uses fetch so a sign-in or permission error
    shows as a message instead of saving an error page as the .xlsx file. */
 function DownloadRegistrations() {
@@ -205,20 +255,92 @@ function DownloadRegistrations() {
   );
 }
 
-function EventsTab() {
-  const [rows, setRows] = useState([]);
-  const load = () => api('/staff/events').then(setRows).catch(() => setRows([]));
+function EventsTab({ readOnly }) {
+  const [data, setData] = useState({ events: [], older: [] });
+  const [err, setErr] = useState('');
+  const [cat, setCat] = useState('all');
+  const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState(null);
+  const load = () => api('/staff/events').then((d) => { setData(d); setErr(''); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
+
+  const counts = useMemo(() => {
+    const n = {};
+    data.events.forEach((e) => { n[e.cat] = (n[e.cat] || 0) + 1; });
+    return n;
+  }, [data.events]);
+  const needle = q.trim().toLowerCase();
+  const shown = data.events.filter((e) => (cat === 'all' || e.cat === cat)
+    && (!needle || `${e.name} ${e.kind} ${e.hook}`.toLowerCase().includes(needle)));
+
   return (
     <div className="list">
       <DownloadRegistrations />
-      <details className="item"><summary>+ Add a new event</summary><EventForm onSaved={load} /></details>
-      {rows.map((ev) => (
-        <details className="item" key={ev.id}>
-          <summary>{ev.name} · {ev.status}</summary>
-          <EventForm ev={ev} onSaved={load} />
+      <p className="muted">
+        These are the {data.events.length} events on the <Link to="/events" target="_blank" rel="noopener">Events page</Link>.
+        {readOnly ? ' You can read them here.' : ' Open one to change its rules, hook or details; the page updates as soon as you save.'}
+      </p>
+      {err && <p className="error">{err}</p>}
+
+      <div className="dash-ev-bar">
+        <div className="dash-chips" role="group" aria-label="Show category">
+          <button type="button" className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}>All <b>{data.events.length}</b></button>
+          {CATEGORY_ORDER.map((k) => (
+            <button key={k} type="button" className={`dash-c-${CATEGORIES[k].color}${cat === k ? ' on' : ''}`} onClick={() => setCat(k)}>
+              {CATEGORIES[k].label} <b>{counts[k] || 0}</b>
+            </button>
+          ))}
+        </div>
+        <input className="dash-ev-search" type="search" placeholder="Search events…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
+        {!readOnly && !adding && <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ Add an event</button>}
+      </div>
+
+      {adding && (
+        <div className="item">
+          <h3 className="sub">New event</h3>
+          <EventForm onCancel={() => setAdding(false)}
+            onSaved={(saved) => { setAdding(false); load(); if (saved) { setCat(saved.cat); setOpenId(saved.id); } }} />
+        </div>
+      )}
+
+      {shown.length === 0 && <p className="muted">No events match.</p>}
+      {shown.map((ev) => (
+        <details className="item dash-ev" key={ev.id} open={openId === ev.id}
+          onToggle={(e) => { if (e.currentTarget.open) setOpenId(ev.id); else if (openId === ev.id) setOpenId(null); }}>
+          <summary>
+            <span className="dash-ev-name">{ev.name}</span>
+            <span className={`pill dash-c-${CATEGORIES[ev.cat]?.color}`}>{ev.category}</span>
+            <span className={`pill dash-tier-${ev.tier.replace(/\s+/g, '').toLowerCase()}`}>{ev.tier}</span>
+            <span className={`pill dash-st-${ev.status}`}>{STATUS_NAME[ev.status]}</span>
+            <Link className="dash-ev-view" to={`/events?c=${ev.cat}&g=${ev.slug}`} target="_blank" rel="noopener"
+              onClick={(e) => e.stopPropagation()}>View</Link>
+          </summary>
+          {openId === ev.id && (
+            <EventForm key={ev.updated_at} ev={ev} readOnly={readOnly}
+              onSaved={(saved) => { if (!saved) setOpenId(null); load(); }} />
+          )}
         </details>
       ))}
+
+      {data.older.length > 0 && (
+        <div className="item">
+          <h3 className="sub">Older events (not on the Events page)</h3>
+          <p className="muted small">
+            These were added before the Events page had its own list. Colleges can still see them in their portal.
+            Delete them once they are no longer needed; their college registrations are removed too.
+          </p>
+          {data.older.map((o) => (
+            <div className="row dash-old" key={o.id}>
+              <span><b>{o.name}</b> · {o.category} · {STATUS_NAME[o.status] || o.status} · {o.registrations} college registrations</span>
+              {!readOnly && (
+                <button type="button" className="btn" onClick={() => removeItem(`/staff/events/${o.id}`,
+                  `Delete the older event "${o.name}" and its ${o.registrations} college registrations?`, load)}>Delete</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -241,32 +363,96 @@ function SeasonSelect({ value, onChange, label = 'Season', allowAll = false }) {
   );
 }
 
-function MediaTab() {
+// Big photos are made smaller in the browser before uploading (longest side 2000 px), so the
+// Past Sessions page loads fast. Videos and small photos are sent as they are.
+const MAX_SIDE = 2000;
+async function shrinkPhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) { bmp.close?.(); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close?.();
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const blob = await new Promise((done) => canvas.toBlob(done, type, 0.85));
+    if (!blob || blob.size >= file.size || !/^image\/(jpeg|png|webp)$/.test(blob.type)) return file;
+    const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[blob.type];
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + ext, { type: blob.type });
+  } catch {
+    return file; // the browser could not read it: send the original
+  }
+}
+
+// "IMG_2034-final.jpg" -> "IMG 2034 final"
+const titleFromName = (name) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
+const sizeText = (b) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+function MediaTab({ readOnly }) {
   const [rows, setRows] = useState([]);
   const [msg, setMsg] = useState('');
   const [f, setF] = useState(BLANK_MEDIA);
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [fileKey, setFileKey] = useState(0);
   const [show, setShow] = useState('all');
+  const [shrink, setShrink] = useState(true);
+  const [drag, setDrag] = useState(false);
+  const [progress, setProgress] = useState(null); // { done, total, name }
+  const stop = useRef(false);
   const load = () => api('/staff/media').then(setRows).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
 
+  const pickFiles = (list) => {
+    const ok = [...list].filter((x) => /^(image\/(jpeg|png|webp)|video\/(mp4|webm))$/.test(x.type));
+    const skipped = list.length - ok.length;
+    setFiles(ok);
+    setMsg(skipped ? `${skipped} file${skipped > 1 ? 's were' : ' was'} left out: only JPG, PNG, WEBP, MP4 and WEBM can be uploaded.` : '');
+  };
+
+  // Uploads the chosen files one after another, so one bad file never stops the rest
   const upload = async (e) => {
     e.preventDefault();
-    if (!file) return setMsg('Choose a file first.');
-    const fd = new FormData();
-    Object.entries(f).forEach(([k, v]) => fd.append(k, String(v)));
-    fd.append('file', file);
-    try {
-      await api('/staff/media', { method: 'POST', form: fd });
-      setMsg(f.season ? `Uploaded to Season ${f.season}.` : 'Uploaded.');
-      setFile(null);
-      setFileKey((k) => k + 1); // clears the file box
-      setF({ ...BLANK_MEDIA, season: f.season, kind: f.kind }); // keep season and type for the next upload
-      load();
-    } catch (err) {
-      setMsg(err.message);
+    if (!files.length) return setMsg('Choose one or more files first.');
+    stop.current = false;
+    setMsg('');
+    const failed = [];
+    let done = 0;
+    for (let i = 0; i < files.length; i++) {
+      if (stop.current) break;
+      const original = files[i];
+      setProgress({ done: i, total: files.length, name: original.name });
+      const isVideo = original.type.startsWith('video/');
+      const file = shrink && !isVideo ? await shrinkPhoto(original) : original;
+      const title = f.title.trim()
+        ? (files.length > 1 ? `${f.title.trim()} ${i + 1}` : f.title.trim())
+        : titleFromName(original.name);
+      const fd = new FormData();
+      fd.append('title', title.slice(0, 120));
+      fd.append('kind', isVideo ? 'video' : f.kind === 'video' ? 'photo' : f.kind);
+      fd.append('year', f.year);
+      fd.append('season', f.season);
+      fd.append('featured', String(!isVideo && f.featured));
+      fd.append('file', file, file.name);
+      try {
+        await api('/staff/media', { method: 'POST', form: fd });
+        done += 1;
+      } catch (err) {
+        failed.push(`${original.name} (${String(err.message).replace(/\.$/, '')})`);
+      }
     }
+    setProgress(null);
+    const where = f.season ? ` to Season ${f.season}` : '';
+    const stopped = stop.current ? ' Stopped before the end.' : '';
+    setMsg(failed.length
+      ? `${done} uploaded${where}, ${failed.length} not uploaded: ${failed.join('; ')}.${stopped}`
+      : `${done} ${done === 1 ? 'file' : 'files'} uploaded${where}.${stopped}`);
+    setFiles([]);
+    setFileKey((k) => k + 1); // clears the file box
+    setF({ ...BLANK_MEDIA, season: f.season, kind: f.kind, featured: f.featured }); // keep the choices for the next batch
+    load();
   };
 
   const shown = rows.filter((m) =>
@@ -275,15 +461,34 @@ function MediaTab() {
 
   return (
     <div className="list">
+      {!readOnly && (
       <form className="item form" onSubmit={upload}>
-        <label>Title<input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label
+          className={`dash-drop${drag ? ' is-over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); pickFiles(e.dataTransfer.files); }}
+        >
+          <b>{files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'} chosen` : 'Drop photos and videos here, or click to choose'}</b>
+          <span className="muted small">
+            {files.length
+              ? `${sizeText(files.reduce((n, x) => n + x.size, 0))} in total. Click to choose again.`
+              : 'Choose as many as you like (JPG, PNG, WEBP, MP4 or WEBM, up to 100 MB each).'}
+          </span>
+          <input key={fileKey} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            onChange={(e) => pickFiles(e.target.files)} />
+        </label>
+        <label>Title (optional)
+          <input value={f.title} maxLength={110} onChange={(e) => setF({ ...f, title: e.target.value })}
+            placeholder={files.length > 1 ? 'Empty = use each file name. With a title, each file gets it plus a number.' : 'Empty = use the file name'} />
+        </label>
         <div className="grid2">
           <label>Season
             <SeasonSelect value={f.season} onChange={(v) => setF({ ...f, season: v })} />
           </label>
-          <label>Type
+          <label>Type (videos are always saved as videos)
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-              <option value="video">Memory video</option><option value="photo">Photo</option><option value="winner">Winner photo</option>
+              <option value="photo">Photo</option><option value="winner">Winner photo</option><option value="video">Memory video</option>
             </select>
           </label>
           <label>Year (optional)<input maxLength={4} value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>
@@ -292,12 +497,24 @@ function MediaTab() {
             Show in Highlights (photos only)
           </label>
         </div>
-        <label>File (JPG, PNG, WEBP, MP4 or WEBM, up to 100 MB)
-          <input key={fileKey} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => setFile(e.target.files[0] || null)} />
+        <label style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <input type="checkbox" checked={shrink} onChange={(e) => setShrink(e.target.checked)} style={{ width: 'auto' }} />
+          Make big photos smaller before uploading, so the page loads fast (recommended)
         </label>
-        <button className="btn primary">Upload</button>
+        {progress ? (
+          <div className="dash-progress" role="status">
+            <div className="dash-progress-bar"><i style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
+            <span className="small">Uploading {progress.done + 1} of {progress.total}: {progress.name}</span>
+            <button type="button" className="btn" onClick={() => { stop.current = true; }}>Stop after this one</button>
+          </div>
+        ) : (
+          <button className="btn primary" disabled={!files.length}>
+            {files.length > 1 ? `Upload ${files.length} files` : 'Upload'}
+          </button>
+        )}
         {msg && <p className="status">{msg}</p>}
       </form>
+      )}
 
       <div className="row" style={{ alignItems: 'center' }}>
         <span className="muted small">Show:</span>
@@ -311,6 +528,7 @@ function MediaTab() {
         </select>
       </div>
 
+      <ReadOnly on={readOnly}>
       {shown.length === 0 && <p className="muted">Nothing here yet.</p>}
       {shown.map((m) => (
         <div className="item" key={m.id} style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 14, alignItems: 'center' }}>
@@ -332,16 +550,19 @@ function MediaTab() {
                 onChange={(e) => saveItem(`/staff/media/${m.id}`, mediaBody(m, { featured: e.target.checked }), load)} />
               Highlight
             </label>
-            <button className="btn" onClick={() => removeItem(`/staff/media/${m.id}`, `Delete "${m.title}"? The file is removed too.`, load)}>Delete</button>
+            {!readOnly && <button className="btn" onClick={() => removeItem(`/staff/media/${m.id}`, `Delete "${m.title}"? The file is removed too.`, load)}>Delete</button>}
           </div>
         </div>
       ))}
+      </ReadOnly>
     </div>
   );
 }
 
 /* ---------------- Sponsors: create, edit, delete (CP and Marketing) ---------------- */
-function SponsorsTab() {
+const SPONSOR_TIERS = ['Title Sponsor', 'Gold Partners', 'Silver Partners', 'Media Partners'];
+
+function SponsorsTab({ readOnly }) {
   const [rows, setRows] = useState([]);
   const [f, setF] = useState({ tier: 'Gold Partners', name: '' });
   const [msg, setMsg] = useState('');
@@ -362,48 +583,59 @@ function SponsorsTab() {
 
   return (
     <div className="list">
-      <form className="item form" onSubmit={add}>
-        <div className="grid2">
-          <label>Tier
-            <select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>
-              <option>Title Sponsor</option><option>Gold Partners</option><option>Silver Partners</option><option>Media Partners</option>
-            </select>
-          </label>
-          <label>Company name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        </div>
-        <button className="btn primary">Add sponsor</button>
-        {msg && <p className="status">{msg}</p>}
-      </form>
+      {!readOnly && (
+        <form className="item form" onSubmit={add}>
+          <div className="grid2">
+            <label>Tier
+              <select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>
+                {SPONSOR_TIERS.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
+            <label>Company name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          </div>
+          <button className="btn primary">Add sponsor</button>
+          {msg && <p className="status">{msg}</p>}
+        </form>
+      )}
 
-      {rows.map((s) => (
-        <div className="item row-edit" key={s.id}>
-          <select defaultValue={s.tier} aria-label="Tier"
-            onChange={(e) => saveItem(`/staff/sponsors/${s.id}`, { tier: e.target.value, name: s.name }, load)}>
-            <option>Title Sponsor</option><option>Gold Partners</option><option>Silver Partners</option><option>Media Partners</option>
-          </select>
-          <input defaultValue={s.name} aria-label="Company name"
-            onBlur={(e) => e.target.value !== s.name && saveItem(`/staff/sponsors/${s.id}`, { tier: s.tier, name: e.target.value }, load)} />
-          <button className="btn" onClick={() => removeItem(`/staff/sponsors/${s.id}`, `Remove ${s.name} from sponsors?`, load)}>Delete</button>
-        </div>
-      ))}
+      <ReadOnly on={readOnly}>
+        {rows.length === 0 && <p className="muted">No sponsors yet.</p>}
+        {rows.map((s) => (
+          <div className="item row-edit" key={s.id}>
+            <select defaultValue={s.tier} aria-label="Tier"
+              onChange={(e) => saveItem(`/staff/sponsors/${s.id}`, { tier: e.target.value, name: s.name }, load)}>
+              {SPONSOR_TIERS.map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <input defaultValue={s.name} aria-label="Company name"
+              onBlur={(e) => e.target.value !== s.name && saveItem(`/staff/sponsors/${s.id}`, { tier: s.tier, name: e.target.value }, load)} />
+            {!readOnly && <button className="btn" onClick={() => removeItem(`/staff/sponsors/${s.id}`, `Remove ${s.name} from sponsors?`, load)}>Delete</button>}
+          </div>
+        ))}
+      </ReadOnly>
     </div>
   );
 }
 
-/* ---------------- Members: create, edit, delete (CP) ---------------- */
+/* ---------------- Members: the team chart (CP). Every new member is a HOD, Manager or Member ---------------- */
+const MEMBER_LEVELS = ['HOD', 'Manager', 'Member'];
+// Suggestions for the department box (any name can be typed)
+const DEPT_SUGGEST = ['Events', 'Marketing', 'Finance', 'Media', 'PR', 'Technicals', 'Productions', 'Hospitality', 'Discipline', 'Web'];
+const BLANK_MEMBER = { team: 'core', department: '', level: 'HOD', name: '', email: '', parent_id: '' };
+
 function MembersTab() {
   const [rows, setRows] = useState([]);
-  const [f, setF] = useState({ team: 'core', name: '', role: '', email: '', parent_id: '' });
+  const [f, setF] = useState(BLANK_MEMBER);
   const [msg, setMsg] = useState('');
   const load = () => api('/staff/members').then(setRows).catch(() => { });
   useEffect(() => { load(); }, []);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const add = async (e) => {
     e.preventDefault();
     try {
       await api('/staff/members', { method: 'POST', body: f });
-      setMsg('Member added.');
-      setF({ team: f.team, name: '', role: '', email: '', parent_id: '' });
+      setMsg(`${f.department} ${f.level} added.`);
+      setF({ ...BLANK_MEMBER, team: f.team, department: f.department, level: f.level });
       load();
     } catch (err) {
       setMsg(err.message);
@@ -412,55 +644,88 @@ function MembersTab() {
 
   return (
     <div className="list">
+      <datalist id="dash-depts">{DEPT_SUGGEST.map((d) => <option key={d} value={d} />)}</datalist>
       <form className="item form" onSubmit={add}>
         <div className="grid2">
-          <label>Team<select value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })}>
+          <label>Department<input required list="dash-depts" maxLength={40} value={f.department} onChange={set('department')} placeholder="e.g. Events" /></label>
+          <label>Level<select value={f.level} onChange={set('level')}>
+            {MEMBER_LEVELS.map((l) => <option key={l}>{l}</option>)}
+          </select></label>
+          <label>Name<input required value={f.name} onChange={set('name')} /></label>
+          <label>Email (used for contact routing)<input type="email" value={f.email} onChange={set('email')} /></label>
+          <label>Team<select value={f.team} onChange={set('team')}>
             <option value="core">Core</option><option value="web">Web</option>
           </select></label>
-          <label>Reports to (optional)<select value={f.parent_id} onChange={(e) => setF({ ...f, parent_id: e.target.value })}>
+          <label>Reports to (optional)<select value={f.parent_id} onChange={set('parent_id')}>
             <option value="">Nobody (top of the chart)</option>
             {rows.map((m) => <option key={m.id} value={m.id}>{m.role} · {m.name}</option>)}
           </select></label>
-          <label>Role (for example Chairperson or Events HOD)<input required value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
-          <label>Name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label>Email (used for contact routing)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         </div>
+        <p className="muted small">
+          Title on the chart: <b>{f.department ? `${f.department} ${f.level}` : `Department ${f.level}`}</b>.
+          Contact messages go to the Events HOD, Marketing HOD and Finance HOD, so use those department names for them.
+        </p>
         <button className="btn primary">Add member</button>
         {msg && <p className="status">{msg}</p>}
       </form>
 
-      <p className="muted">Each member has their own email. Queries are routed to these emails.</p>
-      {rows.map((m) => (
-        <div className="item row-edit" key={m.id}>
-          <input defaultValue={m.role} aria-label="Role"
-            onBlur={(e) => e.target.value !== m.role && saveItem(`/staff/members/${m.id}`, { name: m.name, role: e.target.value, email: m.email || '' }, load)} />
-          <input defaultValue={m.name} aria-label="Name"
-            onBlur={(e) => e.target.value !== m.name && saveItem(`/staff/members/${m.id}`, { name: e.target.value, role: m.role, email: m.email || '' }, load)} />
-          <div className="row">
-            <input defaultValue={m.email || ''} placeholder="email" aria-label="Email"
-              onBlur={(e) => e.target.value !== (m.email || '') && saveItem(`/staff/members/${m.id}`, { name: m.name, role: m.role, email: e.target.value }, load)} />
-            <button className="btn" onClick={() => removeItem(`/staff/members/${m.id}`, `Remove ${m.role} (${m.name}) from the chart?`, load)}>Delete</button>
-          </div>
-        </div>
-      ))}
+      {rows.map((m) => <MemberRow key={m.id} m={m} reload={load} />)}
     </div>
   );
 }
 
-/* ---------------- Team logins: create, edit, reset password, delete (CP) ---------------- */
+function MemberRow({ m, reload }) {
+  const titled = MEMBER_LEVELS.includes(m.level);
+  const base = { name: m.name, email: m.email || '' };
+  const save = (patch) => saveItem(`/staff/members/${m.id}`,
+    { ...base, ...(titled ? { department: m.department, level: m.level } : {}), ...patch }, reload);
+  return (
+    <div className="item dash-member">
+      {titled ? (
+        <>
+          <input defaultValue={m.department} list="dash-depts" aria-label="Department"
+            onBlur={(e) => e.target.value !== m.department && save({ department: e.target.value })} />
+          <select defaultValue={m.level} aria-label="Level" onChange={(e) => save({ level: e.target.value })}>
+            {MEMBER_LEVELS.map((l) => <option key={l}>{l}</option>)}
+          </select>
+        </>
+      ) : (
+        <span className="dash-member-fixed" title="Leadership title, kept as it is">{m.role}</span>
+      )}
+      <input defaultValue={m.name} aria-label="Name"
+        onBlur={(e) => e.target.value !== m.name && save({ name: e.target.value })} />
+      <input defaultValue={m.email || ''} placeholder="email" aria-label="Email"
+        onBlur={(e) => e.target.value !== (m.email || '') && save({ email: e.target.value })} />
+      <button className="btn" onClick={() => removeItem(`/staff/members/${m.id}`, `Remove ${m.role} (${m.name}) from the chart?`, reload)}>Delete</button>
+    </div>
+  );
+}
+
+/* ---------------- Team logins (CP): a department for each login ---------------- */
+// Every login is that department's HOD: it can view and change its department's tabs.
+const BLANK_LOGIN = { name: '', email: '', role: 'events', password: '' };
+
+function DeptSelect({ value, onChange }) {
+  return (
+    <select value={value} onChange={onChange} aria-label="Department">
+      {DEPARTMENTS.map((d) => <option key={d} value={d}>{DEPARTMENT_NAME[d]}</option>)}
+    </select>
+  );
+}
 function TeamTab() {
   const [rows, setRows] = useState([]);
-  const [f, setF] = useState({ name: '', email: '', role: 'event_hod', password: '' });
+  const [f, setF] = useState(BLANK_LOGIN);
   const [msg, setMsg] = useState('');
   const load = () => api('/staff/accounts').then(setRows).catch(() => { });
   useEffect(() => { load(); }, []);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const create = async (e) => {
     e.preventDefault();
     try {
       await api('/staff/accounts', { method: 'POST', body: f });
-      setMsg('Team login created. Share the password privately.');
-      setF({ name: '', email: '', role: f.role, password: '' });
+      setMsg(`${staffTitle(f)} login created for ${f.name}. Share the password privately.`);
+      setF({ ...BLANK_LOGIN, role: f.role });
       load();
     } catch (err) {
       setMsg(err.message);
@@ -471,32 +736,37 @@ function TeamTab() {
     <div className="list">
       <form className="item form" onSubmit={create}>
         <div className="grid2">
-          <label>Name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label>Email<input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-          <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-            {TEAM_ROLES.map((k) => <option key={k} value={k}>{ROLE_NAME[k]}</option>)}
-          </select></label>
-          <label>Temporary password (10+ characters)<input required minLength={10} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+          <label>Name<input required value={f.name} onChange={set('name')} /></label>
+          <label>Email<input required type="email" value={f.email} onChange={set('email')} /></label>
+          <label>Department<DeptSelect value={f.role} onChange={set('role')} /></label>
+          <label>Temporary password (10+ characters)<input required minLength={10} type="password" value={f.password} onChange={set('password')} /></label>
         </div>
         <button className="btn primary">Create login</button>
         {msg && <p className="status">{msg}</p>}
       </form>
 
-      {rows.map((r) => <TeamRow key={r.id} row={r} reload={load} />)}
+      {rows.map((r) => (r.role === 'cp'
+        ? (
+          <div className="item dash-login" key={r.id}>
+            <span className="dash-member-fixed">Chairperson (CP)</span>
+            <span>{r.name}</span><span>{r.email}</span>
+            <span className="muted small">Set in the server settings</span>
+          </div>
+        )
+        : <TeamRow key={r.id} row={r} reload={load} />))}
     </div>
   );
 }
 
 function TeamRow({ row, reload }) {
   const [pw, setPw] = useState('');
-  const save = (patch) => saveItem(`/staff/accounts/${row.id}`, { name: row.name, email: row.email, role: row.role, password: '', ...patch }, reload);
+  const save = (patch) => saveItem(`/staff/accounts/${row.id}`,
+    { name: row.name, email: row.email, role: row.role, password: '', ...patch }, reload);
   return (
-    <div className="item row-edit">
+    <div className="item dash-login">
       <input defaultValue={row.name} aria-label="Name" onBlur={(e) => e.target.value !== row.name && save({ name: e.target.value })} />
       <input defaultValue={row.email} aria-label="Email" onBlur={(e) => e.target.value !== row.email && save({ email: e.target.value })} />
-      <select defaultValue={row.role} aria-label="Role" onChange={(e) => save({ role: e.target.value })}>
-        {TEAM_ROLES.map((k) => <option key={k} value={k}>{ROLE_NAME[k]}</option>)}
-      </select>
+      <DeptSelect value={DEPARTMENTS.includes(row.role) ? row.role : 'events'} onChange={(e) => save({ role: e.target.value })} />
       <div className="row">
         <input type="password" placeholder="New password (10+)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New password" />
         <button className="btn" onClick={() => { if (pw) save({ password: pw }); setPw(''); }}>Set password</button>
@@ -619,16 +889,21 @@ export default function Dashboard() {
   if (!allowed.length) return <Navigate to="/" replace />;
 
   const isCp = user.role === 'cp';
+  const readOnly = !canEdit(user);
   const views = {
-    queries: <QueriesTab isCp={isCp} />, events: <EventsTab />, media: <MediaTab />, sponsors: <SponsorsTab />,
-    colleges: <CollegesPanel role={user.role} />,
+    queries: <QueriesTab isCp={isCp} readOnly={readOnly} />,
+    events: <EventsTab readOnly={readOnly} />,
+    media: <MediaTab readOnly={readOnly} />,
+    sponsors: <SponsorsTab readOnly={readOnly} />,
+    colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
+    students: <StudentSignupsPanel readOnly={readOnly} />,
     members: <MembersTab />, team: <TeamTab />, logs: <LogsTab />
   };
 
   return (
     <PageShell className="dashboard">
       <section className="page-hero">
-        <p className="eyebrow">{ROLE_NAME[user.role]}</p>
+        <p className="eyebrow">{staffTitle(user)}</p>
         <h1 className="chrome-text">Dashboard</h1>
         <p className="lead">You can see and change only the areas your role allows. Every change is logged.</p>
       </section>
@@ -639,6 +914,11 @@ export default function Dashboard() {
           </button>
         ))}
       </div>
+      {readOnly && (
+        <p className="dash-ro-note" role="note">
+          You&rsquo;re signed in as a <b>Member</b>: you can view everything here, but only your HOD or Manager can make changes.
+        </p>
+      )}
       <div className="glass panel">{views[current]}</div>
     </PageShell>
   );

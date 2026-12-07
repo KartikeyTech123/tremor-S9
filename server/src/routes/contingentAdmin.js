@@ -33,6 +33,7 @@ import { requireAuth, requireRole } from '../security.js';
 import { httpError, wrap, exposeErrors, intId, refId, text, cleanEmail } from '../contingentShared.js';
 import { hashPassword, revokeSessions } from '../collegeSession.js';
 import { write } from '../tracking.js';
+import { collegeLoginCreated } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, setSignupMode, MODES } from '../signupMode.js';
 import { sendSignupsExcel } from '../exportSignups.js';
@@ -40,7 +41,7 @@ import { docKind, sendDoc, removeDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../stud
 
 const router = express.Router();
 const viewers = requireRole('cp', 'pr');
-const exporters = requireRole('cp', 'pr', 'event_hod');
+const exporters = requireRole('cp', 'pr', 'events');
 const cpOnly = requireRole('cp');
 
 router.use(requireAuth);
@@ -405,7 +406,7 @@ router.post(
     const email = cleanEmail(req.body?.email, { required: true });
     const password = checkPassword(req.body?.password);
 
-    const college = await one(`SELECT id, name FROM colleges WHERE id = $1`, [collegeId]);
+    const college = await one(`SELECT id, name, cc_code FROM colleges WHERE id = $1`, [collegeId]);
     if (!college) throw httpError(404, 'College not found.');
     const sameRole = await one(`SELECT id FROM college_accounts WHERE college_id = $1 AND role = $2`, [collegeId, role]);
     if (sameRole) throw httpError(409, `${college.name} already has ${role === 'acl' ? 'an ACL' : 'a CL'} login.`);
@@ -421,6 +422,8 @@ router.post(
     write({ req, event: 'staff_action', target: `${role} login created: ${college.name}` });
     // Only the hash is stored; the password is never sent back.
     res.status(201).json({ id: row.id, college: college.name, role, email });
+    // "Your login is ready" email (no password in it; the CP shares that separately)
+    collegeLoginCreated(req, { role, name, email, college_name: college.name, cc_code: college.cc_code });
   })
 );
 

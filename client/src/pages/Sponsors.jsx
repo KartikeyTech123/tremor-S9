@@ -20,7 +20,7 @@ export default function Sponsors() {
       <section className="page-hero">
         <p className="eyebrow fade-up">Partners</p>
         <h1 className="chrome-text fade-up">Sponsors</h1>
-        <p className="lead">The brands that power Tremor. Sample names below show the layout; real partner logos will replace them.</p>
+        <p className="lead">The brands that power Tremor.</p>
         <Link className="btn primary" to="/contact?kind=sponsor" data-track="sponsors:become">Become a Sponsor</Link>
       </section>
 
@@ -37,7 +37,7 @@ export default function Sponsors() {
         </section>
       ))}
 
-      {rows.length === 0 && <p className="muted">Sponsor list coming soon.</p>}
+      {rows.length === 0 && <p className="muted" style={{ textAlign: 'center' }}>Sponsor list coming soon.</p>}
     </PageShell>
   );
 }

@@ -31,6 +31,7 @@ import {
   setSessionCookie, clearSessionCookie, revokeSessions, loginGuard
 } from '../collegeSession.js';
 import { write, alert } from '../tracking.js';
+import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextCcCode } from '../signupMode.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
@@ -164,6 +165,7 @@ async function registerTemporary(req, res, role) {
   req.account = { id: accountId, role };
   write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name} (${acc.college_cc_code})` });
   res.status(201).json({ ...publicAccount(acc), mode: 'temporary', congratulations: true });
+  collegeRegistered(req, { role, name: acc.name, email: acc.email, college_name: acc.college_name, cc_code: acc.college_cc_code });
 }
 
 // ---- registration with a CC code ----
@@ -252,6 +254,8 @@ router.post(
     req.account = { id: accountId, role };
     write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name}` });
     res.status(201).json(publicAccount(acc));
+    // Confirmation email to the new CL / ACL (sent in the background; see mailer.js)
+    collegeRegistered(req, { role, name: acc.name, email: acc.email, college_name: acc.college_name, cc_code: acc.college_cc_code });
   })
 );
 

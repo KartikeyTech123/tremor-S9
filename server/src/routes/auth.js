@@ -1,4 +1,4 @@
-// Staff sign-in only (CP, HODs, media, PR HOD). Used by the secret staff login page.
+// Staff sign-in only (CP, and HOD / Manager / Member logins of each department). Used by the secret staff login page.
 // College CL / ACL sign in through /api/college/auth (routes/college.js), a separate system.
 
 import { Router } from 'express';
@@ -14,8 +14,8 @@ import { wrap } from '../http.js';
 const router = Router();
 
 const findByEmail = (email) =>
-  one('SELECT id, name, email, role, password_hash, token_version FROM users WHERE email = $1', [email]);
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role });
+  one('SELECT id, name, email, role, level, password_hash, token_version FROM users WHERE email = $1', [email]);
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, level: u.level || null });
 const isStaff = (u) => Boolean(u && STAFF_ROLES.includes(u.role));
 
 // Checked when the email is unknown, so the response time doesn't reveal which emails exist

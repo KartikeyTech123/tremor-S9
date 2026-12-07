@@ -1,235 +1,132 @@
-// Past Sessions: season buttons (1 to 8) at the top show one season at a time, and a Highlights gallery sits at the bottom.
-// Photos and videos are uploaded by the CP and media team in Dashboard → Photo & video,
-// where they choose the season and can tick "Highlight".
+// Past Sessions (/archive): the whole screen is a wall of photos from past seasons, row after row
+// sliding from right to left without ever stopping. The photos sit dim; the one under the cursor
+// lights up and comes forward, and clicking it opens it big (it grows out of the spot you clicked)
+// while the rows keep running behind it. Esc, the × or a click outside the photo closes it.
+// The rows keep moving even when the device asks for less motion, the same as the Events background.
+// Photos come from Dashboard -> Past sessions (the ones ticked "Highlight" go first).
+// Styles: ../archive.css (classes start with "ar-").
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import PageShell from '../components/PageShell.jsx';
 import { api } from '../lib/api.js';
-import { MEDIA, SITE } from '../config.js';
+import { MEDIA } from '../config.js';
 import '../archive.css';
 
-// Past seasons shown on this page. Add a theme to show it under the season name, e.g. 7: 'Nebula'.
-const PAST_SEASONS = [1, 2, 3, 4, 5, 6, 7, 8];
-const SEASON_THEMES = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '' };
-const PREVIEW_COUNT = 6; // items shown per season before "Show all"
+const ROWS = 4;        // rows of sliding photos
+const PER_ROW = 10;    // tiles in one copy of a row (each row is drawn twice so the loop has no gap)
+const MAX_PHOTOS = 60;
+const CLOSE_MS = 320;  // matches the closing animation in archive.css
 
-const KIND_LABEL = { winner: 'Winner', video: 'Memory video', photo: 'Photo' };
-const pad = (n) => String(n).padStart(2, '0');
-
-function scrollToId(id) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function MediaThumb({ item, onOpen }) {
-  if (item.kind === 'video') {
-    return (
-      <figure className="ps-item ps-video">
-        <video src={item.file_url} controls preload="metadata" playsInline />
-        <figcaption>
-          <span>{item.title}</span>
-          <small>{KIND_LABEL.video}</small>
-        </figcaption>
-      </figure>
-    );
-  }
-  return (
-    <button type="button" className={`ps-item${item.kind === 'winner' ? ' ps-winner' : ''}`} onClick={() => onOpen(item)}>
-      <img src={item.file_url} alt={item.title} loading="lazy" decoding="async" />
-      <span className="ps-caption">
-        <span>{item.title}</span>
-        <small>{KIND_LABEL[item.kind] || 'Photo'}</small>
-      </span>
-    </button>
+// Spread the photos over the rows so neighbouring rows start on different photos.
+// With no photos yet, the tiles are plain glowing panels.
+function buildRows(items) {
+  const photos = items.filter((m) => m.kind !== 'video' && m.file_url);
+  const pool = [...photos.filter((m) => m.featured), ...photos.filter((m) => !m.featured)].slice(0, MAX_PHOTOS);
+  const step = Math.max(1, Math.ceil(pool.length / ROWS));
+  return Array.from({ length: ROWS }, (_, r) =>
+    Array.from({ length: PER_ROW }, (_, i) => (pool.length ? pool[(r * step + i) % pool.length] : null))
   );
 }
 
-function SeasonSection({ season, items, onOpen }) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? items : items.slice(0, PREVIEW_COUNT);
-  const theme = SEASON_THEMES[season];
+function Wall({ rows, onOpen }) {
+  // The tiles never stop moving, so a photo is chosen the moment the button goes down:
+  // by the time the button comes back up, a different photo may be under the cursor.
+  const pick = (e, m) => {
+    if (!m || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    onOpen(m, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  };
 
-  return (
-    <section className="ps-season" id={`season-${season}`} aria-labelledby={`season-${season}-title`}>
-      <header className="ps-season-head">
-        <span className="ps-num" aria-hidden="true">{pad(season)}</span>
-        <div>
-          <p className="eyebrow">Tremor</p>
-          <h2 id={`season-${season}-title`} className="chrome-text">Season {season}</h2>
-          {theme && <p className="ps-theme">{theme}</p>}
-        </div>
-        <span className="ps-count">{items.length ? `${items.length} memories` : 'Coming soon'}</span>
-      </header>
-
-      {items.length === 0 ? (
-        <p className="ps-empty">Photos from Season {season} are being collected. Check back soon.</p>
-      ) : (
-        <>
-          <div className="ps-grid">
-            {shown.map((m) => (
-              <MediaThumb key={m.id} item={m} onOpen={onOpen} />
-            ))}
-          </div>
-          {items.length > PREVIEW_COUNT && (
-            <div className="center">
-              <button type="button" className="btn" onClick={() => setShowAll((v) => !v)}>
-                {showAll ? 'Show less' : `Show all ${items.length}`}
-              </button>
+  return createPortal(
+    <div className="ar-wall" aria-hidden="true">
+      <div className="ar-wall-rows">
+        {rows.map((row, r) => (
+          <div className={`ar-wall-row ar-wall-row-${r}`} key={r}>
+            <div className="ar-wall-track">
+              {[0, 1].map((copy) => row.map((m, i) => (
+                <span
+                  className={`ar-wall-tile${m ? '' : ' is-blank'}`}
+                  key={`${copy}-${i}`}
+                  onPointerDown={(e) => pick(e, m)}
+                  onMouseDown={(e) => e.preventDefault()} // keeps focus on the opened photo's close button
+                >
+                  {m && <img src={m.file_url} alt="" decoding="async" draggable="false" />}
+                </span>
+              )))}
             </div>
-          )}
-        </>
-      )}
-    </section>
+          </div>
+        ))}
+      </div>
+    </div>,
+    document.body
   );
 }
 
-function Lightbox({ list, index, onClose, onMove }) {
-  const item = list[index];
+function Viewer({ photo, from, closing, onClose }) {
+  const closeBtn = useRef(null);
 
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') onMove(1);
-      if (e.key === 'ArrowLeft') onMove(-1);
-    };
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose, onMove]);
+    closeBtn.current?.focus({ preventScroll: true });
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-  if (!item) return null;
-  return (
-    <div className="ps-lightbox" role="dialog" aria-modal="true" aria-label={item.title} onClick={onClose}>
-      <figure onClick={(e) => e.stopPropagation()}>
-        <img src={item.file_url} alt={item.title} />
-        <figcaption>
-          <b>{item.title}</b>
-          <span>
-            {item.season ? `Season ${item.season}` : ''}
-            {item.year ? ` · ${item.year}` : ''}
-          </span>
-        </figcaption>
+  // The photo starts small at the tile it came from and grows to the middle of the screen
+  const origin = {
+    '--fx': `${Math.round(from.x - window.innerWidth / 2)}px`,
+    '--fy': `${Math.round(from.y - window.innerHeight / 2)}px`
+  };
+
+  return createPortal(
+    <div
+      className={`ar-view${closing ? ' is-closing' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={photo.title || 'Photo'}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onMouseDown={(e) => e.preventDefault()} // a press here must not pull focus off the close button
+    >
+      <figure className="ar-view-photo" style={origin}>
+        <img src={photo.file_url} alt={photo.title || ''} draggable="false" />
       </figure>
-      {list.length > 1 && (
-        <>
-          <button type="button" className="ps-lb-nav prev" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); onMove(-1); }}>‹</button>
-          <button type="button" className="ps-lb-nav next" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); onMove(1); }}>›</button>
-        </>
-      )}
-      <button type="button" className="ps-lb-close" aria-label="Close" onClick={onClose}>×</button>
-    </div>
+      <button type="button" className="ar-view-x" aria-label="Close" onClick={onClose} ref={closeBtn}>&times;</button>
+    </div>,
+    document.body
   );
 }
 
 export default function Archive() {
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [viewer, setViewer] = useState(null); // { list, index }
-  const [active, setActive] = useState(PAST_SEASONS[PAST_SEASONS.length - 1]); // opens on the latest season
+  const [open, setOpen] = useState(null); // { photo, from: {x, y} }
+  const [closing, setClosing] = useState(false);
+  const timer = useRef(0);
 
   useEffect(() => {
-    api('/media')
-      .then(setItems)
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false));
+    api('/media').then(setItems).catch(() => setItems([]));
+    return () => clearTimeout(timer.current);
   }, []);
 
-  const bySeason = useMemo(() => {
-    const map = new Map(PAST_SEASONS.map((s) => [s, []]));
-    for (const m of items) if (map.has(m.season)) map.get(m.season).push(m);
-    return map;
-  }, [items]);
+  const rows = useMemo(() => buildRows(items), [items]);
 
-  const highlights = useMemo(() => items.filter((m) => m.featured && m.kind !== 'video'), [items]);
-
-  const open = useCallback((list, item) => {
-    const photos = list.filter((m) => m.kind !== 'video');
-    setViewer({ list: photos, index: Math.max(0, photos.findIndex((m) => m.id === item.id)) });
+  const show = useCallback((photo, from) => {
+    clearTimeout(timer.current);
+    setClosing(false);
+    setOpen({ photo, from });
   }, []);
-  const close = useCallback(() => setViewer(null), []);
-  const move = useCallback(
-    (step) => setViewer((v) => (v ? { ...v, index: (v.index + step + v.list.length) % v.list.length } : v)),
-    []
-  );
+
+  const close = useCallback(() => {
+    setClosing(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setOpen(null); setClosing(false); }, CLOSE_MS);
+  }, []);
 
   return (
     <PageShell video={MEDIA.archive} className="archive">
-      <section className="page-hero">
-        <p className="eyebrow fade-up">Eight seasons of Tremor</p>
-        <h1 className="chrome-text fade-up">Past Sessions</h1>
-        <p className="lead fade-up">Every season, its memories and its winners. Pick a season to see its photos.</p>
-      </section>
-
-      {SITE.comingSoon?.archive && (
-        <div className="coming-banner">
-          <div>
-            <strong>COMING SOON</strong>
-            <p>Memory videos and winner photographs from every season are being gathered. Check back soon.</p>
-          </div>
-          <span className="badge">Coming soon</span>
-        </div>
-      )}
-
-      <nav className="ps-nav" aria-label="Choose a season">
-        {PAST_SEASONS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={s === active ? 'active' : ''}
-            aria-pressed={s === active}
-            onClick={() => setActive(s)}
-            data-track={`archive:season-${s}`}
-          >
-            <b>{pad(s)}</b>
-            <span>Season {s}</span>
-          </button>
-        ))}
-        <button type="button" className="ps-nav-hl" onClick={() => scrollToId('highlights')} data-track="archive:highlights">
-          <b>★</b>
-          <span>Highlights</span>
-        </button>
-      </nav>
-
-      {loading ? (
-        <p className="muted center">Loading memories…</p>
-      ) : (
-        <div className="ps-panel" key={active}>
-          <SeasonSection season={active} items={bySeason.get(active)} onOpen={(item) => open(bySeason.get(active), item)} />
-        </div>
-      )}
-
-      <section className="ps-highlights" id="highlights" aria-labelledby="highlights-title">
-        <header className="page-hero">
-          <p className="eyebrow">The best of eight seasons</p>
-          <h2 id="highlights-title" className="chrome-text">Highlights</h2>
-        </header>
-        {highlights.length === 0 ? (
-          <p className="ps-empty">Highlights will appear here soon.</p>
-        ) : (
-          <div className="hl-grid">
-            {highlights.map((m, i) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`hl-card hl-${i % 7}`}
-                onClick={() => open(highlights, m)}
-                aria-label={`Open ${m.title}`}
-              >
-                <img src={m.file_url} alt={m.title} loading="lazy" decoding="async" />
-                <span className="hl-overlay">
-                  {m.season && <small>Season {m.season}</small>}
-                  <b>{m.title}</b>
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {viewer && <Lightbox list={viewer.list} index={viewer.index} onClose={close} onMove={move} />}
+      <h1 className="ar-sr">Past Sessions</h1>
+      <Wall rows={rows} onOpen={show} />
+      {open && <Viewer key={open.photo.id + ':' + open.from.x} photo={open.photo} from={open.from} closing={closing} onClose={close} />}
     </PageShell>
   );
 }

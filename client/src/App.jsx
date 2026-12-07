@@ -5,6 +5,8 @@ import IntroGate from './components/IntroGate.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import { track } from './lib/track.js';
+import { loadAnalytics, pageView } from './lib/analytics.js';
+import { applySeo } from './lib/seo.js';
 import Home from './pages/Home.jsx';
 import About from './pages/About.jsx';
 import Archive from './pages/Archive.jsx';
@@ -18,6 +20,8 @@ import Dashboard from './pages/Dashboard.jsx';
 import CollegePortal from './pages/CollegePortal.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Terms from './pages/Terms.jsx';
+import ThankYou from './pages/ThankYou.jsx';
+import { SITE } from './config.js';
 import { Gate } from './lib/launch.jsx';
 
 // CollegesPanel (the staff Colleges tab) is NOT a route. It is shown inside Dashboard.jsx.
@@ -28,6 +32,7 @@ export default function App() {
   // Lets styles.css style one page differently: body[data-page="about"] { ... }
   useLayoutEffect(() => {
     document.body.dataset.page = pathname.split('/')[1] || 'home';
+    applySeo(pathname); // this page's title, description, robots and canonical link (lib/seo.js)
   }, [pathname]);
 
   // Every new page opens at the top. A link with #section (e.g. /about#faq) goes to that section instead.
@@ -42,6 +47,9 @@ export default function App() {
 
   // Activity tracking: page views and clicks on anything marked data-track
   useEffect(() => { track('page_view', pathname); }, [pathname]);
+  // Google Tag Manager / Analytics: starts on the first public page (see lib/analytics.js)
+  useEffect(() => { loadAnalytics(); }, []);
+  useEffect(() => { pageView(pathname); }, [pathname]);
   useEffect(() => {
     const onClick = (e) => {
       const el = e.target.closest('[data-track]');
@@ -65,6 +73,7 @@ export default function App() {
           <Route path="/members" element={<Members team="core" />} />
           <Route path="/members/web" element={<Members team="web" />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/thank-you" element={<ThankYou />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
 
@@ -74,8 +83,11 @@ export default function App() {
           <Route path="/college" element={<CollegePortal />} />
 
           {/* Staff: not linked from the menu. Staff use this URL directly. */}
-          <Route path="/staff-login" element={<StaffLogin />} />
+          <Route path={SITE.staffLoginPath} element={<StaffLogin />} />
           <Route path="/dashboard" element={<Dashboard />} />
+
+          {/* Design preview on your computer only (npm run dev). Not in the live build, not launched. */}
+          {import.meta.env.DEV && <Route path="/preview/events" element={<Events />} />}
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

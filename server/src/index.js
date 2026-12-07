@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { migrate, seed, pool } from './db.js';
+import { seedFestEvents } from './festEvents.js';
 import { visitorMiddleware, requestLogger, alert } from './tracking.js';
 import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffGate, staffIpAllowed } from './security.js';
 import authRoutes from './routes/auth.js';
@@ -14,6 +15,7 @@ import publicRoutes from './routes/public.js';
 import staffRoutes from './routes/staff.js';
 import collegeRoutes from './routes/college.js';
 import contingentAdminRoutes from './routes/contingentAdmin.js';
+import { studentPublicRoutes, studentStaffRoutes } from './routes/Students.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -22,11 +24,11 @@ if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // ---------- Pages (shared by the sitemap, robots and the 404 handling) ----------
 // Public pages: listed in sitemap.xml
-const PUBLIC_PAGES = ['/', '/about', '/events', '/archive', '/sponsors', '/members', '/contact', '/privacy', '/terms'];
+const PUBLIC_PAGES = ['/', '/about', '/events', '/archive', '/sponsors', '/members', '/members/web', '/contact', '/privacy', '/terms'];
 // Staff pages: never listed anywhere; hidden from unlisted IPs when STAFF_ALLOWED_IPS is set
 const STAFF_PAGES = [STAFF_LOGIN_PATH, '/dashboard'];
 // Real pages that search engines must NOT index (login areas, thank-you)
-const PRIVATE_PAGES = ['/signin', '/college', '/thank-you', ...STAFF_PAGES];
+const PRIVATE_PAGES = ['/signin', '/register', '/college', '/thank-you', ...STAFF_PAGES];
 const KNOWN_PAGES = new Set([...PUBLIC_PAGES, ...PRIVATE_PAGES]);
 const siteUrl = (req) =>
   (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
@@ -122,6 +124,10 @@ app.use('/api/college/auth/register', limiter('college-register', 15, 15, 'Too m
 // Contact form: stops one person (or bot) flooding the team's inbox
 app.use('/api/contact', limiter('contact', 15, 5, 'You have sent several messages already. Please wait 15 minutes.',
   { skipFailedRequests: true })); // typos (400 errors) don't use up the 5
+// Student registration on the Events page: stops one person (or bot) filling the list
+app.use('/api/students/register', limiter('student-register', 15, 10,
+  'You have sent several registrations already. Please wait 15 minutes and try again.',
+  { skipFailedRequests: true })); // typos (400 errors) don't use up the 10
 // Page-view tracking: stops the activity log being flooded
 app.use('/api/track', limiter('track', 15, 300, 'Too many requests.'));
 
@@ -145,7 +151,9 @@ app.use(['/api/auth', '/api/staff'], staffGate);
 app.use('/api/auth', authRoutes);                          // staff sign-in
 app.use('/api/college', collegeRoutes);                    // CL / ACL sign-in and portal (separate login)
 app.use('/api/staff/contingent', contingentAdminRoutes);   // CP / PR HOD view of colleges
+app.use('/api/staff/students', studentStaffRoutes);         // CP / PR HOD: students who registered on the Events page
 app.use('/api/staff', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); }, staffRoutes);
+app.use('/api/students', studentPublicRoutes);              // students register themselves on the Events page
 app.use('/api', publicRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -214,6 +222,7 @@ const port = Number(process.env.PORT) || 4000;
 try {
   await migrate();
   await seed();
+  await seedFestEvents();
   console.log('Connected to PostgreSQL and tables are ready.');
   const server = app.listen(port, () => console.log(`Tremor server running on http://localhost:${port}`));
   // Slow-request (slowloris) protection: drop connections that send headers or bodies too slowly

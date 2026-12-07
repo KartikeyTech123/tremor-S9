@@ -5,8 +5,6 @@ export const SITE = {
   theme: 'ECLIPSE · AGE OF RENAISSANCE',
   college: 'K.P.B. Hinduja College of Commerce',
   address: 'Sadhana House, Pandurang Budhkar Marg, Behind Mahindra Towers, Worli, Mumbai 400018',
-  url: 'https://tremor.in',
-  ogImage: '/images/og-image.png', // for social media sharing
   eventDate: '2027-01-03T01:00:00+05:30',       // countdown target
   contactEmail: 'tremor@hindujacollege.com',
   contactPhone: '+91 99494 20780',
@@ -18,16 +16,17 @@ export const SITE = {
   // client/.env (VITE_STAFF_LOGIN_PATH=/your-secret-path) and the same value as STAFF_LOGIN_PATH
   // in server/.env. Anyone opening the old /staff-login then just sees the 404 page.
   staffLoginPath: '/' + String(import.meta.env.VITE_STAFF_LOGIN_PATH || 'staff-login').replace(/^\/+|\/+$/g, ''),
-  // "Coming soon" switches. Set to false to open the page and registrations.
-  comingSoon: { events: true, archive: true, registrations: true },
+  // Which pages are open is set in client/src/lib/launch.jsx (LIVE_PAGES)
   // When a visitor closes or leaves the tab, the login cookie is deleted
   logoutOnExit: true,
   idleLogoutMinutes: 20,
   // Google Analytics 4 measurement ID (G-XXXXXXXXXX), set in client/.env. Empty = analytics off.
-  // It only loads after the visitor accepts the cookie notice.
   gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID || '',
+  // Google Tag Manager container (GTM-XXXXXXX). Loads on every public page (not the login pages).
+  // Override in client/.env with VITE_GTM_ID=..., or set VITE_GTM_ID=off to turn it off.
+  gtmId: import.meta.env.VITE_GTM_ID || 'GTM-5MGZBRG5',
   // Date shown on the Privacy Policy and Terms pages. Update it whenever you change them.
-  legalUpdated: '27 November 2026'
+  legalUpdated: '7 December 2026'
 };
 
 

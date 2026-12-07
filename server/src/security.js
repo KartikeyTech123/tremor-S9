@@ -53,7 +53,7 @@ export function currentUser(req) {
 export async function staffFromRequest(req) {
   const t = currentUser(req);
   if (!t || !Number.isSafeInteger(t.sub)) return null;
-  const row = await one('SELECT id, name, email, role, token_version FROM users WHERE id = $1', [t.sub]);
+  const row = await one('SELECT id, name, email, role, level, token_version FROM users WHERE id = $1', [t.sub]);
   if (!row || !STAFF_ROLES.includes(row.role)) return null;
   if ((Number(row.token_version) || 0) !== (Number(t.ver) || 0)) return null;
   return row;
@@ -67,7 +67,7 @@ export async function requireAuth(req, res, next) {
       endSession(res);
       return res.status(401).json({ error: 'Please sign in first.' });
     }
-    req.user = { sub: row.id, role: row.role, name: row.name };
+    req.user = { sub: row.id, role: row.role, level: row.level || null, name: row.name };
     req.staffChecked = true;
     return next();
   } catch (err) {
@@ -75,12 +75,21 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+/** A Member can open their department's tabs but not change anything in them. */
+export const canEdit = (user) => Boolean(user) && (user.role === 'cp' || user.level !== 'member');
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+// roles are departments ('events', 'pr' ...) plus 'cp'. Any change (POST, PUT, PATCH, DELETE)
+// also needs the HOD or Manager level, so a Member is view-only everywhere at once.
 export const requireRole =
   (...roles) =>
   (req, res, next) =>
     requireAuth(req, res, () => {
       if (!roles.includes(req.user.role)) {
         return res.status(403).json({ error: 'You do not have access to this area.' });
+      }
+      if (!READS.has(req.method) && !canEdit(req.user)) {
+        return res.status(403).json({ error: 'Members can view this but not change it. Ask your HOD or Manager.' });
       }
       next();
     });

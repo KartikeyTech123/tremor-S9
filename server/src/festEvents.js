@@ -1,0 +1,148 @@
+// server/src/festEvents.js
+// The events on the Events page, stored in the "events" table so the team can edit them
+// from the dashboard ("Events & rules" tab, CP and the Events department).
+//
+// A row with a slug is on the Events page. Rows without a slug are older events, kept only
+// for the college portal until someone deletes them.
+//
+// The first time the server starts with this code, the 25 events in client/src/eventsData.js
+// are copied in (seedFestEvents). After that the database is the source: eventsData.js still
+// holds the four categories, the tiers and the points, and its event list is only a fallback
+// the page shows for a moment while it loads.
+
+import { one, many, exec, pool } from './db.js';
+import { CATEGORIES, CATEGORY_ORDER, TIERS } from '../../client/src/eventsData.js';
+
+export { CATEGORY_ORDER, TIERS };
+export const CATEGORY_LABELS = CATEGORY_ORDER.map((k) => CATEGORIES[k].label);
+export const labelOf = (cat) => CATEGORIES[cat]?.label || cat;
+export const EVENT_STATUSES = ['open', 'coming_soon', 'closed'];
+
+const parseList = (json) => {
+  try {
+    const v = JSON.parse(json || '[]');
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
+const COLS = 'id, slug, category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at';
+
+/** One database row -> the shape the Events page and the dashboard use. */
+export const toEvent = (r) => ({
+  id: r.id,
+  slug: r.slug,
+  cat: r.category,
+  category: labelOf(r.category),
+  name: r.name,
+  kind: r.kind || '',
+  tier: r.tier,
+  hook: r.hook || '',
+  facts: parseList(r.facts_json),
+  about: r.about || '',
+  rules: parseList(r.rules_json),
+  podium: r.podium === 2 ? 2 : 3,
+  status: r.status,
+  event_date: r.event_date || '',
+  sort: r.sort,
+  updated_at: r.updated_at
+});
+
+// Category order, then the team's order, then oldest first
+const ORDER = `ORDER BY array_position($1::text[], category), sort, id`;
+
+/** Every event on the Events page. */
+export async function listFestEvents() {
+  const rows = await many(
+    `SELECT ${COLS} FROM events WHERE slug IS NOT NULL AND category = ANY($1::text[]) ${ORDER}`,
+    [CATEGORY_ORDER]
+  );
+  return rows.map(toEvent);
+}
+
+/** Older events (added before the Events page had its own list). */
+export async function listOlderEvents() {
+  return many(
+    `SELECT e.id, e.name, e.category, e.status, e.event_date,
+            (SELECT count(*)::int FROM participant_registrations r WHERE r.event_id = e.id) AS registrations
+       FROM events e
+      WHERE e.slug IS NULL OR NOT (e.category = ANY($1::text[]))
+      ORDER BY e.id`,
+    [CATEGORY_ORDER]
+  );
+}
+
+export async function findFestEvent(slug) {
+  if (typeof slug !== 'string' || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  const row = await one(`SELECT ${COLS} FROM events WHERE slug = $1 AND category = ANY($2::text[])`, [slug, CATEGORY_ORDER]);
+  return row ? toEvent(row) : null;
+}
+
+/** "Bluff & Bullet" -> "bluff-bullet", made unique by adding -2, -3 ... */
+export async function freeSlug(name) {
+  const base = String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'event';
+  for (let n = 1; n < 500; n += 1) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (!(await one('SELECT id FROM events WHERE slug = $1', [slug]))) return slug;
+  }
+  throw new Error('Could not make a unique event address.');
+}
+
+// ---------- first start: copy the 25 events in ----------
+const SEEDED_KEY = 'fest_events_seeded';
+
+export async function seedFestEvents() {
+  if (await one('SELECT 1 FROM site_settings WHERE key = $1', [SEEDED_KEY])) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let added = 0;
+    let adopted = 0;
+    for (const cat of CATEGORY_ORDER) {
+      for (const [i, e] of CATEGORIES[cat].events.entries()) {
+        const values = [
+          cat, e.name, e.kind || null, e.tier, e.hook, JSON.stringify(e.facts || []), e.about,
+          JSON.stringify(e.rules || []), e.podium === 2 ? 2 : 3, (i + 1) * 10, Date.now(), e.slug
+        ];
+        // An older event with the same name becomes this one, so its college registrations stay
+        const same = (await client.query(
+          'SELECT id FROM events WHERE slug IS NULL AND lower(name) = lower($1) ORDER BY id LIMIT 1', [e.name]
+        )).rows[0];
+        if ((await client.query('SELECT 1 FROM events WHERE slug = $1', [e.slug])).rowCount) continue;
+        if (same) {
+          await client.query(
+            `UPDATE events SET category=$1, name=$2, kind=$3, tier=$4, hook=$5, facts_json=$6, about=$7,
+                    rules_json=$8, podium=$9, sort=$10, updated_at=$11, slug=$12 WHERE id=$13`,
+            [...values, same.id]
+          );
+          adopted += 1;
+        } else {
+          await client.query(
+            `INSERT INTO events (category, name, kind, tier, hook, facts_json, about, rules_json, podium, sort, updated_at, slug, status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'open')`,
+            values
+          );
+          added += 1;
+        }
+      }
+    }
+    await client.query(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now()) ON CONFLICT (key) DO NOTHING`,
+      [SEEDED_KEY, new Date().toISOString()]
+    );
+    await client.query('COMMIT');
+    console.log(`Events page: ${added} events added to the database${adopted ? `, ${adopted} older events matched by name` : ''}.`);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Keeps the student sign-ups in step when an event is renamed or moved to another category. */
+export function syncSignups(ev) {
+  return exec('UPDATE student_signups SET event_name = $1, category = $2 WHERE event_slug = $3',
+    [ev.name, labelOf(ev.cat), ev.slug]);
+}

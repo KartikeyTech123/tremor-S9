@@ -4,7 +4,8 @@
 // These are sensitive identity documents, so:
 //   - they are saved in server/private/student-docs, which is never served as a public folder;
 //   - each file gets a random name; the database only keeps that name;
-//   - only JPG, PNG and PDF are accepted, checked by the real file signature, max 5 MB each;
+//   - only JPG, PNG and PDF are accepted, checked by the real file signature,
+//     max 5 MB each from the CL / ACL portal, max 2 MB each from the Events page sign-up;
 //   - they can only be opened through a signed-in route: the student's own CL / ACL,
 //     or the CP / PR HOD. Every view is written to the activity log.
 
@@ -23,17 +24,18 @@ export const DOC_KINDS = {
   college_id: { column: 'college_id_file', label: 'College ID card' }
 };
 
-const MAX_MB = 5;
+const MAX_MB = 5;            // CL / ACL portal (docUpload)
+export const STUDENT_MAX_MB = 2; // Events page sign-up (studentDocUpload)
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf' };
 const TYPE = { '.jpg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
 const NAME_RE = /^[a-f0-9]{48}\.(jpg|png|pdf)$/;
 
-const upload = multer({
+const uploader = (maxMb) => multer({
   storage: multer.diskStorage({
     destination: DOCS_DIR,
     filename: (_req, file, cb) => cb(null, crypto.randomBytes(24).toString('hex') + EXT[file.mimetype])
   }),
-  limits: { fileSize: MAX_MB * 1024 * 1024, files: 2, fields: 20 },
+  limits: { fileSize: maxMb * 1024 * 1024, files: 2, fields: 20 },
   fileFilter: (_req, file, cb) => {
     if (!DOC_KINDS[file.fieldname]) return cb(httpError(400, 'Unexpected file.'));
     if (!EXT[file.mimetype]) return cb(httpError(400, `${DOC_KINDS[file.fieldname].label} must be a JPG, PNG or PDF.`));
@@ -49,19 +51,23 @@ export function removeUploaded(req) {
   for (const list of Object.values(req.files || {})) for (const f of list) removeDoc(f.filename);
 }
 
-/** Middleware: reads the multipart form (fields + files). Plain JSON requests pass straight through. */
-export function docUpload(req, res, next) {
-  upload(req, res, (err) => {
+/** Middleware maker: reads the multipart form (fields + files). Plain JSON requests pass straight through. */
+function makeDocUpload(maxMb) {
+  const upload = uploader(maxMb);
+  return (req, res, next) => upload(req, res, (err) => {
     if (!err) return next();
     removeUploaded(req);
     if (err instanceof multer.MulterError) {
       return next(httpError(400, err.code === 'LIMIT_FILE_SIZE'
-        ? `Each file must be ${MAX_MB} MB or smaller.`
+        ? `Each file must be under ${maxMb} MB.`
         : 'Attach one Aadhaar card file and one college ID card file.'));
     }
     next(err);
   });
 }
+
+export const docUpload = makeDocUpload(MAX_MB);                 // CL / ACL portal
+export const studentDocUpload = makeDocUpload(STUDENT_MAX_MB);  // Events page sign-up
 
 /**
  * Returns { aadhaar, college_id } stored names for the files in this request.

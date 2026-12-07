@@ -40,7 +40,8 @@ function Icon({ name }) {
   );
 }
 
-export default function CollegesPanel({ role }) {
+// readOnly: Member logins can look and download, but not switch the sign-up mode
+export default function CollegesPanel({ role, readOnly = false }) {
   const isCp = role === 'cp';
   const [overview, setOverview] = useState(null);
   const [regs, setRegs] = useState({ rows: [], total: 0, page: 1, page_size: 100 });
@@ -265,7 +266,7 @@ export default function CollegesPanel({ role }) {
         </div>
         <div className="cx-mode-actions">
           <a className="cx-btn primary" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
-          <button type="button" className="cx-btn" onClick={flipMode} disabled={!mode}>
+          <button type="button" className="cx-btn" onClick={flipMode} disabled={!mode || readOnly}>
             {mode === 'temporary' ? 'Switch back to normal' : 'Switch to temporary'}
           </button>
         </div>

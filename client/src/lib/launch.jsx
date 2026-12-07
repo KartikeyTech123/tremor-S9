@@ -4,6 +4,7 @@
 // (for example '/events'), rebuild, and it appears everywhere by itself.
 
 import { Link } from 'react-router-dom';
+import { SITE } from '../config.js';
 
 export const LIVE_PAGES = [
   '/',          // Home
@@ -12,12 +13,14 @@ export const LIVE_PAGES = [
   '/contact',   // Contact Us
   '/signin',    // CL / ACL sign in and registration
   '/register',
-  '/college'    // CL / ACL page after sign in
-  // later:  '/events', '/archive', '/sponsors'
+  '/college',   // CL / ACL page after sign in
+  '/events',
+  '/archive',   // Archive
+  '/sponsors',  // Sponsors
 ];
 
 // Staff pages stay open but are not in any menu: staff type the address themselves.
-const ALWAYS_OPEN = ['/staff-login', '/dashboard'];
+const ALWAYS_OPEN = [SITE.staffLoginPath, '/dashboard', '/thank-you'];
 
 export function isLive(to) {
   const path = String(to || '').split(/[?#]/)[0] || '/';

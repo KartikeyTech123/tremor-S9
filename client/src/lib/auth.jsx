@@ -4,8 +4,19 @@ import { SITE } from '../config.js';
 
 const AuthCtx = createContext(null);
 
-// Every staff role (must match STAFF_ROLES in server/src/db.js). CL / ACL are NOT staff.
-export const STAFF_ROLES = ['cp', 'event_hod', 'marketing_hod', 'finance_hod', 'media', 'pr'];
+// Staff logins (must match server/src/db.js). CL / ACL are NOT staff.
+// role = the department (or 'cp'). Every department login is that department's HOD.
+export const DEPARTMENTS = ['events', 'marketing', 'finance', 'media', 'pr'];
+export const STAFF_ROLES = ['cp', ...DEPARTMENTS];
+
+export const DEPARTMENT_NAME = { events: 'Events', marketing: 'Marketing', finance: 'Finance', media: 'Media', pr: 'PR' };
+
+/** "Events HOD", "PR HOD", "Chairperson (CP)" */
+export const staffTitle = (u) => (!u ? '' : u.role === 'cp' ? 'Chairperson (CP)'
+  : `${DEPARTMENT_NAME[u.role] || u.role} HOD`);
+
+/** The CP and every HOD can change what is in the tabs they open. */
+export const canEdit = (u) => Boolean(u);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);

@@ -314,14 +314,6 @@ export default function CoreCommittee() {
 
   return (
     <div className="cm">
-      <div className="cm-crumb" aria-label="Where you are">
-        <span className="cm-crumb-brand">Tremor S9</span>
-        <span className="cm-sep">/</span>
-        <span>{wing.name}</span>
-        <span className="cm-sep">/</span>
-        <span className="cm-crumb-now">{dept.tab}</span>
-      </div>
-
       {/* Wing cards, then a tile for every team in the open wing (styles: ".cm-nav-" in styles.css) */}
       <div className="cm-nav-wings" role="tablist" aria-label="Committee wings">
         {WINGS.map((w) => (
