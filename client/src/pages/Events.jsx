@@ -488,7 +488,7 @@ function EventModal({ game, onClose, saved, regOpen }) {
             <h3 className="ev-h3">How it works</h3>
             <p className="ev-about">{current.about}</p>
 
-            <h3 className="ev-h3">Rules</h3>
+            <h3 className="ev-h3">Rules and Regulations</h3>
             <ul className="ev-rules">
               {current.rules.map((r, i) => <li key={i}>{r}</li>)}
             </ul>
@@ -515,7 +515,7 @@ function EventModal({ game, onClose, saved, regOpen }) {
         {view === 'form' && (
           <>
             {current && game && (
-              <button type="button" className="ev-back ev-back-sm" onClick={() => setView('info')}>Back to the rules</button>
+              <button type="button" className="ev-back ev-back-sm" onClick={() => setView('info')}>Back to the rules and regulations</button>
             )}
             <h2 id="ev-modal-title" className="ev-modal-title">Register as a student</h2>
             <p className="ev-form-intro">Takes about a minute. We only use these details to run your event.</p>
