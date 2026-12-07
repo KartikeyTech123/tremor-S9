@@ -24,11 +24,14 @@ if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // ---------- Pages (shared by the sitemap, robots and the 404 handling) ----------
 // Public pages: listed in sitemap.xml
-const PUBLIC_PAGES = ['/', '/about', '/events', '/archive', '/sponsors', '/members', '/members/web', '/contact', '/privacy', '/terms'];
+const PUBLIC_PAGES = ['/', '/about', '/events', '/members', '/members/web', '/contact', '/privacy', '/terms'];
+// Pages that show "Coming soon" for now (client/src/lib/launch.jsx): real pages, but not in the sitemap
+// and not indexed. When one opens, move it up to PUBLIC_PAGES.
+const COMING_SOON_PAGES = ['/archive', '/sponsors'];
 // Staff pages: never listed anywhere; hidden from unlisted IPs when STAFF_ALLOWED_IPS is set
 const STAFF_PAGES = [STAFF_LOGIN_PATH, '/dashboard'];
 // Real pages that search engines must NOT index (login areas, thank-you)
-const PRIVATE_PAGES = ['/signin', '/register', '/college', '/thank-you', ...STAFF_PAGES];
+const PRIVATE_PAGES = ['/signin', '/register', '/college', '/thank-you', ...COMING_SOON_PAGES, ...STAFF_PAGES];
 const KNOWN_PAGES = new Set([...PUBLIC_PAGES, ...PRIVATE_PAGES]);
 const siteUrl = (req) =>
   (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');

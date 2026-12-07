@@ -15,8 +15,8 @@ export const LIVE_PAGES = [
   '/register',
   '/college',   // CL / ACL page after sign in
   '/events',
-  '/archive',   // Archive
-  '/sponsors',  // Sponsors
+  // '/archive',   // Archive
+  // '/sponsors',  // Sponsors
 ];
 
 // Staff pages stay open but are not in any menu: staff type the address themselves.
