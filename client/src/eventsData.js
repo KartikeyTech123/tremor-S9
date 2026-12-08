@@ -17,7 +17,7 @@
 //   about    "How it works" in the pop-up; a blank line starts a new paragraph
 //   podium   2 when the brochure lists only a 1st and 2nd place (otherwise 1st, 2nd and 3rd)
 
-export const EVENTS_VERSION = '2026-12-08-brochures-4';
+export const EVENTS_VERSION = '2026-12-08-brochures-5';
 
 export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'esports'];
 
@@ -349,7 +349,7 @@ export const CATEGORIES = {
         "tier": "Tier 1",
         "hook": "Clash of Frequencies.",
         "facts": [
-          "1 DJ per team",
+          "1 DJ per Team",
           "8–10 Minutes per DJ, strict maximum of 10 minutes"
         ],
         "about": "Welcome to the War of DJs, where music transcends eras, genres and boundaries. DJs take the stage to create a continuous musical experience through creative transitions, powerful drops and unexpected genre fusion. Bring your sound, showcase your creativity and let the audience experience the rebirth of music.\n\nDJs compete in a live DJ battle. Explore genres from EDM and Techno, representing the Eclipse and the Dark Side, to House, Afro, Spanish and Brazilian Phonk, representing the Bright and Rebirth side. Every performance must include at least 1 clearly audible loop and 5 seconds of live scratching.\n\nRounds: 1st Round: Online Round · 2nd Round: Direct Finals.\n\nJudging criteria: Track selection · Genre compatibility and fusion · Live creativity · Crowd engagement.",
@@ -404,8 +404,8 @@ export const CATEGORIES = {
         "tier": "Flagship",
         "hook": "Big hits, quick wickets, sharp fielding and last-over thrillers where every delivery matters.",
         "facts": [
-          "7 players per team: 5 boys + 2 girls compulsory",
-          "Cap: 16 colleges",
+          "7 players per Team: 5 boys + 2 girls compulsory",
+          "Cap: 16 Colleges",
           "5 overs per innings"
         ],
         "about": "Welcome to the Pitch. Bring your team, step onto the pitch and take on colleges from across Mumbai. Big hits, quick wickets, sharp fielding and last-over thrillers where every delivery matters. Win your match and move one step closer to the trophy. Lose and your tournament journey comes to an end.\n\nCompete against other colleges in a fast-paced cricket tournament. Every match consists of 5 overs per innings, making every delivery crucial. The girls must be part of the playing seven in every match.\n\nRounds: Round of 16 · Quarter-finals · Semi-finals · Bronze match · Finals.",
@@ -427,7 +427,7 @@ export const CATEGORIES = {
         "tier": "Tier 1",
         "hook": "Quick passes, powerful strikes, last-minute goals and unbelievable saves: every second counts.",
         "facts": [
-          "8 Participants per team",
+          "8 Participants per Team",
           "Cap: 16 Teams",
           "6 on the field, including 1 goalkeeper; 2 substitutes"
         ],
@@ -450,12 +450,12 @@ export const CATEGORIES = {
         "tier": "Tier 1",
         "hook": "One team. One chase. Every second counts.",
         "facts": [
-          "9 Players + 2 Substitutes per team",
+          "9 Players + 2 Substitutes per Team",
           "Cap: 16 Teams"
         ],
         "about": "Welcome to Kho Kho. The traditional Indian sport of speed and strategy is here. Get your team together and step onto the field. Lightning-fast chases, sharp turns, quick reflexes and perfectly timed Kho calls: every move matters. Bring your speed, outsmart your opponents and fight your way to the championship.\n\nCompete against other colleges in an exciting Kho-Kho tournament. The game tests speed, agility, stamina, teamwork and tactical decision-making.",
         "rules": [
-          "Each team must consist of 9 players + 2 substitute players.",
+          "Each Team must consist of 9 players + 2 substitute players.",
           "Each match will consist of 2 innings, with 2 turns of 5 minutes each per team. A 2-minute interval will be provided between innings.",
           "The tournament follows a straight knockout format. Losing teams are eliminated, while winners advance to the next round.",
           "In case of a tie, additional 3-minute turns will be conducted until a winner is decided.",
@@ -477,11 +477,11 @@ export const CATEGORIES = {
         ],
         "about": "Welcome to the Arena. Step into the arena, dodge incoming throws and take on colleges from across Mumbai. Quick reflexes, sharp throws and smart teamwork will determine who survives till the end. Eliminate your opponents, protect your teammates and fight your way to the trophy. One team stands victorious!\n\nCompete against other colleges in a fast-paced dodgeball tournament. Teams compete against each other by throwing balls to eliminate opposing players while avoiding incoming throws. The last team with players remaining wins the match.\n\nRounds: Quarter-finals · Semi-finals · Bronze match · Finals.\n\n" + DAY,
         "rules": [
-          "Each team starts with 6 players on the field. Players must eliminate opponents by hitting them with the ball while avoiding incoming throws.",
+          "Each Team starts with 6 players on the field. Players must eliminate opponents by hitting them with the ball while avoiding incoming throws.",
           "A player is out if hit by a live thrown ball below the shoulders.",
           "Catching a live thrown ball eliminates the thrower and typically allows a teammate who is already out to re-enter the game.",
           "Players must remain within their designated court boundaries. Stepping outside the court to avoid a throw or gain an advantage will result in elimination.",
-          "Each match will have a maximum duration of 10 minutes. The team with the most players remaining at the end wins. If all players of one team are eliminated earlier, the opposing team wins immediately.",
+          "Each match will have a maximum duration of 10 minutes. The Team with the most players remaining at the end wins. If all players of one Team are eliminated earlier, the opposing Team wins immediately.",
           "Teams may use their registered substitutes in case of injury or other approved circumstances. All substitutions must be approved by the tournament officials.",
           "The referee's decision is final. Only the team captain may approach the referee regarding a clarification.",
           "Further details, instructions and specific rules will be communicated on the main event day. The organisers' decisions will be final and must be followed by all participants."
@@ -495,7 +495,7 @@ export const CATEGORIES = {
         "hook": "Every second counts, every stride matters and only the fastest make it to the podium!",
         "facts": [
           "Individual",
-          "Maximum 1 participant per team in each category"
+          "Maximum 1 participant per Team in each category"
         ],
         "about": "Welcome to the Track. Get ready to sprint, compete and race against colleges from across Mumbai. Push your limits, explode off the starting line and race towards the finish. Every second counts, every stride matters and only the fastest make it to the podium!\n\nThe competition will feature two sprint categories: 100-metre sprint and 200-metre sprint. Boys and girls will compete in separate categories.\n\nStudents can participate in either one or both sprint categories. Each participant must register separately for the events they wish to compete in.\n\nPodium: 1st, 2nd and 3rd place in each category.",
         "rules": [
@@ -521,14 +521,14 @@ export const CATEGORIES = {
         ],
         "about": "Welcome to the Battlefield. Bring your strongest team, grab the rope and take on colleges from across Mumbai. Strength, coordination and teamwork will decide who takes control. Every pull brings you closer to victory, but only the strongest team will claim the trophy!\n\nCompete against other colleges in a team-based strength competition. Two teams compete by pulling opposite ends of a rope, attempting to pull the opposing team across a designated marker. The team that successfully pulls its opponents across the winning line wins the match.\n\nRounds: Quarter-finals · Semi-finals · Bronze match · Finals.",
         "rules": [
-          "Each match will be played in a best-of-three format. The team that wins 2 rounds first will advance to the next round.",
+          "Each match will be played in a best-of-three format. The Team that wins 2 rounds first will advance to the next round.",
           "Both teams must begin behind their respective starting markers. The match will begin only after the referee's signal.",
           "Sitting or lying down while pulling is not allowed.",
           "Wrapping the rope around any body part is strictly prohibited.",
           "Players must not deliberately release the rope to obstruct opponents.",
           "Outside assistance is not permitted.",
-          "Teams must report to their designated playing area before their scheduled match. Failure to report on time may result in a walkover being awarded to the opposing team.",
-          "The referee's decision is final. Only the team captain may approach the referee regarding a clarification.",
+          "Teams must report to their designated playing area before their scheduled match. Failure to report on time may result in a walkover being awarded to the opposing Team.",
+          "The referee's decision is final. Only the Team captain may approach the referee regarding a clarification.",
           "The jerseys or attire should not disclose the college name.",
           "Further details, instructions and specific rules will be communicated on the main event day. The organisers' decisions will be final and must be followed by all participants."
         ]
@@ -578,9 +578,9 @@ export const CATEGORIES = {
         ],
         "about": "Welcome to Valorant: a competitive 2v2 PC Valorant Swiftplay tournament where teams battle through strategy, teamwork and unexpected challenges.\n\nEvery team begins with 50 HP. Challenge Cards introduce advantages, disadvantages and unexpected twists.\n\nScoring: Starting HP is 50 per team. Remaining HP carries forward into subsequent matches. Challenge Cards bring special advantages and disadvantages.",
         "rules": [
-          "Team format: Each team must consist of two players.",
+          "Team format: Each Team must consist of two players.",
           "Game format: All matches use private 2v2 Swiftplay lobbies.",
-          "Starting HP: Every team starts with 50 HP.",
+          "Starting HP: Every Team starts with 50 HP.",
           "HP system: Remaining HP carries forward across matches.",
           "Challenge Cards: Cards must be used only as instructed.",
           "Card restrictions: Exchanging or duplicating cards is prohibited.",
@@ -597,12 +597,12 @@ export const CATEGORIES = {
         "facts": [
           "Individual",
           "16 Teams, cap:16: open",
-          "4 players per race",
+          "4 Players per race",
           "2 hours"
         ],
         "about": "Welcome to our Racing Track: a competitive Asphalt Legends racing tournament on PS5 where 16 teams compete in high-speed races, with the top performers advancing through each stage until the tournament winner is decided.\n\nFour players compete in each race. The bottom 2 players of each race are eliminated, while the top 2 advance.\n\nRounds: Round 1: Qualifiers · Round 2: Semi-finals · Round 3: Finals.\n\nScoring: The top 2 players of each race advance to the next stage. The final race determines the tournament winner and runner-up.",
         "rules": [
-          "Player identification: Every player will be assigned a letter name.",
+          "Player identification: Every Player will be assigned a letter name.",
           "Matchups: Chits will be drawn to decide race matchups.",
           "Fair play: Cheating, intentional disruption or unsportsmanlike behaviour may result in disqualification.",
           "Race settings: The organiser-approved car, track and race settings must be followed by all participants."
@@ -623,8 +623,8 @@ export const CATEGORIES = {
         "about": "Welcome to the Fighting Arena: a competitive Mortal Kombat gaming tournament where players battle through elimination rounds for a place on the podium.\n\nPlayers are each assigned a letter for identification. Opponents are decided through a chit draw.\n\nRounds: Round 1 · Round 2 · Round 3.\n\nScoring: Progression is based on match placement. The top 2 qualify for the next round; the bottom 2 are eliminated. The finalists determine the 1st and 2nd positions.",
         "rules": [
           "Opponents will be selected randomly through chits.",
-          "Each match will have 4 players.",
-          "The top 2 players advance; the bottom 2 are eliminated.",
+          "Each match will have 4 Players.",
+          "The top 2 Players advance; the bottom 2 are eliminated.",
           "Participants must follow the event coordinators' instructions and maintain fair play."
         ],
         "podium": 2
