@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { migrate, seed, pool } from './db.js';
-import { seedFestEvents } from './festEvents.js';
+import { applyEventsVersion, seedFestEvents } from './festEvents.js';
 import { visitorMiddleware, requestLogger, alert } from './tracking.js';
 import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffGate, staffIpAllowed } from './security.js';
 import authRoutes from './routes/auth.js';
@@ -226,6 +226,7 @@ try {
   await migrate();
   await seed();
   await seedFestEvents();
+  await applyEventsVersion();
   console.log('Connected to PostgreSQL and tables are ready.');
   const server = app.listen(port, () => console.log(`Tremor server running on http://localhost:${port}`));
   // Slow-request (slowloris) protection: drop connections that send headers or bodies too slowly

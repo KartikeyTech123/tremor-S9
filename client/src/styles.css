@@ -6896,7 +6896,8 @@ body.ev-on .bg-fallback {
 .ev-about {
   line-height: 1.75;
   color: #dcecf5;
-  margin: 0
+  margin: 0;
+  white-space: pre-line
 }
 
 .ev-h3 {

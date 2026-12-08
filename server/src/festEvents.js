@@ -5,13 +5,14 @@
 // A row with a slug is on the Events page. Rows without a slug are older events, kept only
 // for the college portal until someone deletes them.
 //
-// The first time the server starts with this code, the 25 events in client/src/eventsData.js
+// The first time the server starts with this code, the events in client/src/eventsData.js
 // are copied in (seedFestEvents). After that the database is the source: eventsData.js still
 // holds the four categories, the tiers and the points, and its event list is only a fallback
-// the page shows for a moment while it loads.
+// the page shows for a moment while it loads. When EVENTS_VERSION in eventsData.js changes,
+// the list is copied in once more on the next start (applyEventsVersion), for a new brochure.
 
 import { one, many, exec, pool } from './db.js';
-import { CATEGORIES, CATEGORY_ORDER, TIERS } from '../../client/src/eventsData.js';
+import { CATEGORIES, CATEGORY_ORDER, EVENTS_VERSION, TIERS } from '../../client/src/eventsData.js';
 
 export { CATEGORY_ORDER, TIERS };
 export const CATEGORY_LABELS = CATEGORY_ORDER.map((k) => CATEGORIES[k].label);
@@ -133,6 +134,69 @@ export async function seedFestEvents() {
     );
     await client.query('COMMIT');
     console.log(`Events page: ${added} events added to the database${adopted ? `, ${adopted} older events matched by name` : ''}.`);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// ---------- a new brochure: copy eventsData.js in once per EVENTS_VERSION ----------
+// Each event in eventsData.js is updated in place (matched by slug, so registrations stay linked)
+// or added. Its status and date, which the team sets in the dashboard, are kept.
+// Events on the page that are not in eventsData.js are taken off the page: the row loses its
+// slug and becomes an "older event", so nothing is deleted and its sign-ups keep their name.
+const VERSION_KEY = 'fest_events_version';
+
+export async function applyEventsVersion() {
+  const current = await one('SELECT value FROM site_settings WHERE key = $1', [VERSION_KEY]);
+  if (current?.value === EVENTS_VERSION) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const listed = [];
+    let updated = 0;
+    let added = 0;
+    for (const cat of CATEGORY_ORDER) {
+      for (const [i, e] of CATEGORIES[cat].events.entries()) {
+        listed.push(e.slug);
+        const values = [
+          cat, e.name, e.kind || null, e.tier, e.hook, JSON.stringify(e.facts || []), e.about,
+          JSON.stringify(e.rules || []), e.podium === 2 ? 2 : 3, (i + 1) * 10, Date.now(), e.slug
+        ];
+        const res = await client.query(
+          `UPDATE events SET category=$1, name=$2, kind=$3, tier=$4, hook=$5, facts_json=$6, about=$7,
+                  rules_json=$8, podium=$9, sort=$10, updated_at=$11 WHERE slug=$12`,
+          values
+        );
+        if (res.rowCount) {
+          updated += 1;
+          await client.query('UPDATE student_signups SET event_name = $1, category = $2 WHERE event_slug = $3',
+            [e.name, labelOf(cat), e.slug]);
+        } else {
+          await client.query(
+            `INSERT INTO events (category, name, kind, tier, hook, facts_json, about, rules_json, podium, sort, updated_at, slug, status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'open')`,
+            values
+          );
+          added += 1;
+        }
+      }
+    }
+    const removed = (await client.query(
+      `UPDATE events SET slug = NULL, updated_at = $2
+        WHERE slug IS NOT NULL AND NOT (slug = ANY($1::text[])) RETURNING name`,
+      [listed, Date.now()]
+    )).rows.map((r) => r.name);
+    await client.query(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [VERSION_KEY, EVENTS_VERSION]
+    );
+    await client.query('COMMIT');
+    console.log(`Events page brought up to ${EVENTS_VERSION}: ${updated} updated, ${added} added` +
+      `${removed.length ? `, taken off the page: ${removed.join(', ')}` : ''}.`);
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;
