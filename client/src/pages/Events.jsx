@@ -675,7 +675,7 @@ function CategoryGrid({ open }) {
                 ))}
                 {more > 0 && <span className="ev-cat-more">and {more} more</span>}
               </span>
-              <span className="ev-cat-go">Explore {c.label.toLowerCase()}<Go /></span>
+              <span className="ev-cat-go">Explore {c.label}<Go /></span>
             </button>
           );
         })}
@@ -719,7 +719,7 @@ function CategoryView({ k, back, openGame }) {
           {[['All', events.length], ...tierCounts].map(([t, n]) => (
             <button key={t} type="button" className={`ev-filter-btn${tier === t ? ' is-on' : ''}`}
               aria-pressed={tier === t} onClick={() => setTier(t)}>
-              {t === 'All' ? 'All events' : t}<span>{n}</span>
+              {t === 'All' ? 'All Events' : t}<span>{n}</span>
             </button>
           ))}
         </div>

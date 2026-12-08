@@ -17,9 +17,9 @@
 //   about    "How it works" in the pop-up; a blank line starts a new paragraph
 //   podium   2 when the brochure lists only a 1st and 2nd place (otherwise 1st, 2nd and 3rd)
 
-export const EVENTS_VERSION = '2026-12-08-brochures-2';
+export const EVENTS_VERSION = '2026-12-08-brochures-3';
 
-export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'esports'];
+export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'e-sports'];
 
 export const TIERS = ['Flagship', 'Tier 1', 'Tier 2'];
 
@@ -45,7 +45,7 @@ export const CATEGORIES = {
   "management": {
     "label": "Management",
     "color": "blue",
-    "tag": "Mysteries, markets and Mind Games",
+    "tag": "Mysteries, Markets and Mind Games",
     "intro": "Eleven events for people who like to out-think the room: a murder to solve, a market to win, bluffs to call, a hunt to survive and a treasure hunt across Worli.",
     "events": [
       {
@@ -70,7 +70,7 @@ export const CATEGORIES = {
       {
         "slug": "supernova",
         "name": "Supernova",
-        "kind": "Murder mystery",
+        "kind": "Murder Mystery",
         "tier": "Tier 1",
         "hook": "Every story has a dark side. Find the one that matters.",
         "facts": [
@@ -93,7 +93,7 @@ export const CATEGORIES = {
       {
         "slug": "merchant-s-gambit",
         "name": "The Merchant's Gambit",
-        "kind": "Trade and market simulation",
+        "kind": "Trade and Market Simulation",
         "tier": "Tier 1",
         "hook": "Fortune favours the shrewd.",
         "facts": [
@@ -113,7 +113,7 @@ export const CATEGORIES = {
       {
         "slug": "sackstorm",
         "name": "Territory Takeover",
-        "kind": "Raid and territory control",
+        "kind": "Raid and Territory Control",
         "tier": "Tier 1",
         "hook": "Raid. Conquer. Rule.",
         "facts": [
@@ -135,7 +135,7 @@ export const CATEGORIES = {
       {
         "slug": "shadow-hunters",
         "name": "Shadow Hunters",
-        "kind": "Hunt and survive",
+        "kind": "Hunt and Survive",
         "tier": "Tier 1",
         "hook": "Run. Hide. Survive. Or hunt them all down.",
         "facts": [
@@ -159,7 +159,7 @@ export const CATEGORIES = {
       {
         "slug": "the-lost-city-of-code",
         "name": "The Lost City of Code",
-        "kind": "Treasure hunt",
+        "kind": "Treasure Hunt",
         "tier": "Tier 1",
         "hook": "Every clue brings you closer. Every second takes you further.",
         "facts": [
@@ -181,7 +181,7 @@ export const CATEGORIES = {
       {
         "slug": "beyond-the-canvas",
         "name": "Beyond the Canvas",
-        "kind": "Face and T-shirt painting",
+        "kind": "Face and T-Shirt Painting",
         "tier": "Tier 1",
         "hook": "One face. One canvas. Two sides. One story.",
         "facts": [
@@ -204,7 +204,7 @@ export const CATEGORIES = {
       {
         "slug": "point-break",
         "name": "Off the Bounce",
-        "kind": "Table tennis, singles",
+        "kind": "Table Tennis, Singles",
         "tier": "Tier 2",
         "hook": "One table. One paddle. One champion.",
         "facts": [
@@ -226,7 +226,7 @@ export const CATEGORIES = {
       {
         "slug": "the-renaissance-of-betrayal",
         "name": "Renaissance of Betrayal",
-        "kind": "Alliances and betrayal",
+        "kind": "Alliances and Betrayal",
         "tier": "Tier 2",
         "hook": "Trust is a choice. Betrayal is a strategy.",
         "facts": [
@@ -247,7 +247,7 @@ export const CATEGORIES = {
       {
         "slug": "the-survivors",
         "name": "Trial by Shadow",
-        "kind": "Survival challenges",
+        "kind": "Survival Challenges",
         "tier": "Tier 2",
         "hook": "When the sun dies, only the cunning thrive.",
         "facts": [
@@ -268,7 +268,7 @@ export const CATEGORIES = {
       {
         "slug": "eclipse-the-final-night",
         "name": "Eclipse: The Final Night",
-        "kind": "Secret identities",
+        "kind": "Secret Identities",
         "tier": "Tier 2",
         "hook": "In the game, silence speaks volumes.",
         "facts": [
@@ -290,13 +290,13 @@ export const CATEGORIES = {
   "cultural": {
     "label": "Cultural",
     "color": "pink",
-    "tag": "Music, dance and the ramp",
+    "tag": "Music, Dance and the Ramp",
     "intro": "Four stages for singers, dancers, DJs and models. Every event starts online: you send your entry through the Google Form we share, and the shortlisted teams perform live in the final.",
     "events": [
       {
         "slug": "the-rebirth-reveal",
         "name": "Era of Euphoria",
-        "kind": "Fashion show",
+        "kind": "Fashion Show",
         "tier": "Flagship",
         "hook": "Step into the extraordinary.",
         "facts": [
@@ -320,7 +320,7 @@ export const CATEGORIES = {
       {
         "slug": "voices-unplugged",
         "name": "Voices Unplugged",
-        "kind": "Acoustic group singing",
+        "kind": "Acoustic Group Singing",
         "tier": "Tier 1",
         "hook": "Pick your icon, trace their journey, and command the room.",
         "facts": [
@@ -345,7 +345,7 @@ export const CATEGORIES = {
       {
         "slug": "wrath-of-wav",
         "name": "Wrath of .WAV",
-        "kind": "DJ battle",
+        "kind": "DJ Battle",
         "tier": "Tier 1",
         "hook": "Clash of Frequencies.",
         "facts": [
@@ -394,7 +394,7 @@ export const CATEGORIES = {
   "sports": {
     "label": "Sports",
     "color": "green",
-    "tag": "Courts, fields and the track",
+    "tag": "Courts, Fields and the Track",
     "intro": "Six events on fields, courts and the track, with cricket as the Flagship. Most events ask you to carry T-shirts in set colours, and no jersey or attire may show your college name, so check the rules before you pack. Further details are shared on the day.",
     "events": [
       {
@@ -446,7 +446,7 @@ export const CATEGORIES = {
       {
         "slug": "catch-me-if-you-can",
         "name": "Out of Reach",
-        "kind": "Kho-kho",
+        "kind": "Kho-Kho",
         "tier": "Tier 1",
         "hook": "One team. One chase. Every second counts.",
         "facts": [
@@ -512,7 +512,7 @@ export const CATEGORIES = {
       {
         "slug": "battle-of-titans",
         "name": "Battle of Titans",
-        "kind": "Tug of war",
+        "kind": "Tug of War",
         "tier": "Tier 1",
         "hook": "Every pull brings you closer to victory, but only the strongest team will claim the trophy!",
         "facts": [
@@ -538,7 +538,7 @@ export const CATEGORIES = {
   "esports": {
     "label": "E-sports",
     "color": "red",
-    "tag": "Squads, lobbies and leaderboards",
+    "tag": "Squads, Lobbies and Leaderboards",
     "intro": "Four tournaments. BGMI and Valorant are played in teams; Asphalt and Mortal Kombat are played solo. Valorant, Asphalt and Mortal Kombat have a 1st and a 2nd place.",
     "events": [
       {
@@ -612,7 +612,7 @@ export const CATEGORIES = {
       {
         "slug": "mortal-kombat",
         "name": "Mortal Kombat",
-        "kind": "Fighting game",
+        "kind": "Fighting Game",
         "tier": "Tier 2",
         "hook": "May your combos hit hard and your KOs hit harder!",
         "facts": [
