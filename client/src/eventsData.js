@@ -536,7 +536,7 @@ export const CATEGORIES = {
     ]
   },
   "esports": {
-    "label": "E-sports",
+    "label": "E-Sports",
     "color": "red",
     "tag": "Squads, Lobbies and Leaderboards",
     "intro": "Four tournaments. BGMI and Valorant are played in teams; Asphalt and Mortal Kombat are played solo. Valorant, Asphalt and Mortal Kombat have a 1st and a 2nd place.",

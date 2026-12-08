@@ -4,7 +4,7 @@
 //
 //   "Students"    one row per registration, in the order and with the filters shown on the dashboard
 //   "By event"    how many students each event has (new / confirmed / cancelled)
-//   one sheet per category (Management, Cultural, Sports, E-sports)
+//   one sheet per category (Management, Cultural, Sports, E-Sports)
 //
 // Used by CP and PR HOD (Dashboard -> Student registrations -> Download Excel).
 

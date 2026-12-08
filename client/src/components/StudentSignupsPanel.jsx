@@ -15,7 +15,7 @@ import StudentDocs from './StudentDocs.jsx';
 
 const BASE = '/staff/students';
 const STATUS = { new: 'New', confirmed: 'Confirmed', cancelled: 'Cancelled' };
-const CAT_CLASS = { Management: 'blue', Cultural: 'pink', Sports: 'green', 'E-sports': 'red' };
+const CAT_CLASS = { Management: 'blue', Cultural: 'pink', Sports: 'green', 'E-sports': 'red', 'E-Sports': 'red' };
 const SESSION_ENDED = 'Your staff session ended. Sign in again to see student registrations.';
 const errText = (err) => (err.status === 401 ? SESSION_ENDED : err.message);
 
