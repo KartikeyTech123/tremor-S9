@@ -92,13 +92,13 @@ const DEPARTMENT_LIST = [
     desc: 'setting strategy, aligning wings, and making decisive calls.',
     kind: 'profile',
     people: [
-      person('Chairperson', 'Mr. Neel Dave', '', '/images/core/neel-dave.jpg', [
+      person('Chairperson', 'Mr. Neel Dave', '', '/images/core/neel-dave-cp.jpg', [
         'That thought lies at the heart of Tremor Season 9.',
         'Hi, I’m Neel Dave, Chairperson of Tremor Season 9. For me, Tremor is more than a college festival; it’s a journey of creativity, leadership and unforgettable memories. Leading this season is a dream come true and a responsibility I deeply cherish.',
         'With Season 9, we envision a space where individuality is celebrated, boundaries are challenged and everyone is free to express themselves. Inspired by rebirth, renaissance and liberation, we aim to create an experience that goes beyond expectations.',
         'This season is about people, passion and bringing different stories together to create something extraordinary. We hope to leave behind memories that last long after the celebrations end.'
       ], '“We didn’t come this far to make something ordinary. We came to create something that has never been seen before.”'),
-      person('Co-Chairperson', 'Mr. Adidev Singh', '', '/images/core/adidev-singh2.jpg', [
+      person('Co-Chairperson', 'Mr. Adidev Singh', '', '/images/core/adidev-singh-cocp.jpg', [
         'This line became the starting point for Tremor Season 9.',
         'Hi, I’m Adidev Singh, Co-Chairperson of Tremor Season 9. Being here is deeply emotional for me. I’ve been part of Tremor since Season 7, and stepping into this role feels like a dream I’ve carried with me for a long time.',
         'For this season, I wanted to create a world where everyone feels free to express themselves, comfortable in their own skin, and welcomed just as they are. The idea of rebirth and liberation became our guiding vision, with the visual spectacle of Beyoncé’s 2023 Renaissance World Tour serving as one of its inspirations.',
