@@ -662,7 +662,7 @@ function CategoryGrid({ open }) {
               <Emblem k={k} className="ev-cat-ghost" />
               <span className="ev-cat-top">
                 <span className="ev-cat-badge"><Emblem k={k} /></span>
-                <span className="ev-cat-count"><b>{list.length}</b> events</span>
+                <span className="ev-cat-count"><b>{list.length}</b> Events</span>
               </span>
               <span className="ev-cat-name">{c.label}</span>
               <span className="ev-cat-tag">{c.tag}</span>
@@ -673,7 +673,7 @@ function CategoryGrid({ open }) {
                     {e.tier === 'Flagship' && <i className="ev-star" title="Flagship">★</i>}
                   </span>
                 ))}
-                {more > 0 && <span className="ev-cat-more">and {more} more</span>}
+                {more > 0 && <span className="ev-cat-more">And {more} More</span>}
               </span>
               <span className="ev-cat-go">Explore {c.label}<Go /></span>
             </button>
@@ -700,7 +700,7 @@ function CategoryView({ k, back, openGame }) {
   return (
     <section className={`ev-block ev-cv ev-t-${cat.color}`} aria-labelledby="ev-cv-title" ref={root}>
       <div className="ev-cv-top">
-        <button type="button" className="ev-back" onClick={back}>All categories</button>
+        <button type="button" className="ev-back" onClick={back}>All Categories</button>
       </div>
 
       <header className="ev-banner ev-glass" data-rv>
@@ -709,7 +709,7 @@ function CategoryView({ k, back, openGame }) {
         <div>
           <p className="ev-kicker">{cat.tag}</p>
           <h1 className="ev-banner-title" id="ev-cv-title">{cat.label}</h1>
-          <p className="ev-banner-sub">{events.length} events: {tiers}</p>
+          <p className="ev-banner-sub">{events.length} Events: {tiers}</p>
           <p className="ev-intro">{cat.intro}</p>
         </div>
       </header>
@@ -734,12 +734,12 @@ function CategoryView({ k, back, openGame }) {
             <span className="ev-game-head">
               <span className={`ev-tier ${tierClass(g.tier)}`}>{g.tier === 'Flagship' ? '★ Flagship' : g.tier}</span>
               {g.kind && <span className="ev-game-kind">{g.kind}</span>}
-              {!isOpenEvent(g) && <span className="ev-game-status">{g.status === 'closed' ? 'Closed' : 'Opens soon'}</span>}
+              {!isOpenEvent(g) && <span className="ev-game-status">{g.status === 'closed' ? 'Closed' : 'Opens Soon'}</span>}
             </span>
             <span className="ev-game-name">{g.name}</span>
             <span className="ev-game-hook">{g.hook}</span>
             <span className="ev-game-meta">{g.facts[0]}</span>
-            <span className="ev-game-go">Rules and registration<Go /></span>
+            <span className="ev-game-go">Rules and Registration<Go /></span>
           </button>
         ))}
       </div>
