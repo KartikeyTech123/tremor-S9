@@ -19,7 +19,7 @@
 
 export const EVENTS_VERSION = '2026-12-08-brochures-3';
 
-export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'e-sports'];
+export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'esports'];
 
 export const TIERS = ['Flagship', 'Tier 1', 'Tier 2'];
 
