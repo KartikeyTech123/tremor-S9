@@ -17,7 +17,7 @@
 //   about    "How it works" in the pop-up; a blank line starts a new paragraph
 //   podium   2 when the brochure lists only a 1st and 2nd place (otherwise 1st, 2nd and 3rd)
 
-export const EVENTS_VERSION = '2026-12-08-brochures-3';
+export const EVENTS_VERSION = '2026-12-08-brochures-4';
 
 export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'esports'];
 
@@ -55,7 +55,7 @@ export const CATEGORIES = {
         "tier": "Flagship",
         "hook": "Every chamber holds a secret. Every move is a gamble.",
         "facts": [
-          "1 Participant per team",
+          "1 Participant per Team",
           "Cap: 20 Teams",
           "3 Hours"
         ],
@@ -208,7 +208,7 @@ export const CATEGORIES = {
         "tier": "Tier 2",
         "hook": "One table. One paddle. One champion.",
         "facts": [
-          "1 Participant per team",
+          "1 Participant per Team",
           "Cap: 16 Teams",
           "3 Hours"
         ],
@@ -230,7 +230,7 @@ export const CATEGORIES = {
         "tier": "Tier 2",
         "hook": "Trust is a choice. Betrayal is a strategy.",
         "facts": [
-          "2 participants per team",
+          "2 Participants per Team",
           "Cap: 12 teams",
           "2.5 hours"
         ],
