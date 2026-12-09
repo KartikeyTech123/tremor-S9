@@ -1,7 +1,7 @@
 // client/src/components/CoreCommittee.jsx
 // The committee roster on /members: two wings (Leadership, The Architects), a tab per team, and the people.
 //   - Faculty, CP and Co-CP get a big profile card: photo, name, role and a short bio.
-//   - Every other department shows its 2 HODs (photo and name), then a "coming soon" panel.
+//   - Every other department shows its HODs as a "duo spread" (photo and name), then a "coming soon" panel.
 // The people are in the block below. The styles are in core-command.css (classes start with "cm-").
 // The open department is kept in the address (/members#marketing), so links and the Back button work.
 // The left / right arrow keys switch department.
@@ -35,6 +35,9 @@ const WINGS = [
 ];
 
 const twoHods = () => [person('HOD'), person('HOD')];
+
+// HOD photos live in client/public/images/team-hods/ (dept-first-last.webp, about 1100px, light studio background)
+const hod = (name, file) => person('HOD', name, '', `/images/team-hods/${file}.webp`);
 
 const DEPARTMENT_LIST = [
   {
@@ -107,21 +110,29 @@ const DEPARTMENT_LIST = [
     ]
   },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
-    lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.' },
+    lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.',
+    people: [hod('Khetendrasingh Rathore', 'events-khetendrasingh-rathore'), hod('Krishi Joshi', 'events-krishi-joshi')] },
   { wing: 'dept', id: 'media', tab: 'Media & Cinema', title: 'Media and Cinema',
-    lead: 'Visual storytellers —', desc: 'capturing Tremor S9 through photography, video, and cinema.' },
+    lead: 'Visual storytellers —', desc: 'capturing Tremor S9 through photography, video, and cinema.',
+    people: [hod('Anusha Passi', 'media-anusha-passi'), hod('Arnav Ghosh', 'media-arnav-ghosh')] },
   { wing: 'dept', id: 'technicals', tab: 'Technicals & Productions', title: 'Technicals and Productions',
-    lead: 'Engine behind the scenes —', desc: 'running the sound, lights, stage production and technical setup for every event of the fest.' },
+    lead: 'Engine behind the scenes —', desc: 'running the sound, lights, stage production and technical setup for every event of the fest.',
+    people: [hod('Nishit Jain', 'technicals-nishit-jain'), hod('Rudransh Gupta', 'technicals-rudransh-gupta')] },
   { wing: 'dept', id: 'pr', tab: 'Public Relations', title: 'Public Relations',
-    lead: 'The public voice of Tremor S9 —', desc: 'driving inter-college outreach, press relations, and festival buzz.' },
+    lead: 'The public voice of Tremor S9 —', desc: 'driving inter-college outreach, press relations, and festival buzz.',
+    people: [hod('Hardi Shah', 'pr-hardi-shah'), hod('Jasmine Kaur', 'pr-jasmine-kaur')] },
   { wing: 'dept', id: 'marketing', tab: 'Marketing & Finance', title: 'Marketing and Finance',
-    lead: 'Powering growth and discipline —', desc: 'securing sponsors, leading promotions, and managing the budget.' },
+    lead: 'Powering growth and discipline —', desc: 'securing sponsors, leading promotions, and managing the budget.',
+    people: [hod('Arpit Duggar', 'marketing-arpit-duggar'), hod('Murtaza Alotwala', 'marketing-murtaza-alotwala')] },
   { wing: 'dept', id: 'creative', tab: 'Creatives & Design', title: 'Creatives and Design',
-    lead: 'Visual identity architects —', desc: 'crafting stage backdrops, brand collateral, and aesthetic installations across Tremor S9.' },
+    lead: 'Visual identity architects —', desc: 'crafting stage backdrops, brand collateral, and aesthetic installations across Tremor S9.',
+    people: [hod('Aashi Jain', 'creative-aashi-jain'), hod('Himani Mestry', 'creative-himani-mestry')] },
   { wing: 'dept', id: 'executions', tab: 'Execution & Operations', title: 'Execution and Operations',
-    lead: 'Showtime operators —', desc: 'turning plans into seamless live ground logistics across the fest.' },
+    lead: 'Showtime operators —', desc: 'turning plans into seamless live ground logistics across the fest.',
+    people: [hod('Moin Merchan', 'executions-moin-merchan')] },
   { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
-    lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.' },
+    lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.',
+    people: [hod('Disha Bhatada', 'guest-disha-bhatada'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
   {
     wing: 'dept',
     id: 'web',
@@ -199,26 +210,38 @@ function ProfileCard({ m, copied, onCopy, flip }) {
   );
 }
 
-function HodCard({ m, row, flip, deptTitle }) {
+// Small card, used by teams with more than two people (Web Team)
+function HodCard({ m }) {
   const open = isOpenSlot(m);
-  if (row) {
-    // Brochure style: photo on one side, details on the other, switching sides each card
-    return (
-      <article className={`cm-hod cm-hod-row${open ? ' is-open' : ''}${flip ? ' cm-flip' : ''}`}>
-        <div className="cm-face"><Face m={m} open={open} /></div>
-        <div className="cm-body">
-          <span className="cm-role">{m.role}</span>
-          <h3 className="cm-name">{open ? 'To be announced' : m.name}</h3>
-          <p className="cm-bio">{deptTitle}</p>
-        </div>
-      </article>
-    );
-  }
   return (
     <article className={`cm-hod${open ? ' is-open' : ''}`}>
       <div className="cm-face"><Face m={m} open={open} /></div>
       <strong className="cm-name">{open ? 'To be announced' : m.name}</strong>
       <span className="cm-role">{m.role}</span>
+    </article>
+  );
+}
+
+// The HOD "duo spread": a tall photo frame with an eclipse ring behind it, a vertical department tag,
+// and the name set big over the bottom edge (surname in outlined chrome). Black and white until hovered.
+function DuoCard({ m, n, deptTitle }) {
+  const open = isOpenSlot(m);
+  const parts = open ? ['To be', 'announced'] : m.name.trim().split(/\s+/);
+  const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0];
+  const last = parts.length > 1 ? parts[parts.length - 1] : '';
+  return (
+    <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
+      <span className="cm-duo-tag" aria-hidden="true">HOD · {deptTitle}</span>
+      <div className="cm-duo-frame">
+        <span className="cm-duo-ring" aria-hidden="true" />
+        <div className="cm-duo-photo"><Face m={m} open={open} /></div>
+        <span className="cm-duo-num" aria-hidden="true">{String(n).padStart(2, '0')}</span>
+      </div>
+      <h3 className="cm-duo-name">
+        <span className="cm-duo-first">{first}</span>
+        {last && <span className="cm-duo-last">{last}</span>}
+      </h3>
+      <span className="cm-duo-role">Head of Department</span>
     </article>
   );
 }
@@ -274,7 +297,7 @@ export default function CoreCommittee() {
   useLayoutEffect(() => {
     const root = deptRef.current;
     if (!root || reducedMotion() || !('IntersectionObserver' in window)) return undefined;
-    const items = [...root.querySelectorAll('.cm-profile, .cm-hod, .cm-soon')];
+    const items = [...root.querySelectorAll('.cm-profile, .cm-hod, .cm-duo-card, .cm-soon')];
     items.forEach((el, i) => { el.classList.add('cm-rv'); el.style.setProperty('--i', String(i % 4)); });
     const io = new IntersectionObserver(
       (entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }),
@@ -286,7 +309,7 @@ export default function CoreCommittee() {
 
   // A soft light follows the cursor over a card
   const light = (e) => {
-    const card = e.target.closest?.('.cm-profile, .cm-hod');
+    const card = e.target.closest?.('.cm-profile, .cm-hod, .cm-duo-card');
     if (!card) return;
     const r = card.getBoundingClientRect();
     card.style.setProperty('--mx', `${e.clientX - r.left}px`);
@@ -346,9 +369,15 @@ export default function CoreCommittee() {
           </div>
         ) : (
           <>
-            <div className={`cm-hods${dept.people.length > 2 ? ' is-wide' : ' is-rows'}`}>
-              {dept.people.map((m, i) => <HodCard key={`${i}-${m.name}`} m={m} row={dept.people.length <= 2} flip={i % 2 === 1} deptTitle={dept.title} />)}
-            </div>
+            {dept.people.length > 2 ? (
+              <div className="cm-hods is-wide">
+                {dept.people.map((m, i) => <HodCard key={`${i}-${m.name}`} m={m} />)}
+              </div>
+            ) : (
+              <div className={`cm-duo${dept.people.length === 1 ? ' is-solo' : ''}`}>
+                {dept.people.map((m, i) => <DuoCard key={`${i}-${m.name}`} m={m} n={i + 1} deptTitle={dept.title} />)}
+              </div>
+            )}
             {!dept.complete && <ComingSoon />}
           </>
         )}
