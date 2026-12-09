@@ -5209,6 +5209,34 @@ body[data-page="members"] .bg-fallback {
     #01030f url('/images/download.jpg') center / cover no-repeat
 }
 
+/* The background video (videos/members-bg.mp4) gets the same dark tint so the cards stay readable */
+body[data-page="members"] .bg-veil {
+  background: linear-gradient(180deg, rgba(1, 3, 15, .35) 0%, rgba(1, 3, 15, .55) 100%)
+}
+
+/* The video is landscape (16:9) with the galaxy in the middle: keep that middle in view on every
+   screen, and fill the full screen height on phones (also while the address bar shows or hides). */
+body[data-page="members"] .bg-video {
+  object-fit: cover;
+  object-position: 50% 50%;
+  height: 100vh;
+  height: 100lvh
+}
+
+/* Tall (phone-shaped) screens: the bright core sits right behind the cards, so tint a bit more */
+@media (orientation: portrait), (max-width: 720px) {
+  body[data-page="members"] .bg-video {
+    transform: scale(1.15);
+    transform-origin: 50% 45%
+  }
+
+  body[data-page="members"] .bg-veil {
+    background:
+      radial-gradient(ellipse at 50% 45%, rgba(1, 3, 15, .55) 0%, rgba(1, 3, 15, .35) 70%),
+      linear-gradient(180deg, rgba(1, 3, 15, .3) 0%, rgba(1, 3, 15, .6) 100%)
+  }
+}
+
 /* =====================================================================
    MEMBERS: see-through "frosted glass" cards so the background shows
    (overrides the solid black card backgrounds above)

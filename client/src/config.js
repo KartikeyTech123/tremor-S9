@@ -39,6 +39,6 @@ export const MEDIA = {
   intro: '/videos/intro.mp4',
   about: '/videos/about.mp4',
   signin: '/videos/signin.mp4',
-  members: '/videos/members.mp4',
+  members: '/videos/members-bg.mp4',
   contact: '/videos/contact.mp4'
 };
