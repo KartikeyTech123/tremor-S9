@@ -223,9 +223,9 @@ function contingentWelcome(a, { byTeam = false } = {}) {
   if (!byTeam) {
     steps.push(isCl
       ? ['Ask your Assistant Contingent Leader (ACL) to register at ', siteLink('/register'),
-        ' as ACL, using exactly the same college name. They will join your contingent under the same CC code.']
+        ' as ACL, using exactly the same college name. They will join your contingent under the same code.']
       : ['If your CL has not registered yet, ask them to register at ', siteLink('/register'),
-        ' as CL, using exactly the same college name. They will join you under the same CC code.']);
+        ' as CL, using exactly the same college name. They will join you under the same code.']);
   }
   steps.push(byTeam
     ? ['Sign in any time at ', siteLink('/signin'), ' with this email address and the password Team Tremor gives you. For your safety, it is never sent by email.']
@@ -238,7 +238,7 @@ function contingentWelcome(a, { byTeam = false } = {}) {
   ];
   if (a.cc_code) {
     blocks.push(
-      { type: 'code', label: 'Your CC code', value: a.cc_code },
+      { type: 'code', label: a.code_label || 'Your CC code', value: a.cc_code },
       { type: 'p', text: isCl
         ? 'This code stands for your college all through the fest: on event registrations, schedules and results. Please keep it handy and share it with your contingent.'
         : 'You and your Contingent Leader (CL) share this code. It stands for your college all through the fest: on event registrations, schedules and results.' }
@@ -262,7 +262,7 @@ function contingentWelcome(a, { byTeam = false } = {}) {
 
   return render({
     title: `Welcome to ${FEST.name}!`,
-    preheader: a.cc_code ? `Your CC code: ${a.cc_code}` : `You are now the ${role} of ${a.college_name}.`,
+    preheader: a.cc_code ? `${a.code_label || 'Your CC code'}: ${a.cc_code}` : `You are now the ${role} of ${a.college_name}.`,
     blocks,
     footer: [FEST.college, FEST.address, siteLink('')]
   });

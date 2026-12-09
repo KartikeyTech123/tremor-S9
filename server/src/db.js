@@ -191,6 +191,10 @@ CREATE TABLE IF NOT EXISTS cc_codes (
 );
 -- Colleges that already have a CC code keep working: their codes join the list.
 INSERT INTO cc_codes (code) SELECT DISTINCT upper(cc_code) FROM colleges WHERE cc_code IS NOT NULL ON CONFLICT DO NOTHING;
+-- Temporary login codes (TC-01, TC-02 ...): a series of their own, kept apart from the CC codes above.
+-- Temporary sign-ups never add to cc_codes or colleges.cc_code, so the CP's CC code list stays as uploaded.
+ALTER TABLE colleges ADD COLUMN IF NOT EXISTS temp_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS colleges_temp_code_unique ON colleges (upper(temp_code));
 -- Small switches the staff can flip from the dashboard (for example the CL / ACL sign-up mode).
 CREATE TABLE IF NOT EXISTS site_settings (
   key TEXT PRIMARY KEY,

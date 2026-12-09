@@ -83,7 +83,8 @@ export function clearSessionCookie(res) {
 
 const ACCOUNT_SQL = `
   SELECT a.id, a.role, a.name, a.email, a.password_hash, a.token_version,
-         c.id AS college_id, c.name AS college_name, c.city AS college_city, c.cc_code AS college_cc_code
+         c.id AS college_id, c.name AS college_name, c.city AS college_city, c.cc_code AS college_cc_code,
+         c.temp_code AS college_temp_code
     FROM college_accounts a
     JOIN colleges c ON c.id = a.college_id`;
 
@@ -103,7 +104,7 @@ export async function sessionAccount(req) {
 export function publicAccount(acc) {
   return {
     account: { id: acc.id, role: acc.role, name: acc.name, email: acc.email },
-    college: { id: acc.college_id, name: acc.college_name, city: acc.college_city, cc_code: acc.college_cc_code }
+    college: { id: acc.college_id, name: acc.college_name, city: acc.college_city, cc_code: acc.college_cc_code, temp_code: acc.college_temp_code }
   };
 }
 

@@ -35,7 +35,7 @@ import {
 import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { getSignupMode, nextCcCode, collegeRegsOpen, getRequiredDocs } from '../signupMode.js';
+import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs } from '../signupMode.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -110,9 +110,11 @@ router.post(
   })
 );
 
-// ---- temporary mode: no CC code is asked; the college gets the next one in order ----
+// ---- temporary mode: no CC code is asked; the college gets the next temporary code in order ----
+// Temporary codes (TC-01, TC-02 ...) are their own series in colleges.temp_code. They never touch the
+// CC code list (cc_codes) or colleges.cc_code, so the normal (CC code) login is not disturbed.
 // The college is found by its name. If the other leader (CL or ACL) of the same college has already
-// registered, this person joins that college and sees the same CC code. A third login is refused.
+// registered, this person joins that college and sees the same temporary code. A third login is refused.
 async function registerTemporary(req, res, role) {
   const collegeName = text(req.body?.college_name, 150);
   if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
@@ -132,16 +134,16 @@ async function registerTemporary(req, res, role) {
   try {
     await client.query('BEGIN');
     await client.query(`SELECT pg_advisory_xact_lock(740211)`); // one registration at a time
-    const all = (await client.query(`SELECT id, name, cc_code FROM colleges`)).rows;
+    const all = (await client.query(`SELECT id, name, cc_code, temp_code FROM colleges`)).rows;
     let college = all.find((c) => norm(c.name) === norm(collegeName));
     if (!college) {
-      const code = await nextCcCode(client);
+      const code = await nextTempCode(client);
       college = (await client.query(
-        `INSERT INTO colleges (cc_code, name) VALUES ($1, $2) RETURNING id, name, cc_code`, [code, collegeName]
+        `INSERT INTO colleges (temp_code, name) VALUES ($1, $2) RETURNING id, name, cc_code, temp_code`, [code, collegeName]
       )).rows[0];
-    } else if (!college.cc_code) {
-      const code = await nextCcCode(client);
-      await client.query(`UPDATE colleges SET cc_code = $1 WHERE id = $2`, [code, college.id]);
+    } else if (!college.cc_code && !college.temp_code) {
+      const code = await nextTempCode(client);
+      await client.query(`UPDATE colleges SET temp_code = $1 WHERE id = $2`, [code, college.id]);
     }
     const taken = (await client.query(`SELECT role FROM college_accounts WHERE college_id = $1`, [college.id])).rows;
     if (taken.length >= 2) throw httpError(409, 'This college already has a CL and an ACL. Contact Team Tremor if this is a mistake.');
@@ -165,9 +167,14 @@ async function registerTemporary(req, res, role) {
   const acc = await findAccountByEmail(email);
   setSessionCookie(res, acc);
   req.account = { id: accountId, role };
-  write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name} (${acc.college_cc_code})` });
+  // A college that already had a real CC code (from normal login) keeps showing that one
+  const shown = acc.college_cc_code || acc.college_temp_code;
+  write({ req, status: 201, event: 'register_success', target: `${role}:${acc.college_name} (${shown})` });
   res.status(201).json({ ...publicAccount(acc), mode: 'temporary', congratulations: true });
-  collegeRegistered(req, { role, name: acc.name, email: acc.email, college_name: acc.college_name, cc_code: acc.college_cc_code });
+  collegeRegistered(req, {
+    role, name: acc.name, email: acc.email, college_name: acc.college_name, cc_code: shown,
+    code_label: acc.college_cc_code ? 'Your CC code' : 'Your temporary code'
+  });
 }
 
 // ---- registration with a CC code ----
@@ -224,11 +231,17 @@ router.post(
       await client.query(`SELECT code FROM cc_codes WHERE code = $1 FOR UPDATE`, [code]);
       let college = (await client.query(`SELECT id, name FROM colleges WHERE upper(cc_code) = $1`, [code])).rows[0];
       if (!college) {
-        const nameTaken = (await client.query(`SELECT 1 FROM colleges WHERE lower(name) = lower($1)`, [collegeName])).rows[0];
-        if (nameTaken) throw httpError(409, 'A college with this name is already registered with another CC code. Contact Team Tremor.');
-        college = (await client.query(
-          `INSERT INTO colleges (cc_code, name) VALUES ($1, $2) RETURNING id, name`, [code, collegeName]
-        )).rows[0];
+        const sameName = (await client.query(`SELECT id, name, cc_code FROM colleges WHERE lower(name) = lower($1)`, [collegeName])).rows[0];
+        if (sameName?.cc_code) throw httpError(409, 'A college with this name is already registered with another CC code. Contact Team Tremor.');
+        if (sameName) {
+          // Signed up during temporary login (temporary code only): it now gets its real CC code
+          await client.query(`UPDATE colleges SET cc_code = $1 WHERE id = $2`, [code, sameName.id]);
+          college = sameName;
+        } else {
+          college = (await client.query(
+            `INSERT INTO colleges (cc_code, name) VALUES ($1, $2) RETURNING id, name`, [code, collegeName]
+          )).rows[0];
+        }
       } else if (norm(college.name) !== norm(collegeName)) {
         throw httpError(400, 'The college name does not match the one this CC code was registered with.');
       }

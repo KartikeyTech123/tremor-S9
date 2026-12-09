@@ -93,7 +93,9 @@ export default function SignIn({ mode = 'login' }) {
         const done = await collegeApi('/auth/register', { method: 'POST', body });
         setForm(EMPTY);
         if (done?.congratulations) {
-          setCongrats({ code: done.college?.cc_code, college: done.college?.name, role: done.account?.role });
+          // Temporary login gives a temporary code (TC-01 ...), unless the college already has a real CC code
+          const real = done.college?.cc_code;
+          setCongrats({ code: real || done.college?.temp_code, temp: !real, college: done.college?.name, role: done.account?.role });
           return; // the pop-up's button goes on to /college
         }
       } else {
@@ -218,7 +220,7 @@ export default function SignIn({ mode = 'login' }) {
             <img className="cx-congrats-butterfly" src="/images/butterfly.webp" alt="" aria-hidden="true" draggable="false" />
             <h2 id="cx-congrats-title">Congratulations!</h2>
             <p>You are registered{congrats.role ? ` as ${congrats.role.toUpperCase()}` : ''}{congrats.college ? ` for ${congrats.college}` : ''}.</p>
-            <p className="cx-congrats-label">Your CC code</p>
+            <p className="cx-congrats-label">{congrats.temp ? 'Your temporary code' : 'Your CC code'}</p>
             <strong className="cx-congrats-code">{congrats.code}</strong>
             <p className="cx-congrats-note">Note it down and share it with your {congrats.role === 'acl' ? 'CL' : 'ACL'}. Team Tremor will use it for your college.</p>
             <button type="button" className="cx-pill primary block" onClick={() => navigate('/college', { replace: true })}>Continue</button>

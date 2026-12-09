@@ -190,7 +190,13 @@ export default function CollegesPanel({ role, readOnly = false }) {
   }
 
   function renameCollege(c) {
-    const cc_code = c.cc_code;
+    // A college from temporary login has only a temporary code: the CP can give it its real CC code here
+    let cc_code = c.cc_code;
+    if (!cc_code) {
+      const given = window.prompt(`CC code for ${c.name}${c.temp_code ? ` (temporary code ${c.temp_code})` : ''}. Leave empty to set it later.`, '');
+      if (given === null) return;
+      cc_code = given.trim();
+    }
     const name = window.prompt('College name', c.name);
     if (name === null) return;
     const city = window.prompt('City', c.city || '');
@@ -279,7 +285,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
         <span className="cx-brand"><Icon name="spark" />TREMOR</span>
         <div className="cx-nav-links">
           <button type="button" onClick={() => goTo('cx-hero')}>Overview</button>
-          <button type="button" onClick={() => goTo('cx-codes')}>CC codes</button>
+          <button type="button" onClick={() => goTo('cx-codes')}>{temp ? 'Temp codes' : 'CC codes'}</button>
           <button type="button" onClick={() => goTo('cx-colleges')}>Colleges</button>
           <button type="button" onClick={() => goTo('cx-students')}>Students</button>
         </div>
@@ -293,7 +299,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
           </span>
           <p>
             {mode === 'temporary'
-              ? 'CL / ACL are not asked for a CC code. Each college gets the next code in order (CC-01, CC-02 …) in a congratulations pop-up. The student portal is paused. Use “Download sign-ups” below to get the list.'
+              ? 'CL / ACL are not asked for a CC code. Each college gets the next temporary code in order (TC-01, TC-02 …) in a congratulations pop-up. Temporary codes are separate from your CC codes and never use them up. The student portal is paused. Use “Download sign-ups” below to get the list.'
               : 'CL / ACL register with the CC code Team Tremor gave them, then use the full portal: students, documents and event registrations.'}
           </p>
         </div>
@@ -354,8 +360,9 @@ export default function CollegesPanel({ role, readOnly = false }) {
               <span className="cx-chip is-temp"><Icon name="key" />Temporary login</span>
               <h2>NO CODE NEEDED.<br /><em>AUTO CODES.</em></h2>
               <p>
-                CL / ACL register with their college name only. The first one from a college gets the next CC code
-                (CC-01, CC-02 …) and the second one joins the same code. Switch to Normal login to add codes yourself.
+                CL / ACL register with their college name only. The first one from a college gets the next temporary
+                code (TC-01, TC-02 …) and the second one joins the same code. These are separate from the CC codes:
+                switch to Normal login to see and add CC codes.
               </p>
               <a className="cx-btn primary" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
             </>
@@ -418,7 +425,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
         </div>
 
         <div className="cx-glass cx-statbar" aria-label="Summary">
-          <div><Icon name="key" /><span>CC codes</span><b>{stats.codes}</b></div>
+          <div><Icon name="key" /><span>{temp ? 'Temp codes' : 'CC codes'}</span><b>{stats.codes}</b></div>
           <div><Icon name="building" /><span>Colleges</span><b>{stats.colleges}</b></div>
           <div><Icon name="users" /><span>Logins</span><b>{stats.logins}</b></div>
           <div><Icon name="cap" /><span>Students</span><b>{totals.students}</b></div>
@@ -427,7 +434,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
 
       <section className="cx-codes" id="cx-codes">
         <div className="cx-codes-head">
-          <h3>{temp ? 'CC codes given out' : 'CC codes'} <small>{shown.length}</small></h3>
+          <h3>{temp ? 'Temporary codes given out' : 'CC codes'} <small>{shown.length}</small></h3>
           <div className="cx-tags" role="group" aria-label="Filter codes">
             {[['all', 'All'], ...(temp ? [] : [['unused', 'Unused']]), ['open', '1 of 2'], ['full', 'Full']].map(([id, label]) => (
               <button key={id} type="button" className={codeFilter === id ? 'is-on' : ''} onClick={() => setCodeFilter(id)}>
@@ -449,7 +456,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
 
         {codes.length === 0 ? (
           <p className="muted">
-            {temp ? 'No college has signed up yet. Codes appear here as CL / ACL register.' : `No CC codes yet.${isCp ? ' Add the first ones above.' : ''}`}
+            {temp ? 'No college has signed up yet. Temporary codes appear here as CL / ACL register.' : `No CC codes yet.${isCp ? ' Add the first ones above.' : ''}`}
           </p>
         ) : shown.length === 0 ? (
           <p className="muted">No codes match.</p>
@@ -558,7 +565,10 @@ export default function CollegesPanel({ role, readOnly = false }) {
               <tbody>
                 {colleges.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.cc_code ? <b>{c.cc_code}</b> : <span className="muted small">Not set · Edit</span>}</td>
+                    <td>
+                      {c.cc_code ? <b>{c.cc_code}</b> : <span className="muted small">Not set · Edit</span>}
+                      {c.temp_code && <div className="muted small" title="Temporary login code">Temp: {c.temp_code}</div>}
+                    </td>
                     <td>{c.name}</td>
                     <td>{c.city || '—'}</td>
                     <td>{leaderName(c, 'cl')}</td>
@@ -630,7 +640,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
             <option value="">All colleges</option>
             {colleges.map((c) => (
               <option key={c.id} value={String(c.id)}>
-                {c.cc_code ? `${c.cc_code} · ${c.name}` : c.name}
+                {c.cc_code || c.temp_code ? `${c.cc_code || c.temp_code} · ${c.name}` : c.name}
               </option>
             ))}
           </select>

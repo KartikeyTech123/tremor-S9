@@ -3,8 +3,10 @@
 //
 //   classic    the college registers with a CC code that Team Tremor gave it, and then
 //              uses the full portal (students, events, documents, Excel).
-//   temporary  (default for now) no CC code is asked. Registering gives the college the next CC code in order
-//              (CC-01, CC-02, CC-03 ...) and shows it in a "Congratulations" pop-up.
+//   temporary  (default for now) no CC code is asked. Registering gives the college the next
+//              temporary code in order (TC-01, TC-02, TC-03 ...) and shows it in a "Congratulations" pop-up.
+//              Temporary codes are a separate series (colleges.temp_code): they never go into the
+//              CC code list the CP uploads, and never use up a CC code.
 //              The portal (students, events, uploads) is paused. Staff download everything
 //              that was registered as an Excel file.
 //
@@ -78,17 +80,14 @@ export async function setRequiredDocs(change) {
   return getRequiredDocs();
 }
 
-// Everything that hands out a code takes this lock first, so two people registering at the same
-// moment can never get the same number. Call inside a transaction: the lock ends with it.
+// Everything that hands out a temporary code takes this lock first, so two people registering at the
+// same moment can never get the same number. Call inside a transaction: the lock ends with it.
 const LOCK_ID = 740210;
 
-export async function nextCcCode(client) {
+export async function nextTempCode(client) {
   await client.query(`SELECT pg_advisory_xact_lock($1)`, [LOCK_ID]);
   const { rows } = await client.query(
-    `SELECT COALESCE(MAX(substring(code from '^CC-([0-9]+)$')::int), 0) + 1 AS n FROM cc_codes`
+    `SELECT COALESCE(MAX(substring(upper(temp_code) from '^TC-([0-9]+)$')::int), 0) + 1 AS n FROM colleges`
   );
-  const n = rows[0].n;
-  const code = `CC-${String(n).padStart(2, '0')}`; // CC-01 ... CC-99, CC-100 ...
-  await client.query(`INSERT INTO cc_codes (code) VALUES ($1) ON CONFLICT DO NOTHING`, [code]);
-  return code;
+  return `TC-${String(rows[0].n).padStart(2, '0')}`; // TC-01 ... TC-99, TC-100 ...
 }

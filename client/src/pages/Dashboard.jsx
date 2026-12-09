@@ -17,7 +17,6 @@ const TABS = [
   { id: 'sponsors', label: 'Sponsors', roles: ['cp', 'marketing'] },
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
-  { id: 'members', label: 'Members & emails', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
@@ -616,91 +615,6 @@ function SponsorsTab({ readOnly }) {
   );
 }
 
-/* ---------------- Members: the team chart (CP). Every new member is a HOD, Manager or Member ---------------- */
-const MEMBER_LEVELS = ['HOD', 'Manager', 'Member'];
-// Suggestions for the department box (any name can be typed)
-const DEPT_SUGGEST = ['Events', 'Marketing', 'Finance', 'Media', 'PR', 'Technicals', 'Productions', 'Hospitality', 'Discipline', 'Web'];
-const BLANK_MEMBER = { team: 'core', department: '', level: 'HOD', name: '', email: '', parent_id: '' };
-
-function MembersTab() {
-  const [rows, setRows] = useState([]);
-  const [f, setF] = useState(BLANK_MEMBER);
-  const [msg, setMsg] = useState('');
-  const load = () => api('/staff/members').then(setRows).catch(() => { });
-  useEffect(() => { load(); }, []);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  const add = async (e) => {
-    e.preventDefault();
-    try {
-      await api('/staff/members', { method: 'POST', body: f });
-      setMsg(`${f.department} ${f.level} added.`);
-      setF({ ...BLANK_MEMBER, team: f.team, department: f.department, level: f.level });
-      load();
-    } catch (err) {
-      setMsg(err.message);
-    }
-  };
-
-  return (
-    <div className="list">
-      <datalist id="dash-depts">{DEPT_SUGGEST.map((d) => <option key={d} value={d} />)}</datalist>
-      <form className="item form" onSubmit={add}>
-        <div className="grid2">
-          <label>Department<input required list="dash-depts" maxLength={40} value={f.department} onChange={set('department')} placeholder="e.g. Events" /></label>
-          <label>Level<select value={f.level} onChange={set('level')}>
-            {MEMBER_LEVELS.map((l) => <option key={l}>{l}</option>)}
-          </select></label>
-          <label>Name<input required value={f.name} onChange={set('name')} /></label>
-          <label>Email (used for contact routing)<input type="email" value={f.email} onChange={set('email')} /></label>
-          <label>Team<select value={f.team} onChange={set('team')}>
-            <option value="core">Core</option><option value="web">Web</option>
-          </select></label>
-          <label>Reports to (optional)<select value={f.parent_id} onChange={set('parent_id')}>
-            <option value="">Nobody (top of the chart)</option>
-            {rows.map((m) => <option key={m.id} value={m.id}>{m.role} · {m.name}</option>)}
-          </select></label>
-        </div>
-        <p className="muted small">
-          Title on the chart: <b>{f.department ? `${f.department} ${f.level}` : `Department ${f.level}`}</b>.
-          Contact messages go to the Events HOD, Marketing HOD and Finance HOD, so use those department names for them.
-        </p>
-        <button className="btn primary">Add member</button>
-        {msg && <p className="status">{msg}</p>}
-      </form>
-
-      {rows.map((m) => <MemberRow key={m.id} m={m} reload={load} />)}
-    </div>
-  );
-}
-
-function MemberRow({ m, reload }) {
-  const titled = MEMBER_LEVELS.includes(m.level);
-  const base = { name: m.name, email: m.email || '' };
-  const save = (patch) => saveItem(`/staff/members/${m.id}`,
-    { ...base, ...(titled ? { department: m.department, level: m.level } : {}), ...patch }, reload);
-  return (
-    <div className="item dash-member">
-      {titled ? (
-        <>
-          <input defaultValue={m.department} list="dash-depts" aria-label="Department"
-            onBlur={(e) => e.target.value !== m.department && save({ department: e.target.value })} />
-          <select defaultValue={m.level} aria-label="Level" onChange={(e) => save({ level: e.target.value })}>
-            {MEMBER_LEVELS.map((l) => <option key={l}>{l}</option>)}
-          </select>
-        </>
-      ) : (
-        <span className="dash-member-fixed" title="Leadership title, kept as it is">{m.role}</span>
-      )}
-      <input defaultValue={m.name} aria-label="Name"
-        onBlur={(e) => e.target.value !== m.name && save({ name: e.target.value })} />
-      <input defaultValue={m.email || ''} placeholder="email" aria-label="Email"
-        onBlur={(e) => e.target.value !== (m.email || '') && save({ email: e.target.value })} />
-      <button className="btn" onClick={() => removeItem(`/staff/members/${m.id}`, `Remove ${m.role} (${m.name}) from the chart?`, reload)}>Delete</button>
-    </div>
-  );
-}
-
 /* ---------------- Team logins (CP): a department for each login ---------------- */
 // Every login is that department's HOD: it can view and change its department's tabs.
 const BLANK_LOGIN = { name: '', email: '', role: 'events', password: '' };
@@ -897,7 +811,7 @@ export default function Dashboard() {
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentSignupsPanel readOnly={readOnly} />,
-    members: <MembersTab />, team: <TeamTab />, logs: <LogsTab />
+    team: <TeamTab />, logs: <LogsTab />
   };
 
   return (

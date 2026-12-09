@@ -62,9 +62,15 @@ function checkPassword(raw) {
   return password;
 }
 
-// CC code: letters, numbers and dashes, e.g. CC-07 (stored in capitals)
-function cleanCollege(body = {}) {
+// CC code: letters, numbers and dashes, e.g. CC-07 (stored in capitals).
+// codeOptional: a college from temporary login (temporary code only) can be edited without a CC code yet.
+function cleanCollege(body = {}, { codeOptional = false } = {}) {
   const ccCode = text(body.cc_code, 12).toUpperCase().replace(/\s+/g, '');
+  if (!ccCode && codeOptional) {
+    const name = text(body.name, 150);
+    if (name.length < 3) throw httpError(400, 'Enter the college name.');
+    return { cc_code: null, name, city: text(body.city, 80) || null };
+  }
   if (!/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(ccCode)) {
     throw httpError(400, 'Enter a CC code: letters, numbers and dashes only, up to 12 characters (e.g. CC-07).');
   }
@@ -187,7 +193,7 @@ router.get(
     );
     const showAccounts = req.user.role === 'cp';
     const colleges = await many(
-      `SELECT c.id, c.cc_code, c.name, c.city,
+      `SELECT c.id, c.cc_code, c.temp_code, c.name, c.city,
               (SELECT count(*)::int FROM participants p WHERE p.college_id = c.id) AS students,
               (SELECT count(*)::int
                  FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
@@ -199,7 +205,7 @@ router.get(
                    FROM college_accounts a WHERE a.college_id = c.id),
                 '[]') END AS accounts
          FROM colleges c
-        ORDER BY c.cc_code NULLS LAST, c.name`,
+        ORDER BY c.cc_code NULLS LAST, c.temp_code NULLS LAST, c.name`,
       [showAccounts]
     );
     res.json({ totals, events, colleges });
@@ -340,21 +346,34 @@ router.get(
   viewers,
   wrap(async (req, res) => {
     const showEmails = req.user.role === 'cp';
-    const rows = await many(
-      `SELECT k.code, k.created_at, c.id AS college_id, c.name AS college,
+    const accountsSql = `
               (SELECT count(*)::int FROM participants p WHERE p.college_id = c.id) AS students,
               COALESCE((SELECT json_agg(json_build_object(
                           'id', a.id, 'role', a.role, 'name', a.name,
                           'email', CASE WHEN $1 THEN a.email END,
                           'phone', CASE WHEN $1 THEN a.phone END,
                           'last_login_at', a.last_login_at) ORDER BY a.role)
-                 FROM college_accounts a WHERE a.college_id = c.id), '[]') AS accounts
+                 FROM college_accounts a WHERE a.college_id = c.id), '[]') AS accounts`;
+    // Temporary login: the temporary codes given out (TC-01 ...). Normal login: the CC codes the CP uploaded.
+    // The two lists are kept apart, so temporary sign-ups never show up as (or use up) CC codes.
+    if ((await getSignupMode()) === 'temporary') {
+      const rows = await many(
+        `SELECT c.temp_code AS code, c.created_at, c.id AS college_id, c.name AS college, ${accountsSql}
+           FROM colleges c
+          WHERE c.temp_code IS NOT NULL
+          ORDER BY substring(upper(c.temp_code) from '^TC-([0-9]+)$')::int NULLS LAST, c.temp_code`,
+        [showEmails]
+      );
+      return res.json({ codes: rows, kind: 'temporary' });
+    }
+    const rows = await many(
+      `SELECT k.code, k.created_at, c.id AS college_id, c.name AS college, ${accountsSql}
          FROM cc_codes k
          LEFT JOIN colleges c ON upper(c.cc_code) = k.code
         ORDER BY k.code`,
       [showEmails]
     );
-    res.json({ codes: rows });
+    res.json({ codes: rows, kind: 'cc' });
   })
 );
 
@@ -409,18 +428,22 @@ router.put(
   cpOnly,
   wrap(async (req, res) => {
     const id = intId(req.params.id, 'college');
-    const d = cleanCollege(req.body);
-    await assertCcFree(d.cc_code, id);
     const cur = await one(`SELECT cc_code FROM colleges WHERE id = $1`, [id]);
-    if (cur && cur.cc_code && cur.cc_code.toUpperCase() !== d.cc_code) {
+    if (!cur) throw httpError(404, 'College not found.');
+    const d = cleanCollege(req.body, { codeOptional: !cur.cc_code });
+    if (cur.cc_code && cur.cc_code.toUpperCase() !== d.cc_code) {
       throw httpError(400, 'A CC code cannot be changed here. Upload the new code, and delete this college to free the old one.');
+    }
+    if (d.cc_code) {
+      await assertCcFree(d.cc_code, id);
+      await exec(`INSERT INTO cc_codes (code) VALUES ($1) ON CONFLICT DO NOTHING`, [d.cc_code]);
     }
     const row = await one(
       `UPDATE colleges SET cc_code = $1, name = $2, city = $3 WHERE id = $4 RETURNING id`,
       [d.cc_code, d.name, d.city, id]
     );
     if (!row) throw httpError(404, 'College not found.');
-    write({ req, event: 'staff_action', target: `college ${id} updated: ${d.cc_code} ${d.name}` });
+    write({ req, event: 'staff_action', target: `college ${id} updated: ${d.cc_code || '(no CC code)'} ${d.name}` });
     res.json({ ok: true });
   })
 );

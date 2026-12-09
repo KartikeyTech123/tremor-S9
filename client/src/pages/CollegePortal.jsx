@@ -320,10 +320,10 @@ export default function CollegePortal() {
             </p>
           </header>
           <div className="cx-auth-card cx-paused">
-            <p className="cx-congrats-label">Your CC code</p>
-            <strong className="cx-congrats-code">{me.college.cc_code}</strong>
+            <p className="cx-congrats-label">{me.college.cc_code ? 'Your CC code' : 'Your temporary code'}</p>
+            <strong className="cx-congrats-code">{me.college.cc_code || me.college.temp_code}</strong>
             <p className="muted">
-              The student and event registration is not open yet. Keep your CC code safe. We will announce when you can add your
+              The student and event registration is not open yet. Keep this code safe. We will announce when you can add your
               students.
             </p>
             <button type="button" className="btn" onClick={signOut}>Sign out</button>
