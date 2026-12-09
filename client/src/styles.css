@@ -8532,14 +8532,59 @@ body.ev-on .bg-fallback {
   }
 }
 
+/* phones: one centred column; the side tag becomes a short line above the photo
+   (standing up, a long department name was taller than the card and ran into the heading) */
 @media (max-width: 720px) {
-  .cm-duo {
+  .cm-duo,
+  .cm-duo.is-solo {
     grid-template-columns: minmax(0, 340px);
-    row-gap: 64px;
+    justify-content: center;
+    row-gap: 56px;
   }
 
   .cm-duo:not(.is-solo) .cm-duo-card:nth-child(2) {
     margin-top: 0;
+  }
+
+  .cm-duo-card {
+    width: 100%;
+    padding-left: 0;
+    align-items: center;
+    text-align: center;
+  }
+
+  .cm-duo-tag {
+    position: static;
+    height: auto;
+    width: 100%;
+    margin-bottom: 14px;
+    writing-mode: horizontal-tb;
+    transform: none;
+    justify-content: center;
+    font-size: .58rem;
+    line-height: 1.7;
+    letter-spacing: .24em;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .cm-duo-tag::before,
+  .cm-duo-tag::after {
+    content: '';
+    flex: 0 0 22px;
+    width: 22px;
+    height: 1px;
+    background: rgba(142, 207, 232, .6);
+  }
+
+  .cm-duo-frame {
+    width: 100%;
+  }
+
+  .cm-duo-name {
+    margin: -54px 0 0;
+    align-items: center;
+    text-align: center;
   }
 }
 
