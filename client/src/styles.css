@@ -8368,9 +8368,9 @@ body.ev-on .bg-fallback {
 
 /* =====================================================================
    MEMBERS: HOD "duo spread" (components/CoreCommittee.jsx, DuoCard)
-   Two tall frames side by side, the second set lower like a magazine page. Each frame has an
-   eclipse ring behind it, a vertical department tag, a big number, and the name over its bottom
-   edge (surname in outlined chrome). The photo is black and white until the card is hovered.
+   Two square frames side by side, the second set lower like a magazine page. Each has a vertical
+   department tag and the name over its bottom edge (surname in chrome). On hover the photo zooms
+   in and turns to colour; when the pointer leaves it zooms back out.
    ===================================================================== */
 .cm-duo {
   display: grid;
@@ -8424,39 +8424,18 @@ body.ev-on .bg-fallback {
 
 .cm-duo-frame {
   position: relative;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   isolation: isolate;
-}
-
-/* the eclipse: a dark disc with a glowing rim, peeking out from behind the top-right corner */
-.cm-duo-ring {
-  position: absolute;
-  z-index: -1;
-  top: -34px;
-  right: -40px;
-  width: 62%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, #02060b 58%, transparent 59%);
-  box-shadow: 0 0 0 1px rgba(234, 244, 251, .5), 0 0 26px 2px rgba(142, 207, 232, .35), inset 0 0 22px rgba(62, 159, 229, .35);
-  transition: transform .9s cubic-bezier(.2, .8, .2, 1), box-shadow .6s;
-}
-
-.cm-duo-card:nth-child(2) .cm-duo-ring {
-  right: auto;
-  left: -40px;
-  top: auto;
-  bottom: 40px;
 }
 
 .cm-duo-photo {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 200px 200px 18px 18px; /* arched top, like a window */
+  border-radius: 14px;
   background: #c9ccd0;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 26px 50px rgba(0, 0, 0, .55);
-  transition: box-shadow .5s, border-radius .6s cubic-bezier(.2, .8, .2, 1);
+  transition: box-shadow .5s, transform .7s cubic-bezier(.2, .8, .2, 1);
 }
 
 .cm-duo-photo img {
@@ -8465,8 +8444,8 @@ body.ev-on .bg-fallback {
   object-fit: cover;
   object-position: center 20%;
   filter: grayscale(1) contrast(1.08);
-  transform: scale(1.02);
-  transition: filter .6s ease, transform 1s cubic-bezier(.2, .8, .2, 1);
+  transform: scale(1);
+  transition: filter .6s ease, transform .9s cubic-bezier(.2, .8, .2, 1); /* same speed in and out */
 }
 
 /* soft fade at the bottom so the name reads over the light studio background */
@@ -8481,17 +8460,6 @@ body.ev-on .bg-fallback {
 
 .cm-duo-photo .cm-mono {
   background: linear-gradient(180deg, #0a1826, #03070b);
-}
-
-.cm-duo-num {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  font: 400 clamp(2.4rem, 5vw, 3.4rem)/1 var(--h1);
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, .85);
-  mix-blend-mode: difference;
-  pointer-events: none;
 }
 
 .cm-duo-name {
@@ -8544,25 +8512,16 @@ body.ev-on .bg-fallback {
   animation: none;
 }
 
-/* hover (and keyboard focus inside): colour comes back, the window opens, the eclipse slides */
+/* hover: the photo zooms in and turns to colour, the frame lifts; it all eases back out on leave */
 @media (hover: hover) {
   .cm-duo-card:hover .cm-duo-photo img {
     filter: none;
-    transform: scale(1.07);
+    transform: scale(1.12);
   }
 
   .cm-duo-card:hover .cm-duo-photo {
-    border-radius: 18px;
+    transform: translateY(-6px);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, .8), 0 0 46px rgba(142, 207, 232, .35), 0 30px 60px rgba(0, 0, 0, .6);
-  }
-
-  .cm-duo-card:hover .cm-duo-ring {
-    transform: translate(-18px, 18px) scale(1.08);
-    box-shadow: 0 0 0 1px #fff, 0 0 44px 6px rgba(142, 207, 232, .6), inset 0 0 30px rgba(62, 159, 229, .5);
-  }
-
-  .cm-duo-card:nth-child(2):hover .cm-duo-ring {
-    transform: translate(18px, -18px) scale(1.08);
   }
 }
 
@@ -8577,18 +8536,10 @@ body.ev-on .bg-fallback {
   .cm-duo {
     grid-template-columns: minmax(0, 340px);
     row-gap: 64px;
-    overflow-x: clip; /* the eclipse ring must not widen the page on phones */
   }
 
   .cm-duo:not(.is-solo) .cm-duo-card:nth-child(2) {
     margin-top: 0;
-  }
-
-  .cm-duo-card:nth-child(2) .cm-duo-ring {
-    left: auto;
-    right: -30px;
-    top: -30px;
-    bottom: auto;
   }
 }
 
@@ -8598,8 +8549,7 @@ body.ev-on .bg-fallback {
   }
 
   .cm-duo-photo,
-  .cm-duo-photo img,
-  .cm-duo-ring {
+  .cm-duo-photo img {
     transition: none;
   }
 }

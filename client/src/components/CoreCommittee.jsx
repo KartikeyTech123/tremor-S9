@@ -222,9 +222,9 @@ function HodCard({ m }) {
   );
 }
 
-// The HOD "duo spread": a tall photo frame with an eclipse ring behind it, a vertical department tag,
-// and the name set big over the bottom edge (surname in outlined chrome). Black and white until hovered.
-function DuoCard({ m, n, deptTitle }) {
+// The HOD "duo spread": a square photo frame, a vertical department tag, and the name set big over
+// the bottom edge (surname in chrome). On hover the photo zooms in and turns to colour, then zooms back out.
+function DuoCard({ m, deptTitle }) {
   const open = isOpenSlot(m);
   const parts = open ? ['To be', 'announced'] : m.name.trim().split(/\s+/);
   const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0];
@@ -233,9 +233,7 @@ function DuoCard({ m, n, deptTitle }) {
     <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
       <span className="cm-duo-tag" aria-hidden="true">HOD · {deptTitle}</span>
       <div className="cm-duo-frame">
-        <span className="cm-duo-ring" aria-hidden="true" />
         <div className="cm-duo-photo"><Face m={m} open={open} /></div>
-        <span className="cm-duo-num" aria-hidden="true">{String(n).padStart(2, '0')}</span>
       </div>
       <h3 className="cm-duo-name">
         <span className="cm-duo-first">{first}</span>
@@ -375,7 +373,7 @@ export default function CoreCommittee() {
               </div>
             ) : (
               <div className={`cm-duo${dept.people.length === 1 ? ' is-solo' : ''}`}>
-                {dept.people.map((m, i) => <DuoCard key={`${i}-${m.name}`} m={m} n={i + 1} deptTitle={dept.title} />)}
+                {dept.people.map((m, i) => <DuoCard key={`${i}-${m.name}`} m={m} deptTitle={dept.title} />)}
               </div>
             )}
             {!dept.complete && <ComingSoon />}
