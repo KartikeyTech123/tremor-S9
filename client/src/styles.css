@@ -4829,7 +4829,9 @@ body[data-page="about"] .bg-video {
   margin: 0;
   font-family: 'Syncopate', 'Poppins', system-ui, sans-serif;
   font-weight: 700;
-  font-size: clamp(3.6rem, 11vw, 7.4rem);
+  /* the 2rem floor lets "BACKBONE" fit a 360px phone: at 3.6rem it was 462px wide and made the
+     whole page wider than the screen, so every Members category looked pushed to the left */
+  font-size: clamp(2rem, 10.5vw, 7.4rem);
   line-height: 1.05;
   letter-spacing: .06em;
   text-transform: uppercase;
