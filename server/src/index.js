@@ -24,7 +24,7 @@ if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // ---------- Pages (shared by the sitemap, robots and the 404 handling) ----------
 // Public pages: listed in sitemap.xml
-const PUBLIC_PAGES = ['/', '/about', '/events', '/members', '/members/web', '/contact', '/privacy', '/terms'];
+const PUBLIC_PAGES = ['/', '/about', '/events', '/members', '/contact', '/privacy', '/terms'];
 // Pages that show "Coming soon" for now (client/src/lib/launch.jsx): real pages, but not in the sitemap
 // and not indexed. When one opens, move it up to PUBLIC_PAGES.
 const COMING_SOON_PAGES = ['/archive', '/sponsors'];

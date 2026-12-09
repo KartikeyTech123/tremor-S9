@@ -47,11 +47,6 @@ export const SEO = {
     keywords: ['TREMOR Organising Committee', 'TREMOR Core Team', 'TREMOR Team Members', 'Hinduja College Fest Committee',
       'TREMOR Student Organisers']
   },
-  '/members/web': {
-    title: `Web Team | ${BRAND}`,
-    description: 'Meet the TREMOR web team: the students who designed and built the TREMOR S9 Eclipse website for the K.P.B. Hinduja College fest.',
-    keywords: ['TREMOR Web Team', 'TREMOR Website Team', 'TREMOR Team Members']
-  },
   '/contact': {
     title: `Contact the Organising Committee | ${BRAND}`,
     description: 'Contact the TREMOR organising committee: event enquiries, registration questions and sponsorships for the Hinduja College fest, plus our Mumbai contact details.',

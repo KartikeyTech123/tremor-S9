@@ -71,7 +71,6 @@ export default function App() {
           <Route path="/events" element={<Gate to="/events"><Events /></Gate>} />
           <Route path="/sponsors" element={<Gate to="/sponsors"><Sponsors /></Gate>} />
           <Route path="/members" element={<Members team="core" />} />
-          <Route path="/members/web" element={<Members team="web" />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/thank-you" element={<ThankYou />} />
           <Route path="/privacy" element={<Privacy />} />

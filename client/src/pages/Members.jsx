@@ -2,7 +2,7 @@ import PageShell from '../components/PageShell.jsx';
 import CoreCommittee from '../components/CoreCommittee.jsx';
 import { MEDIA } from '../config.js';
 
-// /members -> the core committee roster. The Web Team is one of its departments (/members#web).
+// /members -> the core committee roster.
 // The people are listed at the top of components/CoreCommittee.jsx.
 export default function Members() {
   return (

@@ -37,7 +37,8 @@ const WINGS = [
 const twoHods = () => [person('HOD'), person('HOD')];
 
 // HOD photos live in client/public/images/team-hods/ (dept-first-last.webp, about 1100px, light studio background)
-const hod = (name, file) => person('HOD', name, '', `/images/team-hods/${file}.webp`);
+// dept (optional): what the "HOD · ..." tag says for this person, when it is not the whole department title
+const hod = (name, file, dept = '') => ({ ...person('HOD', name, '', `/images/team-hods/${file}.webp`), dept });
 
 const DEPARTMENT_LIST = [
   {
@@ -111,13 +112,13 @@ const DEPARTMENT_LIST = [
   },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
     lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.',
-    people: [hod('Khetendrasingh Rathore', 'events-khetendrasingh-rathore'), hod('Krishi Joshi', 'events-krishi-joshi')] },
+    people: [hod('Khetendra Singh Rathore', 'events-khetendrasingh-rathore'), hod('Krishi Joshi', 'events-krishi-joshi')] },
   { wing: 'dept', id: 'media', tab: 'Media & Cinema', title: 'Media and Cinema',
     lead: 'Visual storytellers —', desc: 'capturing Tremor S9 through photography, video, and cinema.',
     people: [hod('Anusha Passi', 'media-anusha-passi'), hod('Arnav Ghosh', 'media-arnav-ghosh')] },
   { wing: 'dept', id: 'technicals', tab: 'Technicals & Productions', title: 'Technicals and Productions',
     lead: 'Engine behind the scenes —', desc: 'running the sound, lights, stage production and technical setup for every event of the fest.',
-    people: [hod('Nishit Jain', 'technicals-nishit-jain'), hod('Rudransh Gupta', 'technicals-rudransh-gupta')] },
+    people: [hod('Rudransh Gupta', 'technicals-rudransh-gupta', 'Technicals'), hod('Nishit Jain', 'technicals-nishit-jain', 'Productions')] },
   { wing: 'dept', id: 'pr', tab: 'Public Relations', title: 'Public Relations',
     lead: 'The public voice of Tremor S9 —', desc: 'driving inter-college outreach, press relations, and festival buzz.',
     people: [hod('Hardi Shah', 'pr-hardi-shah'), hod('Jasmine Kaur', 'pr-jasmine-kaur')] },
@@ -133,16 +134,6 @@ const DEPARTMENT_LIST = [
   { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
     lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.',
     people: [hod('Disha Bhatada', 'guest-disha-bhatada'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
-  {
-    wing: 'dept',
-    id: 'web',
-    tab: 'Web Team',
-    title: 'Web Team',
-    lead: 'The builders of this website —',
-    desc: 'coding the features, designing every screen, and making Tremor S9 easy to find on search.',
-    complete: true, // these four roles are the whole team, so no "coming soon" panel
-    people: [person('Developer'), person('UI/UX'), person('UI/UX'), person('SEO')]
-  }
 ];
 
 const DEPARTMENTS = DEPARTMENT_LIST.map((d) => ({ kind: 'team', ...d, people: d.people || twoHods() }));
@@ -210,7 +201,7 @@ function ProfileCard({ m, copied, onCopy, flip }) {
   );
 }
 
-// Small card, used by teams with more than two people (Web Team)
+// Small card, used by teams with more than two people
 function HodCard({ m }) {
   const open = isOpenSlot(m);
   return (
@@ -231,7 +222,7 @@ function DuoCard({ m, deptTitle }) {
   const last = parts.length > 1 ? parts[parts.length - 1] : '';
   return (
     <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
-      <span className="cm-duo-tag" aria-hidden="true">HOD · {deptTitle}</span>
+      <span className="cm-duo-tag" aria-hidden="true">HOD · {m.dept || deptTitle}</span>
       <div className="cm-duo-frame">
         <div className="cm-duo-photo"><Face m={m} open={open} /></div>
       </div>
