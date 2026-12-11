@@ -42,7 +42,7 @@ export const SEO = {
     keywords: ['TREMOR S9 Sponsors', 'College Fest Sponsorship Mumbai']
   },
   '/members': {
-    title: `Organising Committee & Core Team | ${BRAND}`,
+    title: `Backbone: Organising Committee & Core Team | ${BRAND}`,
     description: 'Meet the TREMOR organising committee: faculty mentors, the core team and the student organisers who run the Hinduja College fest committee for TREMOR S9.',
     keywords: ['TREMOR Organising Committee', 'TREMOR Core Team', 'TREMOR Team Members', 'Hinduja College Fest Committee',
       'TREMOR Student Organisers']

@@ -54,6 +54,28 @@ export async function setCollegeRegsOpen(open) {
   return open;
 }
 
+// ---------- one category at a time: open / closed (CP + PR HOD, Student registrations tab) ----------
+// Closing a category (for example Cultural) stops new registrations for every event in it, both the
+// individual sign-up on the Events page and CL / ACL adding students in the college portal. The
+// events stay on the page and show "closed". Everything already registered is kept. Open by default.
+const catKey = (cat) => `category_closed_${cat}`;
+
+/** The category keys ('cultural', 'sports' ...) that are closed right now. */
+export async function closedCategories() {
+  const { rows } = await pool.query(`SELECT key FROM site_settings WHERE key LIKE 'category_closed_%' AND value = 'yes'`);
+  return new Set(rows.map((r) => r.key.slice('category_closed_'.length)));
+}
+
+export async function setCategoryOpen(cat, open) {
+  await one(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+     RETURNING key`,
+    [catKey(cat), open ? 'no' : 'yes']
+  );
+  return closedCategories();
+}
+
 // ---------- which documents a registration must include (CP + PR HOD, Contingent tab) ----------
 // One switch each for the Aadhaar card and the college ID card. They apply to the individual
 // sign-up on the Events page and to students added in the CL / ACL portal. Off = the upload box is

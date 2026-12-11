@@ -39,6 +39,8 @@ const twoHods = () => [person('HOD'), person('HOD')];
 // HOD photos live in client/public/images/team-hods/ (dept-first-last.webp, about 1100px, light studio background)
 // dept (optional): what the "HOD · ..." tag says for this person, when it is not the whole department title
 const hod = (name, file, dept = '') => ({ ...person('HOD', name, '', `/images/team-hods/${file}.webp`), dept });
+// A head who is not a department's HOD (e.g. Head of Operations): the tag and the line under the name say the title
+const head = (title, name, file) => ({ ...person(title, name, '', `/images/team-hods/${file}.webp`), tag: title, title });
 
 const DEPARTMENT_LIST = [
   {
@@ -110,6 +112,9 @@ const DEPARTMENT_LIST = [
       ], '“It’s a new birth. I hope you feel liberated, but the RENAISSANCE is not over.”')
     ]
   },
+  { wing: 'dept', id: 'operations', tab: 'Head of Operations', title: 'Head of Operations',
+    lead: 'Holding the fest together —', desc: 'overseeing every department and keeping Tremor S9 running on the ground.',
+    people: [head('Head of Operations', 'Arihant', 'operations-arihant')] },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
     lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.',
     people: [hod('Khetendra Singh Rathore', 'events-khetendrasingh-rathore'), hod('Krishi Joshi', 'events-krishi-joshi')] },
@@ -130,7 +135,7 @@ const DEPARTMENT_LIST = [
     people: [hod('Aashi Jain', 'creative-aashi-jain'), hod('Himani Mestry', 'creative-himani-mestry')] },
   { wing: 'dept', id: 'executions', tab: 'Execution & Operations', title: 'Execution and Operations',
     lead: 'Showtime operators —', desc: 'turning plans into seamless live ground logistics across the fest.',
-    people: [hod('Moin Merchan', 'executions-moin-merchan')] },
+    people: [hod('Moin Merchant', 'executions-moin-merchan')] },
   { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
     lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.',
     people: [hod('Disha Bhatada', 'guest-disha-bhatada'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
@@ -222,7 +227,7 @@ function DuoCard({ m, deptTitle }) {
   const last = parts.length > 1 ? parts[parts.length - 1] : '';
   return (
     <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
-      <span className="cm-duo-tag" aria-hidden="true">HOD · {m.dept || deptTitle}</span>
+      <span className="cm-duo-tag" aria-hidden="true">{m.tag || `HOD · ${m.dept || deptTitle}`}</span>
       <div className="cm-duo-frame">
         <div className="cm-duo-photo"><Face m={m} open={open} /></div>
       </div>
@@ -230,7 +235,7 @@ function DuoCard({ m, deptTitle }) {
         <span className="cm-duo-first">{first}</span>
         {last && <span className="cm-duo-last">{last}</span>}
       </h3>
-      <span className="cm-duo-role">Head of Department</span>
+      <span className="cm-duo-role">{m.title || 'Head of Department'}</span>
     </article>
   );
 }

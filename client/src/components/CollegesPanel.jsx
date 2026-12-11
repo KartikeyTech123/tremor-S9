@@ -299,8 +299,8 @@ export default function CollegesPanel({ role, readOnly = false }) {
           </span>
           <p>
             {mode === 'temporary'
-              ? 'CL / ACL are not asked for a CC code. Each college gets the next temporary code in order (TC-01, TC-02 …) in a congratulations pop-up. Temporary codes are separate from your CC codes and never use them up. The student portal is paused. Use “Download sign-ups” below to get the list.'
-              : 'CL / ACL register with the CC code Team Tremor gave them, then use the full portal: students, documents and event registrations.'}
+              ? 'CL / ACL are not asked for a CC code. Each college gets the next temporary code in order (TC-01, TC-02 …) in a congratulations pop-up. Temporary codes are separate from your CC codes and never use them up. The student portal is paused. Use “Download temporary sign-ups” below to get the list.'
+              : 'CL / ACL register with the CC code Team Tremor gave them, then use the full portal: students, documents and event registrations. Use “Download CC code sign-ups” below to get the list.'}
           </p>
         </div>
         <div className="cx-mode-actions">
@@ -364,7 +364,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                 code (TC-01, TC-02 …) and the second one joins the same code. These are separate from the CC codes:
                 switch to Normal login to see and add CC codes.
               </p>
-              <a className="cx-btn primary" href={SIGNUPS_URL}><Icon name="download" /> Download sign-ups (Excel)</a>
+              <a className="cx-btn primary" href={`${SIGNUPS_URL}?kind=temp`}><Icon name="download" /> Download temporary sign-ups (Excel)</a>
             </>
           ) : (
             <>
@@ -373,6 +373,8 @@ export default function CollegesPanel({ role, readOnly = false }) {
               <p>
                 Add the CC codes here. A CL and an ACL register themselves with a code, and every code allows two logins only.
               </p>
+              {/* Every college that registered with a CC code: college name, city, CL and ACL name / phone / email, students */}
+              <a className="cx-btn primary" href={`${SIGNUPS_URL}?kind=cc`}><Icon name="download" /> Download CC code sign-ups (Excel)</a>
             </>
           )}
           {temp ? null : isCp ? (

@@ -11,7 +11,7 @@ export default function Members() {
       {/* Same look as the big "Events" title on the Events page; styles are under ".bb-" in styles.css */}
       <section className="page-hero bb-hero">
         <h1 className="bb-title">
-          <span className="chrome-text">Our Backbone</span>
+          <span className="chrome-text">Backbone</span>
         </h1>
       </section>
 

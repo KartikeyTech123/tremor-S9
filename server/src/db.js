@@ -260,6 +260,21 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS about TEXT;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS podium INTEGER NOT NULL DEFAULT 3;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS events_slug_unique ON events (slug);
+
+-- Every email the site tries to send (mailer.js), for the dashboard's Emails tab.
+-- type: student_registered, college_registered, college_login_created, admin_query, admin_security
+-- status: sent | failed | off (that type is switched off in the dashboard) | not_set_up (no SMTP settings)
+CREATE TABLE IF NOT EXISTS email_log (
+  id BIGSERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  type TEXT NOT NULL,
+  tag TEXT NOT NULL,
+  recipient TEXT,
+  subject TEXT,
+  status TEXT NOT NULL,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS email_log_created_idx ON email_log (created_at DESC);
 `;
 
 // Creates the tables if they do not exist

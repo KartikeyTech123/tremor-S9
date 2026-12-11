@@ -4,6 +4,8 @@ import { write } from '../tracking.js';
 import { clean, isEmail } from '../validate.js';
 import { wrap } from '../http.js';
 import { listFestEvents } from '../festEvents.js';
+import { closedCategories } from '../signupMode.js';
+import { adminQuery } from '../mailer.js';
 
 const router = Router();
 
@@ -20,8 +22,10 @@ const parseRules = (json) => {
 // dashboard ("Events & rules"). Internal fields (id, sort, timestamps) are left out.
 router.get('/fest-events', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  // A category staff have closed (Student registrations tab) shows all its events as closed
+  const closed = await closedCategories();
   const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }) =>
-    ({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }));
+    ({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status: closed.has(cat) ? 'closed' : status }));
   res.json({ events });
 }));
 
@@ -109,6 +113,8 @@ router.post('/contact', wrap(async (req, res) => {
   );
   write({ req, event: 'contact_submit', target: kind });
   res.json({ ok: true, routedTo: roles });
+  // A copy to the admin inbox (ALERT_EMAIL), sent in the background
+  adminQuery(req, { kind, name, email, phone, org: clean(body.org, 120), subject: clean(body.subject, 120), message });
 }));
 
 // Front-end page views and clicks, sent by the browser

@@ -7539,6 +7539,85 @@ body.ev-on .bg-fallback {
   background: #34e08f
 }
 
+/* CL / ACL portal: the Events box in "Register a student" (pages/CollegePortal.jsx) */
+.cp-events {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px 14px;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 10px
+}
+
+.cp-events legend {
+  padding: 0 6px;
+  font-size: .85rem;
+  color: var(--mist)
+}
+
+.cp-events-group {
+  display: grid;
+  gap: 6px
+}
+
+.cp-events-cat {
+  font-size: .72rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--crystal)
+}
+
+.cp-events-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.cp-event {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .35);
+  color: var(--white);
+  cursor: pointer;
+  user-select: none
+}
+
+.cp-event.is-on {
+  border-color: var(--crystal);
+  background: rgba(142, 207, 232, .14)
+}
+
+.cp-event input {
+  width: auto;
+  margin: 0;
+  padding: 0
+}
+
+/* one switch per category (Management, Cultural, Sports, E-sports) */
+.sx-cats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 14px
+}
+
+.sx-switch-sm {
+  padding: 5px 12px 5px 6px;
+  font-size: .8rem;
+  gap: 8px
+}
+
+.sx-switch:disabled {
+  cursor: not-allowed;
+  opacity: .6
+}
+
 /* numbers at the top (click one to filter) */
 .sx-stats {
   display: flex;

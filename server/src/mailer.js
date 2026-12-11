@@ -4,6 +4,12 @@
 //   studentRegistered      a student signed up for an event on the Events page (routes/Students.js)
 //   collegeRegistered      a CL or ACL registered their college (routes/college.js)
 //   collegeLoginCreated    the CP made a CL / ACL login in the dashboard (routes/contingentAdmin.js)
+//   adminQuery             a copy of every contact query, to the admin (routes/public.js)
+//   adminSecurityAlert     every security alert (lockouts, rate limits), to the admin (tracking.js)
+//
+// The admin address is ALERT_EMAIL in server/.env (Kartikeys2007@gmail.com when it is not set).
+// Every email is saved in the email_log table and shown in the dashboard's Emails tab (CP), where
+// each kind of email can also be switched off on its own.
 //
 // Sent through any SMTP account (Hostinger, Gmail with an app password, Zoho, Brevo ...), set in server/.env:
 //   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM (optional), MAIL_REPLY_TO (optional)
@@ -18,7 +24,8 @@
 // both made from that one list, so they always say the same thing.
 
 import nodemailer from 'nodemailer';
-import { write } from './tracking.js';
+import { write, onAlert } from './tracking.js';
+import { one, exec } from './db.js';
 
 const env = (k) => String(process.env[k] || '').trim();
 const SMTP_HOST = env('SMTP_HOST');
@@ -30,6 +37,8 @@ const REPLY_TO = env('MAIL_REPLY_TO') || undefined;
 // Links in the emails always point at the live site, even when sent from a test server
 const SITE = (env('SITE_URL') || 'https://hindujatremor.com').replace(/\/+$/, '');
 const SITE_HOST = SITE.replace(/^https?:\/\//, '');
+// Contact queries and security alerts are copied to this inbox
+export const ALERT_EMAIL = env('ALERT_EMAIL') || 'Kartikeys2007@gmail.com';
 
 export const mailEnabled = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
@@ -148,17 +157,66 @@ function render({ title, subtitle, preheader, blocks, footer }) {
   return { html, text };
 }
 
+// ---------- the kinds of email, each with its own on / off switch (dashboard, Emails tab) ----------
+export const EMAIL_TYPES = {
+  student_registered: 'Student registered for an event (sent to the student)',
+  college_registered: 'CL / ACL registered their college (sent to the CL / ACL)',
+  college_login_created: 'CP made a CL / ACL login (sent to the CL / ACL)',
+  admin_query: 'New contact query (sent to the admin)',
+  admin_security: 'Security alert (sent to the admin)'
+};
+// "college_registered_cl" -> "college_registered"
+export const typeOf = (tag) => Object.keys(EMAIL_TYPES).find((t) => tag === t || tag.startsWith(`${t}_`)) || tag;
+
+const OFF_KEY = 'email_types_off';
+/** The email types switched off in the dashboard. */
+export async function emailTypesOff() {
+  const row = await one('SELECT value FROM site_settings WHERE key = $1', [OFF_KEY]);
+  try {
+    const list = JSON.parse(row?.value || '[]');
+    return new Set(Array.isArray(list) ? list.filter((t) => EMAIL_TYPES[t]) : []);
+  } catch {
+    return new Set();
+  }
+}
+export async function setEmailTypeOn(type, on) {
+  if (!EMAIL_TYPES[type]) throw new Error('Unknown email type.');
+  const off = await emailTypesOff();
+  if (on) off.delete(type); else off.add(type);
+  await exec(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [OFF_KEY, JSON.stringify([...off])]
+  );
+  return off;
+}
+
+function logEmail({ type, tag, to, subject, status, error = null }) {
+  exec(
+    'INSERT INTO email_log (type, tag, recipient, subject, status, error) VALUES ($1, $2, $3, $4, $5, $6)',
+    [type, tag, String(to || '').slice(0, 254), String(subject || '').slice(0, 200), status, error ? String(error).slice(0, 200) : null]
+  ).catch((err) => console.error('Email log failed:', err.message));
+}
+
 // ---------- sending ----------
-/** Sends in the background. Never throws; the result goes to the activity log. */
+/**
+ * Sends in the background. Never throws. Every try is saved in email_log (the dashboard's Emails tab),
+ * and, when there is a request, in the activity log too. req may be null (security alerts).
+ */
 export function sendMail(req, { to, subject, html, text, tag }) {
-  if (!mailEnabled || !to) return;
+  if (!to) return;
+  const type = typeOf(tag);
   setImmediate(async () => {
     try {
+      if (!mailEnabled) return logEmail({ type, tag, to, subject, status: 'not_set_up' });
+      if ((await emailTypesOff()).has(type)) return logEmail({ type, tag, to, subject, status: 'off' });
       await transport.sendMail({ from: FROM, to, replyTo: REPLY_TO, subject, html, text });
-      write({ req, event: 'email_sent', target: `${tag}: ${to}` });
+      logEmail({ type, tag, to, subject, status: 'sent' });
+      if (req) write({ req, event: 'email_sent', target: `${tag}: ${to}` });
     } catch (err) {
       console.error(`Email "${tag}" to ${to} failed:`, err.message);
-      write({ req, status: 500, event: 'email_failed', target: `${tag}: ${String(err.code || err.message).slice(0, 60)}` });
+      logEmail({ type, tag, to, subject, status: 'failed', error: err.code || err.message });
+      if (req) write({ req, status: 500, event: 'email_failed', target: `${tag}: ${String(err.code || err.message).slice(0, 60)}` });
     }
   });
 }
@@ -290,3 +348,63 @@ export function collegeLoginCreated(req, a) {
     ...contingentWelcome(a, { byTeam: true })
   });
 }
+
+// ---------- to the admin (ALERT_EMAIL) ----------
+const adminFooter = ['Sent by the Tremor website to the admin inbox. Change the address with ALERT_EMAIL in server/.env.'];
+const stamp = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+
+/** A new contact query (CL / ACL or sponsor), copied to the admin. */
+export function adminQuery(req, q) {
+  const kind = q.kind === 'sponsor' ? 'Sponsor query' : 'CL / ACL query';
+  const mail = render({
+    title: `New ${kind.toLowerCase()}`,
+    subtitle: q.subject || 'No subject',
+    preheader: `${q.name}: ${String(q.message).slice(0, 80)}`,
+    blocks: [
+      { type: 'rows', rows: [
+        ['Type', kind], ['From', q.name], ['Email', q.email], ['Phone', q.phone], ['Organisation', q.org],
+        ['Subject', q.subject], ['Received', `${stamp()} IST`]
+      ].filter(([, v]) => v) },
+      { type: 'h', text: 'Message' },
+      { type: 'p', text: q.message },
+      { type: 'button', label: 'Open the dashboard', href: `${SITE}/dashboard` }
+    ],
+    footer: adminFooter
+  });
+  sendMail(req, { to: ALERT_EMAIL, tag: `admin_query_${q.kind === 'sponsor' ? 'sponsor' : 'event'}`, subject: `[Tremor] ${kind} from ${q.name}`, ...mail });
+}
+
+// Security alerts can come in bursts (an attack): the same alert from the same address is emailed
+// at most once every 30 minutes, and no more than 20 alert emails go out in an hour.
+const ALERT_GAP_MS = 30 * 60 * 1000;
+const alertSent = new Map();
+let hourStart = 0;
+let hourCount = 0;
+
+/** A security alert (login lockout, rate limit ...), emailed to the admin. */
+export function adminSecurityAlert(kind, ip, detail) {
+  const now = Date.now();
+  const key = `${kind}|${ip}`;
+  if (now - (alertSent.get(key) || 0) < ALERT_GAP_MS) return;
+  if (now - hourStart > 3600 * 1000) { hourStart = now; hourCount = 0; }
+  if (hourCount >= 20) return;
+  hourCount += 1;
+  alertSent.set(key, now);
+  for (const [k, t] of alertSent) if (now - t > ALERT_GAP_MS) alertSent.delete(k);
+
+  const mail = render({
+    title: 'Security alert',
+    subtitle: kind,
+    preheader: `${kind} · ${ip}`,
+    blocks: [
+      { type: 'rows', rows: [['What happened', kind], ['IP address', ip || 'unknown'], ['Details', detail], ['When', `${stamp()} IST`]].filter(([, v]) => v) },
+      { type: 'p', text: 'Every alert is also listed in the dashboard under Activity & security.' },
+      { type: 'button', label: 'Open the dashboard', href: `${SITE}/dashboard` }
+    ],
+    footer: adminFooter
+  });
+  sendMail(null, { to: ALERT_EMAIL, tag: 'admin_security', subject: `[Tremor] Security alert: ${kind}`, ...mail });
+}
+
+// Every alert saved by tracking.js is also emailed
+onAlert(adminSecurityAlert);

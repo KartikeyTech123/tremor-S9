@@ -9,6 +9,7 @@ import { requireRole } from '../security.js';
 import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../http.js';
+import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
 import {
   listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
 } from '../festEvents.js';
@@ -394,6 +395,43 @@ router.delete('/accounts/:id', requireRole('cp'), wrap(async (req, res) => {
   const r = await exec("DELETE FROM users WHERE id = $1 AND role <> 'cp' AND role <> 'student'", [Number(req.params.id)]);
   if (!r.rowCount) return res.status(404).json({ error: 'Team login not found' });
   write({ req, event: 'staff_action', target: `team login ${req.params.id} deleted` });
+  res.json({ ok: true });
+}));
+
+// ---------- Emails (CP only): how many were sent, of which kind, and an on / off switch per kind ----------
+router.get('/emails', requireRole('cp'), wrap(async (req, res) => {
+  const off = await emailTypesOff();
+  const [byType, byDay, recent] = await Promise.all([
+    many(`SELECT type, status, count(*)::int AS n FROM email_log GROUP BY type, status`),
+    many(
+      `SELECT to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day, count(*)::int AS n
+         FROM email_log WHERE status = 'sent' AND created_at > now() - interval '14 days'
+        GROUP BY day ORDER BY day`
+    ),
+    many(`SELECT id, created_at, type, tag, recipient, subject, status, error FROM email_log ORDER BY created_at DESC LIMIT 200`)
+  ]);
+  const counts = {};
+  for (const r of byType) {
+    counts[r.type] ||= { sent: 0, failed: 0, off: 0, not_set_up: 0 };
+    counts[r.type][r.status] = r.n;
+  }
+  res.json({
+    enabled: mailEnabled,
+    alertEmail: ALERT_EMAIL,
+    types: Object.entries(EMAIL_TYPES).map(([type, label]) => ({
+      type, label, on: !off.has(type), ...(counts[type] || { sent: 0, failed: 0, off: 0, not_set_up: 0 })
+    })),
+    byDay,
+    recent
+  });
+}));
+
+router.put('/emails/types', requireRole('cp'), wrap(async (req, res) => {
+  const type = String(req.body?.type || '');
+  if (!EMAIL_TYPES[type]) return res.status(400).json({ error: 'Unknown email type.' });
+  if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Send on: true or false.' });
+  await setEmailTypeOn(type, req.body.on);
+  write({ req, event: 'staff_action', target: `Emails "${type}" switched ${req.body.on ? 'on' : 'off'}` });
   res.json({ ok: true });
 }));
 

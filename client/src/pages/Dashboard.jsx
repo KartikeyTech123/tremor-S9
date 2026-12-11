@@ -18,6 +18,7 @@ const TABS = [
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
+  { id: 'emails', label: 'Emails', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
 
@@ -690,6 +691,109 @@ function TeamRow({ row, reload }) {
   );
 }
 
+/* ---------------- Emails (CP): how many were sent and for what, and a switch for each kind ---------------- */
+const EMAIL_STATUS = { sent: 'Sent', failed: 'Failed', off: 'Not sent (switched off)', not_set_up: 'Not sent (email not set up)' };
+
+function EmailsTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [type, setType] = useState('');
+  const load = () => api('/staff/emails').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+
+  const flip = async (t) => {
+    const next = !t.on;
+    if (!next && !window.confirm(`Stop sending "${t.label}"?\n\nOther kinds of email keep going. You can switch it back on any time.`)) return;
+    try {
+      await api('/staff/emails/types', { method: 'PUT', body: { type: t.type, on: next } });
+      load();
+    } catch (e) {
+      window.alert(e.message);
+    }
+  };
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading emails…</p>;
+  const label = Object.fromEntries(d.types.map((t) => [t.type, t.label]));
+  const totalSent = d.types.reduce((n, t) => n + t.sent, 0);
+  const totalFailed = d.types.reduce((n, t) => n + t.failed, 0);
+  const maxDay = Math.max(1, ...d.byDay.map((x) => x.n));
+  const rows = type ? d.recent.filter((r) => r.type === type) : d.recent;
+
+  return (
+    <div className="logs">
+      {err && <p className="error">{err}</p>}
+      {!d.enabled && (
+        <p className="alert">Email is not set up on the server (SMTP_HOST, SMTP_USER and SMTP_PASS in server/.env), so nothing is being sent. The list below still shows what would have gone out.</p>
+      )}
+      <div className="stat-grid">
+        <div className="stat"><b>{fmt(totalSent)}</b><span>Emails sent</span></div>
+        <div className="stat"><b>{fmt(totalFailed)}</b><span>Failed</span></div>
+        <div className="stat"><b>{d.types.filter((t) => !t.on).length}</b><span>Kinds switched off</span></div>
+        <div className="stat"><b className="small">{d.alertEmail}</b><span>Queries and security alerts go to</span></div>
+      </div>
+
+      <h3 className="sub">Each kind of email</h3>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Email</th><th>Sent</th><th>Failed</th><th>Not sent</th><th>On / off</th></tr></thead>
+          <tbody>
+            {d.types.map((t) => (
+              <tr key={t.type}>
+                <td>{t.label}</td>
+                <td>{fmt(t.sent)}</td>
+                <td>{fmt(t.failed)}</td>
+                <td>{fmt(t.off + t.not_set_up)}</td>
+                <td>
+                  <button type="button" className={`sx-switch sx-switch-sm${t.on ? ' is-on' : ''}`} onClick={() => flip(t)} aria-pressed={t.on}>
+                    <span className="sx-knob" aria-hidden="true" />{t.on ? 'On' : 'Off'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="sub">Sent, last 14 days</h3>
+      <div className="bars">
+        {d.byDay.map((x) => (
+          <div className="bar" key={x.day} title={`${x.day}: ${x.n} sent`}>
+            <i style={{ height: `${(x.n / maxDay) * 100}%` }} />
+            <small>{x.day.slice(5)}</small>
+          </div>
+        ))}
+        {d.byDay.length === 0 && <p className="muted">No emails sent in the last 14 days.</p>}
+      </div>
+
+      <h3 className="sub">Latest emails (200)</h3>
+      <div className="search">
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Show one kind" style={{ maxWidth: 360 }}>
+          <option value="">Every kind</option>
+          {d.types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
+        </select>
+        <button className="btn" onClick={load}>Refresh</button>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>For what</th><th>To</th><th>Subject</th><th>Result</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.created_at)}</td>
+                <td>{label[r.type] || r.tag}</td>
+                <td>{r.recipient}</td>
+                <td>{r.subject}</td>
+                <td>{EMAIL_STATUS[r.status] || r.status}{r.error ? ` · ${r.error}` : ''}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={5} className="muted">No emails yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Logs and analytics (CP) ---------------- */
 function LogsTab() {
   const [stats, setStats] = useState(null);
@@ -811,7 +915,7 @@ export default function Dashboard() {
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentSignupsPanel readOnly={readOnly} />,
-    team: <TeamTab />, logs: <LogsTab />
+    team: <TeamTab />, emails: <EmailsTab />, logs: <LogsTab />
   };
 
   return (

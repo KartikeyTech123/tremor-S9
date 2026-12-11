@@ -56,8 +56,20 @@ export function requestLogger(req, res, next) {
   next();
 }
 
+// mailer.js registers here, so every alert is also emailed to the admin (ALERT_EMAIL).
+// (A listener instead of an import, because mailer.js already imports this file.)
+let alertListener = null;
+export function onAlert(fn) {
+  alertListener = fn;
+}
+
 export function alert(kind, ip, detail) {
   exec('INSERT INTO security_alerts (ts, ip, kind, detail) VALUES ($1,$2,$3,$4)',
     [Date.now(), ip || 'unknown', kind, String(detail).slice(0, 300)])
     .catch((err) => console.error('Alert save failed:', err.message));
+  try {
+    alertListener?.(kind, ip || 'unknown', String(detail).slice(0, 300));
+  } catch (err) {
+    console.error('Alert email failed:', err.message);
+  }
 }

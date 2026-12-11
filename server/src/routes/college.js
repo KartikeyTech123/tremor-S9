@@ -35,7 +35,8 @@ import {
 import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs } from '../signupMode.js';
+import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories } from '../signupMode.js';
+import { labelOf } from '../festEvents.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -323,10 +324,23 @@ async function assertRegsOpen() {
 async function openEvent(eventIdRaw) {
   await assertRegsOpen();
   const eventId = refId(eventIdRaw, 'event');
-  const event = await one(`SELECT id, name, status FROM events WHERE id = $1`, [eventId]);
+  const event = await one(`SELECT id, name, status, category FROM events WHERE id = $1`, [eventId]);
   if (!event) throw httpError(404, 'Event not found.');
   if (event.status !== 'open') throw httpError(409, `Registrations for ${event.name} are not open.`);
+  if ((await closedCategories()).has(event.category)) {
+    throw httpError(409, `Registrations for ${labelOf(event.category)} events are closed right now.`);
+  }
   return event;
+}
+
+// The events ticked in the add-student form: "3,7,12" (multipart) or [3, 7, 12]. Each must be open.
+async function chosenEvents(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw ?? '').split(',');
+  const ids = [...new Set(list.map((v) => String(v).trim()).filter(Boolean))];
+  if (ids.length > 30) throw httpError(400, 'Choose at most 30 events.');
+  const events = [];
+  for (const id of ids) events.push(await openEvent(id));
+  return events;
 }
 
 router.get(
@@ -356,6 +370,9 @@ router.get(
         ORDER BY e.event_date NULLS LAST, e.name`,
       [req.college.id]
     );
+    // A category staff have closed (e.g. only Cultural) shows its events as closed here too
+    const closed = await closedCategories();
+    for (const e of events) if (closed.has(e.category)) e.status = 'closed';
     res.json({
       ...publicAccountFromReq(req),
       totals,
@@ -412,6 +429,8 @@ router.post(
       const d = cleanParticipant(req.body);
       const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // as switched on by staff
       await assertPhoneFree(req.college.id, d.phone);
+      // The events ticked in the form are checked first, so nothing is saved if one is not open
+      const events = await chosenEvents(req.body?.event_ids);
       const row = await one(
         `INSERT INTO participants
            (college_id, full_name, phone, email, department, year, age, added_by, aadhaar_file, college_id_file)
@@ -420,7 +439,15 @@ router.post(
         [req.college.id, d.full_name, d.phone, d.email, d.department, d.year, d.age, req.account.id,
           docs.aadhaar, docs.college_id]
       );
-      res.status(201).json({ id: row.id });
+      if (events.length) {
+        await exec(
+          `INSERT INTO participant_registrations (participant_id, event_id, added_by)
+           SELECT $1, eid, $3 FROM unnest($2::int[]) AS eid
+           ON CONFLICT (participant_id, event_id) DO NOTHING`,
+          [row.id, events.map((e) => e.id), req.account.id]
+        );
+      }
+      res.status(201).json({ id: row.id, events: events.map((e) => e.name) });
     } catch (err) {
       removeUploaded(req); // never keep files for a student that was not saved
       throw err;

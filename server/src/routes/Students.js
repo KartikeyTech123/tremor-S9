@@ -13,6 +13,7 @@
 //   GET    /:id/docs/:kind   view the student's aadhaar / college_id file (every view is logged)
 //   GET    /export.xlsx      Excel of the list, with the same filters (no paging)
 //   PUT    /open             { open: true | false }  open or close student registrations
+//   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
 //
 // The list of events comes from the database (festEvents.js), the same list the Events page shows,
 // so a student can only register for an event that is actually on the page and open.
@@ -23,9 +24,9 @@ import { requireRole } from '../security.js';
 import { httpError, wrap, exposeErrors, intId, text, cleanEmail } from '../contingentShared.js';
 import { write } from '../tracking.js';
 import { sendStudentsExcel } from '../exportStudents.js';
-import { CATEGORY_LABELS, findFestEvent, listFestEvents } from '../festEvents.js';
+import { CATEGORY_LABELS, CATEGORY_ORDER, labelOf, findFestEvent, listFestEvents } from '../festEvents.js';
 import { studentRegistered } from '../mailer.js';
-import { getRequiredDocs } from '../signupMode.js';
+import { getRequiredDocs, closedCategories, setCategoryOpen } from '../signupMode.js';
 import { studentDocUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
 
 // ---------- events ----------
@@ -127,6 +128,7 @@ async function register(req, res) {
   if (!(await isOpen())) throw httpError(403, 'Student registrations are closed right now.');
 
   const ev = await eventFrom(body.event, { mustBeOpen: true });
+  if ((await closedCategories()).has(ev.cat)) throw httpError(409, `Registrations for ${ev.category} events are closed right now.`);
   const row = {
     full_name: cleanName(body.full_name),
     college: cleanCollege(body.college),
@@ -219,6 +221,7 @@ studentStaffRoutes.get('/', wrap(async (req, res) => {
     byCategory: Object.fromEntries(byCategory.map((r) => [r.category, r.n])),
     byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])),
     open: await isOpen(),
+    categoryOpen: await categoryOpenMap(),
     events: await eventList(),
     categories: CATEGORY_LABELS
   });
@@ -298,6 +301,23 @@ studentStaffRoutes.put('/open', wrap(async (req, res) => {
   await setOpen(req.body.open);
   write({ req, event: 'staff_action', target: `Student registrations ${req.body.open ? 'opened' : 'closed'}` });
   res.json({ open: req.body.open });
+}));
+
+// One category on its own (e.g. only Cultural): { category: "Cultural", open: true | false }.
+// Applies to the Events page sign-up and to CL / ACL registering students in the college portal.
+async function categoryOpenMap() {
+  const closed = await closedCategories();
+  return Object.fromEntries(CATEGORY_ORDER.map((k) => [labelOf(k), !closed.has(k)]));
+}
+
+studentStaffRoutes.put('/category-open', wrap(async (req, res) => {
+  const label = text(req.body?.category, 40);
+  const cat = CATEGORY_ORDER.find((k) => labelOf(k) === label || k === label);
+  if (!cat) throw httpError(400, 'Choose a category.');
+  if (typeof req.body?.open !== 'boolean') throw httpError(400, 'Send open: true or false.');
+  await setCategoryOpen(cat, req.body.open);
+  write({ req, event: 'staff_action', target: `${labelOf(cat)} registrations ${req.body.open ? 'opened' : 'closed'}` });
+  res.json({ categoryOpen: await categoryOpenMap() });
 }));
 
 studentStaffRoutes.use(exposeErrors);

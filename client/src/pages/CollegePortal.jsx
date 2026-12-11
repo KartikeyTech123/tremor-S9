@@ -1,13 +1,15 @@
 // client/src/pages/CollegePortal.jsx
 // Contingent dashboard for a signed-in CL / ACL (route: /college).
-// Shows totals and students per event, lets them add / edit / remove students,
-// register students for open events (one by one or many at once), and download
-// their college's Excel file in one click. Uses only the college login, never staff.
+// Shows totals and students per event, and one form to register a student: their details,
+// documents and the events they take part in (the "Events" box). Below it, the 10 students
+// added most recently (edit, delete, take off an event); every student is in the Excel file.
+// Uses only the college login, never staff.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collegeApi, formatDate, STATUS_LABEL } from '../lib/api.js';
 import { SITE } from '../config.js';
+import { CATEGORIES } from '../eventsData.js';
 import StudentDocs from '../components/StudentDocs.jsx';
 
 const EMPTY = { full_name: '', phone: '', email: '', department: '', year: '', age: '' };
@@ -15,9 +17,12 @@ const NO_FILES = { aadhaar: null, college_id: null };
 const MAX_FILE_MB = 5;
 const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const DOC_LABEL = { aadhaar: 'Aadhaar card', college_id: 'College ID card' };
+const RECENT = 10; // students shown on the page; the rest are in the Excel file
+const EXCEL_URL = '/api/college/export.xlsx';
 const chip = { display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 6px 4px 0' };
 const chipX = { background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0, fontSize: '1rem' };
 const cellRow = { display: 'flex', gap: 6, alignItems: 'center' };
+const catLabel = (cat) => CATEGORIES[cat]?.label || cat || 'Other';
 
 export default function CollegePortal() {
   const navigate = useNavigate();
@@ -30,22 +35,33 @@ export default function CollegePortal() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const [picks, setPicks] = useState(() => new Set()); // event ids ticked in the Events box
   const [editingId, setEditingId] = useState(null);
   const [files, setFiles] = useState(NO_FILES);
   const [fileKey, setFileKey] = useState(0); // changing it clears the file boxes
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
-  const [eventFilter, setEventFilter] = useState('');
-  const [selected, setSelected] = useState(() => new Set());
-  const [bulk, setBulk] = useState({ eventId: '' });
-  const [rowReg, setRowReg] = useState({});
   const formRef = useRef(null);
-  const listRef = useRef(null);
 
   const [regsOpen, setRegsOpen] = useState(true); // staff can turn all event registrations off
   const [needDocs, setNeedDocs] = useState({ aadhaar: true, college_id: true }); // which uploads staff ask for
   const openEvents = useMemo(() => (regsOpen ? events.filter((e) => e.status === 'open') : []), [events, regsOpen]);
-  const eventById = useMemo(() => new Map(events.map((e) => [String(e.id), e])), [events]);
+  const openIds = useMemo(() => new Set(openEvents.map((e) => String(e.id))), [openEvents]);
+  // The Events box, one group per category (Management, Cultural, Sports, E-sports)
+  const openByCat = useMemo(() => {
+    const groups = new Map();
+    for (const ev of openEvents) {
+      const k = catLabel(ev.category);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(ev);
+    }
+    return [...groups.entries()];
+  }, [openEvents]);
+  const editing = useMemo(() => students.find((s) => s.id === editingId) || null, [students, editingId]);
+  // Newest first; only the latest few are shown here
+  const recent = useMemo(
+    () => [...students].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id).slice(0, RECENT),
+    [students]
+  );
 
   const handleError = useCallback(
     (err) => {
@@ -80,7 +96,6 @@ export default function CollegePortal() {
       setRegsOpen(ov.event_registrations_open !== false);
       if (ov.required_docs) setNeedDocs(ov.required_docs);
       setStudents(list);
-      setSelected((prev) => new Set([...prev].filter((id) => list.some((s) => s.id === id))));
     } catch (err) {
       handleError(err);
     } finally {
@@ -128,6 +143,7 @@ export default function CollegePortal() {
       return true;
     } catch (err) {
       handleError(err);
+      await load(); // part of a change may have been saved
       return false;
     }
   }
@@ -150,8 +166,18 @@ export default function CollegePortal() {
     };
   }
 
+  function togglePick(id) {
+    setPicks((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   function resetForm() {
     setForm(EMPTY);
+    setPicks(new Set());
     setEditingId(null);
     setFiles(NO_FILES);
     setFileKey((k) => k + 1);
@@ -170,19 +196,36 @@ export default function CollegePortal() {
           return;
         }
       }
+      if (openEvents.length && !picks.size) {
+        setError('Tick at least one event for the student in the Events box.');
+        return;
+      }
     }
     setSaving(true);
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, String(v ?? '')));
     if (files.aadhaar) fd.append('aadhaar', files.aadhaar);
     if (files.college_id) fd.append('college_id', files.college_id);
-    const ok = await act(
-      () =>
-        editingId
-          ? collegeApi(`/students/${editingId}`, { method: 'PUT', form: fd })
-          : collegeApi('/students', { method: 'POST', form: fd }),
-      editingId ? 'Student updated.' : `${form.full_name.trim()} added.`
-    );
+
+    let ok;
+    if (editingId) {
+      // Details first, then the events that were ticked or unticked (only open events can change)
+      const before = new Set((editing?.registrations || []).map((r) => String(r.event_id)));
+      const added = [...picks].filter((id) => !before.has(id));
+      const removed = [...before].filter((id) => openIds.has(id) && !picks.has(id));
+      ok = await act(async () => {
+        await collegeApi(`/students/${editingId}`, { method: 'PUT', form: fd });
+        for (const id of added) await collegeApi(`/students/${editingId}/registrations`, { method: 'POST', body: { event_id: id } });
+        for (const id of removed) await collegeApi(`/students/${editingId}/registrations/${id}`, { method: 'DELETE' });
+      }, 'Student updated.');
+    } else {
+      fd.append('event_ids', [...picks].join(','));
+      const name = form.full_name.trim();
+      ok = await act(
+        () => collegeApi('/students', { method: 'POST', form: fd }),
+        (r) => (r?.events?.length ? `${name} registered for ${r.events.join(', ')}.` : `${name} added.`)
+      );
+    }
     setSaving(false);
     if (ok) resetForm();
   }
@@ -197,36 +240,16 @@ export default function CollegePortal() {
       year: s.year || '',
       age: s.age ?? ''
     });
+    setPicks(new Set(s.registrations.map((r) => String(r.event_id))));
     setFiles(NO_FILES);
     setFileKey((k) => k + 1);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function cancelEdit() {
-    resetForm();
-  }
-
   function removeStudent(s) {
     if (!window.confirm(`Remove ${s.full_name} and all their event registrations?`)) return;
+    if (editingId === s.id) resetForm();
     act(() => collegeApi(`/students/${s.id}`, { method: 'DELETE' }), `${s.full_name} removed.`);
-  }
-
-  async function registerOne(s) {
-    const pick = rowReg[s.id] || {};
-    const ev = eventById.get(String(pick.eventId));
-    if (!ev) {
-      setError('Choose an event first.');
-      return;
-    }
-    const ok = await act(
-      () =>
-        collegeApi(`/students/${s.id}/registrations`, {
-          method: 'POST',
-          body: { event_id: ev.id }
-        }),
-      `${s.full_name} registered for ${ev.name}.`
-    );
-    if (ok) setRowReg((r) => ({ ...r, [s.id]: {} }));
   }
 
   function unregister(s, reg) {
@@ -237,67 +260,7 @@ export default function CollegePortal() {
     );
   }
 
-  async function registerSelected() {
-    const ev = eventById.get(String(bulk.eventId));
-    if (!selected.size) {
-      setError('Tick the students you want to register.');
-      return;
-    }
-    if (!ev) {
-      setError('Choose an event.');
-      return;
-    }
-    const ok = await act(
-      () =>
-        collegeApi('/registrations/bulk', {
-          method: 'POST',
-          body: { event_id: ev.id, student_ids: [...selected] }
-        }),
-      (r) =>
-        `${r.added} registered for ${r.event}.` +
-        (r.already_registered ? ` ${r.already_registered} were already registered.` : '')
-    );
-    if (ok) setSelected(new Set());
-  }
-
-  function showEvent(eventId) {
-    setEventFilter(String(eventId));
-    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return students.filter((s) => {
-      if (eventFilter && !s.registrations.some((r) => String(r.event_id) === eventFilter)) return false;
-      if (!q) return true;
-      return [s.full_name, s.phone, s.email, s.department, s.year].some(
-        (v) => v && String(v).toLowerCase().includes(q)
-      );
-    });
-  }, [students, search, eventFilter]);
-
-  const allVisibleSelected = visible.length > 0 && visible.every((s) => selected.has(s.id));
-
-  function toggleAll() {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) visible.forEach((s) => next.delete(s.id));
-      else visible.forEach((s) => next.add(s.id));
-      return next;
-    });
-  }
-
-  function toggleOne(id) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
 
   if (loading) {
     return (
@@ -342,6 +305,9 @@ export default function CollegePortal() {
     );
   }
 
+  // Events this student is in that can't be changed here right now (closed, or registrations off)
+  const fixedRegs = editing ? editing.registrations.filter((r) => !openIds.has(String(r.event_id))) : [];
+
   return (
     <section className="page-shell">
       <div className="page-inner">
@@ -351,10 +317,10 @@ export default function CollegePortal() {
           </p>
           <h1>Contingent Dashboard</h1>
           <p className="lead">
-            Signed in as {me.account.name} ({me.account.role.toUpperCase()})
+            {me.college.name} · signed in as {me.account.name} ({me.account.role.toUpperCase()})
           </p>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary" href="/api/college/export.xlsx">
+            <a className="btn primary" href={EXCEL_URL}>
               Download Excel
             </a>
             <button type="button" className="btn" onClick={signOut}>
@@ -362,17 +328,6 @@ export default function CollegePortal() {
             </button>
           </div>
         </header>
-
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="status" role="status">
-            {notice}
-          </p>
-        )}
 
         <div className="stat-grid">
           <div className="stat">
@@ -403,27 +358,19 @@ export default function CollegePortal() {
                   <th>Category</th>
                   <th>Date</th>
                   <th>Registration</th>
-                  <th>Your students</th>
-                  <th />
+                  <th>Students</th>
                 </tr>
               </thead>
               <tbody>
                 {events.map((ev) => (
                   <tr key={ev.id}>
                     <td>{ev.name}</td>
-                    <td>{ev.category || '—'}</td>
+                    <td>{catLabel(ev.category)}</td>
                     <td>{formatDate(ev.event_date)}</td>
                     <td>
                       <span className="pill">{STATUS_LABEL[ev.status] || ev.status}</span>
                     </td>
                     <td>{ev.registered}</td>
-                    <td>
-                      {ev.registered > 0 && (
-                        <button type="button" className="btn" onClick={() => showEvent(ev.id)}>
-                          Show names
-                        </button>
-                      )}
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -432,7 +379,7 @@ export default function CollegePortal() {
         </div>
 
         <div className="glass panel" ref={formRef}>
-          <h3>{editingId ? 'Edit student' : 'Add a student'}</h3>
+          <h3>{editing ? `Edit ${editing.full_name}` : 'Register a student'}</h3>
           <form className="form" onSubmit={saveStudent} noValidate>
             <div className="grid2">
               <label>
@@ -475,12 +422,50 @@ export default function CollegePortal() {
             {(needDocs.aadhaar !== false || needDocs.college_id !== false) && (
               <p className="muted small">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
             )}
+
+            {/* The Events box: tick every event this student takes part in */}
+            <fieldset className="cp-events">
+              <legend>Events {editingId || !openEvents.length ? '' : '*'}</legend>
+              {openEvents.length === 0 ? (
+                <p className="muted small">
+                  {regsOpen
+                    ? 'Event registration has not opened yet. You can add your students now and pick their events once events open.'
+                    : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
+                </p>
+              ) : (
+                <>
+                  <p className="muted small">Tick every event this student takes part in ({picks.size} ticked).</p>
+                  {openByCat.map(([cat, list]) => (
+                    <div className="cp-events-group" key={cat}>
+                      <span className="cp-events-cat">{cat}</span>
+                      <div className="cp-events-list">
+                        {list.map((ev) => {
+                          const id = String(ev.id);
+                          return (
+                            <label key={id} className={`cp-event${picks.has(id) ? ' is-on' : ''}`}>
+                              <input type="checkbox" checked={picks.has(id)} onChange={() => togglePick(id)} />
+                              {ev.name}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+              {fixedRegs.length > 0 && (
+                <p className="muted small">
+                  Also in (can&rsquo;t be changed right now): {fixedRegs.map((r) => r.event_name).join(', ')}
+                </p>
+              )}
+            </fieldset>
+
             <div className="row">
               <button className="btn primary" type="submit" disabled={saving}>
-                {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add student'}
+                {saving ? 'Saving…' : editingId ? 'Save changes' : 'Register student'}
               </button>
               {editingId && (
-                <button type="button" className="btn" onClick={cancelEdit}>
+                <button type="button" className="btn" onClick={resetForm}>
                   Cancel
                 </button>
               )}
@@ -498,170 +483,88 @@ export default function CollegePortal() {
           </form>
         </div>
 
-        <div className="glass panel" ref={listRef}>
-          <h3>Your students ({students.length})</h3>
-
-          <div className="search">
-            <input
-              type="search"
-              placeholder="Search name, phone, email…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select value={eventFilter} onChange={(e) => setEventFilter(e.target.value)} style={{ maxWidth: 260 }}>
-              <option value="">All students</option>
-              {events.map((ev) => (
-                <option key={ev.id} value={String(ev.id)}>
-                  In {ev.name}
-                </option>
-              ))}
-            </select>
+        <div className="glass panel">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0 }}>
+              Recently registered {students.length > RECENT ? `(latest ${RECENT} of ${students.length})` : `(${students.length})`}
+            </h3>
+            <a className="btn" href={EXCEL_URL}>
+              {students.length > RECENT ? `All ${students.length} students in Excel` : 'Download Excel'}
+            </a>
           </div>
-
-          {openEvents.length === 0 ? (
-            <p className="muted small">
-              {regsOpen
-                ? 'Event registration has not opened yet. You can add your students now and register them once events open.'
-                : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
-            </p>
-          ) : (
-            <div className="row" style={{ alignItems: 'center', marginBottom: 14 }}>
-              <span className="small">{selected.size} selected</span>
-              <select
-                value={bulk.eventId}
-                onChange={(e) => setBulk({ eventId: e.target.value })}
-                style={{ maxWidth: 260 }}
-              >
-                <option value="">Choose event…</option>
-                {openEvents.map((ev) => (
-                  <option key={ev.id} value={String(ev.id)}>
-                    {ev.name}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn primary" onClick={registerSelected} disabled={!selected.size}>
-                Register selected
-              </button>
-            </div>
+          {!editingId && (error || notice) && (
+            <p className={error ? 'error' : 'status'} role={error ? 'alert' : 'status'}>{error || notice}</p>
           )}
 
-          {visible.length === 0 ? (
-            <p className="muted">{students.length ? 'No students match.' : 'No students yet. Add your first student above.'}</p>
+          {recent.length === 0 ? (
+            <p className="muted">No students yet. Register your first student above.</p>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>
-                      <input
-                        type="checkbox"
-                        aria-label="Select all students shown"
-                        checked={allVisibleSelected}
-                        onChange={toggleAll}
-                        style={{ width: 'auto' }}
-                      />
-                    </th>
                     <th>Name</th>
                     <th>Phone</th>
                     <th>Email</th>
-                    <th>Dept</th>
-                    <th>Year</th>
-                    <th>Age</th>
+                    <th>Dept / Year</th>
                     <th>Documents</th>
                     <th>Events</th>
-                    <th>Register for</th>
+                    <th>Added</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((s) => {
-                    const pick = rowReg[s.id] || {};
-                    const available = openEvents.filter(
-                      (ev) => !s.registrations.some((r) => String(r.event_id) === String(ev.id))
-                    );
-                    return (
-                      <tr key={s.id}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${s.full_name}`}
-                            checked={selected.has(s.id)}
-                            onChange={() => toggleOne(s.id)}
-                            style={{ width: 'auto' }}
-                          />
-                        </td>
-                        <td>{s.full_name}</td>
-                        <td>{s.phone || '—'}</td>
-                        <td>{s.email || '—'}</td>
-                        <td>{s.department || '—'}</td>
-                        <td>{s.year || '—'}</td>
-                        <td>{s.age ?? '—'}</td>
-                        <td>
-                          <StudentDocs baseUrl={`/api/college/students/${s.id}/docs`} student={s} />
-                        </td>
-                        <td>
-                          {s.registrations.length === 0 ? (
-                            <span className="muted">None</span>
-                          ) : (
-                            s.registrations.map((r) => (
-                              <span key={r.event_id} className="pill" style={chip}>
-                                {r.event_name}
-                                {regsOpen && (
-                                  <button
-                                    type="button"
-                                    style={chipX}
-                                    aria-label={`Remove ${s.full_name} from ${r.event_name}`}
-                                    onClick={() => unregister(s, r)}
-                                  >
-                                    ×
-                                  </button>
-                                )}
-                              </span>
-                            ))
-                          )}
-                        </td>
-                        <td>
-                          {available.length === 0 ? (
-                            <span className="muted small">—</span>
-                          ) : (
-                            <div style={cellRow}>
-                              <select
-                                value={pick.eventId || ''}
-                                onChange={(e) =>
-                                  setRowReg((r) => ({ ...r, [s.id]: { eventId: e.target.value } }))
-                                }
-                                style={{ minWidth: 150 }}
-                                aria-label={`Event for ${s.full_name}`}
-                              >
-                                <option value="">Event…</option>
-                                {available.map((ev) => (
-                                  <option key={ev.id} value={String(ev.id)}>
-                                    {ev.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <button type="button" className="btn" onClick={() => registerOne(s)}>
-                                Add
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <div style={cellRow}>
-                            <button type="button" className="btn" onClick={() => startEdit(s)}>
-                              Edit
-                            </button>
-                            <button type="button" className="btn" onClick={() => removeStudent(s)}>
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {recent.map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.full_name}</td>
+                      <td>{s.phone || '—'}</td>
+                      <td>{s.email || '—'}</td>
+                      <td>{[s.department, s.year].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>
+                        <StudentDocs baseUrl={`/api/college/students/${s.id}/docs`} student={s} />
+                      </td>
+                      <td>
+                        {s.registrations.length === 0 ? (
+                          <span className="muted">None</span>
+                        ) : (
+                          s.registrations.map((r) => (
+                            <span key={r.event_id} className="pill" style={chip}>
+                              {r.event_name}
+                              {openIds.has(String(r.event_id)) && (
+                                <button
+                                  type="button"
+                                  style={chipX}
+                                  aria-label={`Remove ${s.full_name} from ${r.event_name}`}
+                                  onClick={() => unregister(s, r)}
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </span>
+                          ))
+                        )}
+                      </td>
+                      <td>{formatDate(s.created_at)}</td>
+                      <td>
+                        <div style={cellRow}>
+                          <button type="button" className="btn" onClick={() => startEdit(s)}>
+                            Edit
+                          </button>
+                          <button type="button" className="btn" onClick={() => removeStudent(s)}>
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {students.length > RECENT && (
+            <p className="muted small">
+              Only the {RECENT} most recent students are shown here. The Excel file has every student and every event registration.
+            </p>
           )}
         </div>
       </div>

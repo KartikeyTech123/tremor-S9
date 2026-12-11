@@ -12,7 +12,7 @@ const LINKS = [
   ['/archive', 'Archive'],
   ['/events', 'Events'],
   ['/sponsors', 'Sponsors'],
-  ['/members', 'Members'],
+  ['/members', 'Backbone'],
   ['/contact', 'Contact Us']
 ];
 

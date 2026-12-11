@@ -16,6 +16,7 @@
 //   PUT  /signup-mode                    { mode }   classic = CC code + full portal,
 //                                                   temporary = no CC code, next code in order, portal paused
 //   GET  /signups.xlsx                   Excel: every college with its CC code, CL and ACL
+//                                        ?kind=cc (normal login) or ?kind=temp (temporary login)
 // CP only (CC codes):
 //   POST   /cc-codes                     { codes: ["CC-01", ...] }  or  { text: "pasted list" }
 //   DELETE /cc-codes/:code               only while no college has used it
@@ -162,8 +163,10 @@ router.get(
   '/signups.xlsx',
   viewers,
   wrap(async (req, res) => {
-    write({ req, event: 'staff_action', target: 'Downloaded CL / ACL sign-ups Excel' });
-    await sendSignupsExcel(res);
+    // ?kind=cc (normal login, CC codes) · ?kind=temp (temporary login) · nothing = every college
+    const kind = ['cc', 'temp'].includes(req.query.kind) ? req.query.kind : 'all';
+    write({ req, event: 'staff_action', target: `Downloaded CL / ACL sign-ups Excel (${kind})` });
+    await sendSignupsExcel(res, { kind });
   })
 );
 

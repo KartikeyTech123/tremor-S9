@@ -171,6 +171,19 @@ export default function StudentSignupsPanel({ readOnly = false }) {
     }
   };
 
+  // One category on its own (e.g. only Cultural): its events show "closed" on the Events page and in the college portal
+  const toggleCategory = async (category) => {
+    const next = !(data.categoryOpen?.[category] !== false);
+    if (!next && !window.confirm(`Close ${category} registrations only?\n\nStudents on the Events page and CL / ACL in the college portal can't register for ${category} events. Other categories stay as they are, and everyone already registered is kept.`)) return;
+    try {
+      const d = await api(`${BASE}/category-open`, { method: 'PUT', body: { category, open: next } });
+      setData((old) => ({ ...old, categoryOpen: d.categoryOpen }));
+      setMsg(`${category} registrations are ${next ? 'open' : 'closed'}.`);
+    } catch (err) {
+      setMsg(errText(err));
+    }
+  };
+
   // Uses fetch, so a sign-in or permission problem shows as a message instead of a broken file
   const download = async () => {
     setBusy(true);
@@ -219,6 +232,21 @@ export default function StudentSignupsPanel({ readOnly = false }) {
           <span className="sx-knob" aria-hidden="true" />
           {data.open ? 'Registrations open' : 'Registrations closed'}
         </button>
+      </div>
+
+      {/* One switch per category, so one (e.g. Cultural) can be closed on its own */}
+      <div className="sx-cats" role="group" aria-label="Open or close one category">
+        <span className="muted small">One category at a time (Events page and college portal):</span>
+        {data.categories.map((c) => {
+          const on = data.categoryOpen?.[c] !== false;
+          return (
+            <button key={c} type="button" className={`sx-switch sx-switch-sm${on ? ' is-on' : ''}`} onClick={() => toggleCategory(c)}
+              aria-pressed={on} disabled={readOnly}>
+              <span className="sx-knob" aria-hidden="true" />
+              {c}: {on ? 'open' : 'closed'}
+            </button>
+          );
+        })}
       </div>
 
       <div className="sx-stats">

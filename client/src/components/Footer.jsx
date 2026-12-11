@@ -7,7 +7,7 @@ import { SITE } from '../config.js';
 const NAV = [
   ['Home', '/'],
   ['Events', '/events'],
-  ['Members', '/members'],
+  ['Backbone', '/members'],
   ['Sign in', '/signin'],
   ['FAQ', '/about#faq']
 ];
