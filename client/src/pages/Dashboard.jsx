@@ -19,6 +19,7 @@ const TABS = [
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
+  { id: 'ips', label: 'Blocked IPs', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
 
@@ -794,6 +795,116 @@ function EmailsTab() {
   );
 }
 
+/* ---------------- Blocked IPs (CP): suspicious addresses, block and unblock ---------------- */
+function IpBlockTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [f, setF] = useState({ ip: '', reason: '' });
+  const load = () => api('/staff/ip-blocks').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+
+  const block = async (ip, reason) => {
+    if (!window.confirm(`Block ${ip}?\n\nThis address will not be able to open the website or use any of its forms until you unblock it.`)) return false;
+    try {
+      await api('/staff/ip-blocks', { method: 'POST', body: { ip, reason } });
+      setMsg(`${ip} is blocked.`);
+      load();
+      return true;
+    } catch (e) {
+      setMsg(e.message);
+      return false;
+    }
+  };
+
+  const unblock = async (ip) => {
+    if (!window.confirm(`Unblock ${ip}? It can open the website again.`)) return;
+    try {
+      await api(`/staff/ip-blocks/${encodeURIComponent(ip)}`, { method: 'DELETE' });
+      setMsg(`${ip} is unblocked.`);
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    if (await block(f.ip.trim(), f.reason.trim())) setF({ ip: '', reason: '' });
+  };
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading…</p>;
+
+  return (
+    <div className="logs">
+      <p className="muted">
+        A blocked IP address can&rsquo;t open any page of the website or send any form, until you unblock it here.
+        Your own address right now is <b>{d.yourIp}</b>, which can&rsquo;t be blocked. Note: many people can share one
+        address (a college Wi-Fi or a mobile network), so block only addresses you are sure about.
+      </p>
+
+      <form className="item form" onSubmit={add}>
+        <div className="grid2">
+          <label>IP address<input required value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value })} placeholder="e.g. 203.0.113.7" maxLength={45} /></label>
+          <label>Reason (optional)<input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. many wrong passwords" maxLength={200} /></label>
+        </div>
+        <button className="btn primary">Block this IP</button>
+        {msg && <p className="status">{msg}</p>}
+      </form>
+
+      <h3 className="sub">Blocked ({d.blocked.length})</h3>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>IP address</th><th>Reason</th><th>Blocked by</th><th>Blocked on</th><th>Tries since</th><th>Last try</th><th /></tr></thead>
+          <tbody>
+            {d.blocked.map((b) => (
+              <tr key={b.ip}>
+                <td><b>{b.ip}</b></td>
+                <td>{b.reason || '—'}</td>
+                <td>{b.blocked_by || '—'}</td>
+                <td>{when(b.created_at)}</td>
+                <td>{fmt(b.hits)}</td>
+                <td>{b.last_seen ? when(b.last_seen) : '—'}</td>
+                <td><button type="button" className="btn" onClick={() => unblock(b.ip)}>Unblock</button></td>
+              </tr>
+            ))}
+            {d.blocked.length === 0 && <tr><td colSpan={7} className="muted">No IP address is blocked.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="sub">Suspicious addresses (last 7 days)</h3>
+      <p className="muted small">Wrong passwords, security alerts (lockouts, too many requests) and more than 500 requests in a day.</p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>IP address</th><th>Wrong sign-ins</th><th>Security alerts</th><th>Requests (24 h)</th><th>Last seen</th><th /></tr></thead>
+          <tbody>
+            {d.suspicious.map((s) => (
+              <tr key={s.ip}>
+                <td><b>{s.ip}</b>{s.ip === d.yourIp && <span className="muted small"> (you)</span>}</td>
+                <td>{fmt(s.failed_logins)}</td>
+                <td>{fmt(s.alerts)}{s.last_alert ? <span className="muted small"> · {s.last_alert}</span> : null}</td>
+                <td>{fmt(s.requests_24h)}</td>
+                <td>{s.last ? when(s.last) : '—'}</td>
+                <td>
+                  {s.blocked ? <span className="pill">Blocked</span> : s.ip === d.yourIp ? null : (
+                    <button type="button" className="btn" onClick={() => block(s.ip,
+                      [s.failed_logins && `${s.failed_logins} wrong sign-ins`, s.alerts && `${s.alerts} security alerts`, s.requests_24h && `${s.requests_24h} requests in a day`]
+                        .filter(Boolean).join(', '))}>
+                      Block
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {d.suspicious.length === 0 && <tr><td colSpan={6} className="muted">Nothing suspicious in the last 7 days.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Logs and analytics (CP) ---------------- */
 function LogsTab() {
   const [stats, setStats] = useState(null);
@@ -915,7 +1026,7 @@ export default function Dashboard() {
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentSignupsPanel readOnly={readOnly} />,
-    team: <TeamTab />, emails: <EmailsTab />, logs: <LogsTab />
+    team: <TeamTab />, emails: <EmailsTab />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   return (

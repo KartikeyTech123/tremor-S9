@@ -275,6 +275,16 @@ CREATE TABLE IF NOT EXISTS email_log (
   error TEXT
 );
 CREATE INDEX IF NOT EXISTS email_log_created_idx ON email_log (created_at DESC);
+
+-- IP addresses the CP blocked in the dashboard (Blocked IPs tab). See ipBlock.js.
+CREATE TABLE IF NOT EXISTS blocked_ips (
+  ip TEXT PRIMARY KEY,
+  reason TEXT,
+  blocked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  hits INTEGER NOT NULL DEFAULT 0,
+  last_seen TIMESTAMPTZ
+);
 `;
 
 // Creates the tables if they do not exist

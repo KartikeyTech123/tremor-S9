@@ -16,11 +16,15 @@ import staffRoutes from './routes/staff.js';
 import collegeRoutes from './routes/college.js';
 import contingentAdminRoutes from './routes/contingentAdmin.js';
 import { studentPublicRoutes, studentStaffRoutes } from './routes/Students.js';
+import { ipBlocker, loadBlocked } from './ipBlock.js';
 
 const app = express();
 app.disable('x-powered-by');
 // Needed behind a proxy (Render, Railway, Nginx, Cloudflare) so req.ip and req.secure are real
 if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
+
+// IP addresses blocked by the CP in the dashboard (Blocked IPs tab) get a 403 for everything
+app.use(ipBlocker);
 
 // ---------- Pages (shared by the sitemap, robots and the 404 handling) ----------
 // Public pages: listed in sitemap.xml
@@ -227,7 +231,8 @@ try {
   await seed();
   await seedFestEvents();
   await applyEventsVersion();
-  console.log('Connected to PostgreSQL and tables are ready.');
+  const blockedCount = await loadBlocked();
+  console.log(`Connected to PostgreSQL and tables are ready.${blockedCount ? ` ${blockedCount} blocked IP address(es).` : ''}`);
   const server = app.listen(port, () => console.log(`Tremor server running on http://localhost:${port}`));
   // Slow-request (slowloris) protection: drop connections that send headers or bodies too slowly
   server.headersTimeout = 20_000;

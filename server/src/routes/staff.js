@@ -10,6 +10,7 @@ import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../http.js';
 import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
+import { cleanIp, plainIp, loadBlocked } from '../ipBlock.js';
 import {
   listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
 } from '../festEvents.js';
@@ -432,6 +433,73 @@ router.put('/emails/types', requireRole('cp'), wrap(async (req, res) => {
   if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Send on: true or false.' });
   await setEmailTypeOn(type, req.body.on);
   write({ req, event: 'staff_action', target: `Emails "${type}" switched ${req.body.on ? 'on' : 'off'}` });
+  res.json({ ok: true });
+}));
+
+// ---------- Blocked IPs (CP only): suspicious addresses, block and unblock ----------
+// Suspicious = failed sign-ins, security alerts (lockouts, rate limits) or a very high number of
+// requests in the last 7 days. Blocking takes effect at once (ipBlock.js).
+router.get('/ip-blocks', requireRole('cp'), wrap(async (req, res) => {
+  const week = Date.now() - 7 * 24 * 3600 * 1000;
+  const day = Date.now() - 24 * 3600 * 1000;
+  const [list, failed, alerts, busy] = await Promise.all([
+    many(
+      `SELECT b.ip, b.reason, b.created_at, b.hits, b.last_seen, u.name AS blocked_by
+         FROM blocked_ips b LEFT JOIN users u ON u.id = b.blocked_by ORDER BY b.created_at DESC`
+    ),
+    many(
+      `SELECT ip, count(*)::int AS n, max(ts) AS last FROM activity_logs
+        WHERE event IN ('login_failed','login_blocked','register_failed') AND ts > $1 GROUP BY ip`,
+      [week]
+    ),
+    many(`SELECT ip, count(*)::int AS n, max(ts) AS last, (array_agg(kind ORDER BY ts DESC))[1] AS kind
+            FROM security_alerts WHERE ts > $1 GROUP BY ip`, [week]),
+    many(
+      `SELECT ip, count(*)::int AS n, max(ts) AS last FROM activity_logs
+        WHERE ts > $1 GROUP BY ip HAVING count(*) > 500 ORDER BY count(*) DESC LIMIT 20`,
+      [day]
+    )
+  ]);
+  const blockedSet = new Set(list.map((b) => b.ip));
+  const byIp = new Map();
+  const entry = (raw) => {
+    const ip = plainIp(raw);
+    if (!ip || ip === 'unknown') return null;
+    if (!byIp.has(ip)) byIp.set(ip, { ip, failed_logins: 0, alerts: 0, requests_24h: 0, last_alert: '', last: 0 });
+    return byIp.get(ip);
+  };
+  for (const r of failed) { const e = entry(r.ip); if (e) { e.failed_logins += r.n; e.last = Math.max(e.last, r.last); } }
+  for (const r of alerts) { const e = entry(r.ip); if (e) { e.alerts += r.n; e.last_alert = r.kind; e.last = Math.max(e.last, r.last); } }
+  for (const r of busy) { const e = entry(r.ip); if (e) { e.requests_24h += r.n; e.last = Math.max(e.last, r.last); } }
+  const suspicious = [...byIp.values()]
+    .map((e) => ({ ...e, blocked: blockedSet.has(e.ip) }))
+    .sort((a, b) => (b.alerts * 10 + b.failed_logins) - (a.alerts * 10 + a.failed_logins) || b.requests_24h - a.requests_24h)
+    .slice(0, 50);
+  res.json({ blocked: list, suspicious, yourIp: plainIp(req.ip) });
+}));
+
+router.post('/ip-blocks', requireRole('cp'), wrap(async (req, res) => {
+  const ip = cleanIp(req.body?.ip);
+  if (!ip) return res.status(400).json({ error: 'Enter a valid IP address, for example 203.0.113.7.' });
+  if (ip === plainIp(req.ip)) return res.status(400).json({ error: 'That is your own IP address. Blocking it would lock you out of the site.' });
+  const reason = clean(req.body?.reason, 200) || null;
+  await exec(
+    `INSERT INTO blocked_ips (ip, reason, blocked_by) VALUES ($1, $2, $3)
+     ON CONFLICT (ip) DO UPDATE SET reason = COALESCE(EXCLUDED.reason, blocked_ips.reason)`,
+    [ip, reason, req.user.sub]
+  );
+  await loadBlocked();
+  write({ req, event: 'staff_action', target: `IP blocked: ${ip}${reason ? ` (${reason})` : ''}` });
+  res.json({ ok: true, ip });
+}));
+
+router.delete('/ip-blocks/:ip', requireRole('cp'), wrap(async (req, res) => {
+  const ip = cleanIp(req.params.ip);
+  if (!ip) return res.status(400).json({ error: 'Invalid IP address.' });
+  const r = await exec('DELETE FROM blocked_ips WHERE ip = $1', [ip]);
+  if (!r.rowCount) return res.status(404).json({ error: 'That IP address is not blocked.' });
+  await loadBlocked();
+  write({ req, event: 'staff_action', target: `IP unblocked: ${ip}` });
   res.json({ ok: true });
 }));
 
