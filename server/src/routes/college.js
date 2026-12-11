@@ -117,7 +117,7 @@ router.post(
 // The college is found by its name. If the other leader (CL or ACL) of the same college has already
 // registered, this person joins that college and sees the same temporary code. A third login is refused.
 async function registerTemporary(req, res, role) {
-  const collegeName = text(req.body?.college_name, 150);
+  const collegeName = text(req.body?.college_name, 150).toUpperCase();
   if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
   const email = cleanEmail(req.body?.email, { required: true });
   const phone = cleanPhone(req.body?.phone);
@@ -185,10 +185,11 @@ const norm = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').tr
 
 // CL / ACL phone number: required, digits only (spaces and dashes are removed), optional + at the start.
 // CL / ACL full name: required, 2 to 100 characters.
+// Names and college names are saved in capitals; email, phone and password exactly as typed
 function cleanName(v) {
   const name = text(v, 100);
   if (name.length < 2) throw httpError(400, 'Enter your full name.');
-  return name;
+  return name.toUpperCase();
 }
 
 function cleanPhone(v) {
@@ -205,7 +206,7 @@ router.post(
     if ((await getSignupMode()) === 'temporary') return registerTemporary(req, res, role);
     const code = text(req.body?.cc_code, 12).toUpperCase().replace(/\s+/g, '');
     if (!code) throw httpError(400, 'Enter your CC code.');
-    const collegeName = text(req.body?.college_name, 150);
+    const collegeName = text(req.body?.college_name, 150).toUpperCase();
     if (collegeName.length < 3) throw httpError(400, 'Enter your college name.');
     const email = cleanEmail(req.body?.email, { required: true });
     const phone = cleanPhone(req.body?.phone);

@@ -40,6 +40,8 @@ export default function SignIn({ mode = 'login' }) {
   const [congrats, setCongrats] = useState(null);          // { code, college, role } after registering
   const needsCode = signupMode !== 'temporary';
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Names are written in capitals (email, phone and password stay exactly as typed)
+  const setCaps = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value.toUpperCase() }));
 
   // Already signed in? Go straight to the dashboard.
   useEffect(() => {
@@ -158,11 +160,11 @@ export default function SignIn({ mode = 'login' }) {
               )}
               <label>
                 College name
-                <input value={form.college_name} onChange={set('college_name')} maxLength={150} autoComplete="organization" required />
+                <input value={form.college_name} onChange={setCaps('college_name')} maxLength={150} autoComplete="organization" required />
               </label>
               <label>
                 {form.role === 'acl' ? 'ACL' : 'CL'} full name
-                <input value={form.name} onChange={set('name')} maxLength={100} autoComplete="name" placeholder="As it should appear on records" required />
+                <input value={form.name} onChange={setCaps('name')} maxLength={100} autoComplete="name" placeholder="As it should appear on records" required />
               </label>
             </>
           )}

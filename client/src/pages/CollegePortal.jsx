@@ -260,7 +260,10 @@ export default function CollegePortal() {
     );
   }
 
-  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Name, department and year are written in capitals (email and phone stay exactly as typed)
+  const CAPS = ['full_name', 'department', 'year'];
+  const setField = (key) => (e) =>
+    setForm((f) => ({ ...f, [key]: CAPS.includes(key) ? e.target.value.toUpperCase() : e.target.value }));
 
   if (loading) {
     return (

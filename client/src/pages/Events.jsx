@@ -283,8 +283,10 @@ function RegisterForm({ fixedEvent, saved, onDone, needDocs }) {
     if (tries) formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
   }, [tries]);
 
+  // Name and college are written in capitals (email and mobile stay exactly as typed)
+  const CAPS = ['full_name', 'college'];
   const set = (k) => (e) => {
-    setF({ ...f, [k]: e.target.value });
+    setF({ ...f, [k]: CAPS.includes(k) ? e.target.value.toUpperCase() : e.target.value });
     if (errs[k]) setErrs({ ...errs, [k]: undefined });
   };
 

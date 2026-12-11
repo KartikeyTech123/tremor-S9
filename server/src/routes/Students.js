@@ -70,16 +70,17 @@ function cleanAge(raw) {
   return age;
 }
 
+// Name and college are saved in capitals; email and mobile exactly as typed
 function cleanName(raw) {
   const v = text(raw, 80);
   if (v.length < 2) throw httpError(400, 'Enter the full name.');
-  return v;
+  return v.toUpperCase();
 }
 
 function cleanCollege(raw) {
   const v = text(raw, 150);
   if (v.length < 2) throw httpError(400, 'Enter the college name.');
-  return v;
+  return v.toUpperCase();
 }
 
 async function eventFrom(raw, { mustBeOpen = false } = {}) {

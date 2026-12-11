@@ -80,12 +80,13 @@ export function cleanParticipant(body = {}) {
     }
   }
 
+  // Name, department and year are saved in capitals; email and phone exactly as typed
   return {
-    full_name: fullName,
+    full_name: fullName.toUpperCase(),
     phone,
     email: cleanEmail(body.email),
-    department: text(body.department, 80) || null,
-    year: text(body.year, 20) || null,
+    department: text(body.department, 80).toUpperCase() || null,
+    year: text(body.year, 20).toUpperCase() || null,
     age
   };
 }
