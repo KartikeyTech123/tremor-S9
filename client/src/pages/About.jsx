@@ -66,7 +66,9 @@ export default function About() {
       {/* 1. About the college: crest on the left, text on the right */}
       <section className="block ab-split" id="college" aria-labelledby="ab-college-title">
         <div className="ab-media">
-          <img src="/images/college-logo.png" alt="K.P.B Hinduja College of Commerce crest" loading="lazy" />
+          <a href="https://www.hindujacollege.edu.in/" target="_blank" rel="noopener noreferrer" className="ab-media-link">
+            <img src="/images/college-logo.png" alt="K.P.B Hinduja College of Commerce website" loading="lazy" />
+          </a>
         </div>
         <div className="ab-text">
           <h2 className="section-title chrome-text" id="ab-college-title">About K.P.B Hinduja College</h2>

@@ -1596,6 +1596,13 @@ body.nf404-open {
   transition: transform .5s cubic-bezier(.2, .8, .2, 1), filter .5s;
 }
 
+/* the college crest is a link to the college website */
+.ab-media-link {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
 .ab-media:hover img {
   transform: scale(1.04);
 }

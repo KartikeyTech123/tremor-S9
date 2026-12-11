@@ -41,7 +41,7 @@ export default function BottomNav() {
 
       {/* Top right: college logo, and under it the menu button (phones and tablets only) */}
       <div className="bnav-right">
-        <a href="https://www.hindujacollege.com" target="_blank" rel="noopener noreferrer" className="bnav-logo-right">
+        <a href="https://www.hindujacollege.edu.in/" target="_blank" rel="noopener noreferrer" className="bnav-logo-right">
           <img src="/images/college-logo.png" alt="K.P.B. Hinduja College website" className="bnav-logo-img" />
         </a>
         <button
