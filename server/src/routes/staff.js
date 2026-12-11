@@ -436,6 +436,41 @@ router.put('/emails/types', requireRole('cp'), wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Today's visits (CP only): from 12 am to 12 am India time, starts again at zero every midnight ----------
+const IST_MS = 5.5 * 3600 * 1000;
+const HOUR_MS = 3600 * 1000;
+/** Start of today in India (12:00 am IST), as a timestamp in ms. */
+function istMidnight(now = Date.now()) {
+  const ist = new Date(now + IST_MS);
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_MS;
+}
+
+router.get('/today', requireRole('cp'), wrap(async (req, res) => {
+  const now = Date.now();
+  const start = istMidnight(now);
+  const end = start + 24 * HOUR_MS;
+  const yStart = start - 24 * HOUR_MS;
+  const sameTimeYesterday = now - 24 * HOUR_MS;
+  const [today, yesterday, yesterdaySoFar, hours, pages, signups] = await Promise.all([
+    one(`SELECT count(*)::int AS views, count(DISTINCT visitor_id)::int AS visitors
+           FROM activity_logs WHERE event = 'page_view' AND ts >= $1 AND ts < $2`, [start, end]),
+    one(`SELECT count(*)::int AS views, count(DISTINCT visitor_id)::int AS visitors
+           FROM activity_logs WHERE event = 'page_view' AND ts >= $1 AND ts < $2`, [yStart, start]),
+    one(`SELECT count(*)::int AS views, count(DISTINCT visitor_id)::int AS visitors
+           FROM activity_logs WHERE event = 'page_view' AND ts >= $1 AND ts < $2`, [yStart, sameTimeYesterday]),
+    many(`SELECT floor((ts - $1) / ${HOUR_MS})::int AS hour, count(*)::int AS views, count(DISTINCT visitor_id)::int AS visitors
+            FROM activity_logs WHERE event = 'page_view' AND ts >= $1 AND ts < $2 GROUP BY hour ORDER BY hour`, [start, end]),
+    many(`SELECT path, count(*)::int AS views FROM activity_logs
+           WHERE event = 'page_view' AND ts >= $1 AND ts < $2 GROUP BY path ORDER BY views DESC LIMIT 10`, [start, end]),
+    one(`SELECT
+           (SELECT count(*)::int FROM activity_logs WHERE event = 'student_register' AND ts >= $1 AND ts < $2) AS students,
+           (SELECT count(*)::int FROM activity_logs WHERE event = 'register_success' AND ts >= $1 AND ts < $2) AS colleges,
+           (SELECT count(*)::int FROM activity_logs WHERE event = 'contact_submit' AND ts >= $1 AND ts < $2) AS queries`, [start, end])
+  ]);
+  const byHour = Array.from({ length: 24 }, (_, h) => hours.find((x) => x.hour === h) || { hour: h, views: 0, visitors: 0 });
+  res.json({ start, end, now, today, yesterday, yesterdaySoFar, byHour, pages, signups });
+}));
+
 // ---------- Blocked IPs (CP only): suspicious addresses, block and unblock ----------
 // Suspicious = failed sign-ins, security alerts (lockouts, rate limits) or a very high number of
 // requests in the last 7 days. Blocking takes effect at once (ipBlock.js).

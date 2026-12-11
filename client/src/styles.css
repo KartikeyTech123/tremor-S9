@@ -1042,7 +1042,13 @@ tr:hover td {
 
 .bar small {
   font-size: .6rem;
-  color: var(--muted)
+  color: var(--muted);
+  white-space: nowrap
+}
+
+/* Today's visits: hours that have not come yet are faint */
+.bar.is-future i {
+  opacity: .25
 }
 
 .alert {
@@ -1187,6 +1193,16 @@ tr:hover td {
 .ft-nav a:hover,
 .ft-legal a:hover {
   text-shadow: 0 0 12px rgba(255, 255, 255, .8);
+}
+
+/* Desktop: the menu (About us … Sign in) is fixed at the bottom left of the screen, so the footer's
+   content starts to the right of it instead of running underneath. Below 900px the menu is a
+   button at the top right, so the footer keeps its normal padding there. */
+@media (min-width: 901px) {
+  .footer.ft {
+    padding-left: calc(2vw + 200px);
+    padding-right: calc(2vw + 90px);
+  }
 }
 
 /* ---------- FAQ (About page) ---------- */

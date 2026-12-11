@@ -18,6 +18,7 @@ const TABS = [
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
+  { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
   { id: 'ips', label: 'Blocked IPs', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
@@ -795,6 +796,76 @@ function EmailsTab() {
   );
 }
 
+/* ---------------- Today's visits (CP): 12 am to 12 am India time, back to zero every midnight ---------------- */
+const IST = { timeZone: 'Asia/Kolkata' };
+const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+function TodayTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [tick, setTick] = useState(Date.now());
+
+  const load = () => api('/staff/today').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 60 * 1000); // fresh numbers every minute
+    const c = setInterval(() => setTick(Date.now()), 1000);
+    return () => { clearInterval(t); clearInterval(c); };
+  }, []);
+  // Past midnight while the page is open: load the new day straight away
+  useEffect(() => { if (d && tick >= d.end) load(); }, [tick, d]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading today&rsquo;s visits…</p>;
+
+  const left = Math.max(0, d.end - tick);
+  const resetIn = `${Math.floor(left / 3600000)} h ${Math.floor((left % 3600000) / 60000)} min`;
+  const day = new Date(d.start + 1).toLocaleDateString('en-IN', { ...IST, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const diff = d.today.views - d.yesterdaySoFar.views;
+  const maxHour = Math.max(1, ...d.byHour.map((h) => h.views));
+  const nowHour = Math.floor((tick - d.start) / 3600000);
+
+  return (
+    <div className="logs">
+      {err && <p className="error">{err}</p>}
+      <p className="muted">
+        <b>{day}</b> · counted from 12:00 am to 12:00 am India time. The count goes back to zero at midnight, in {resetIn}.
+      </p>
+
+      <div className="stat-grid">
+        <div className="stat"><b>{fmt(d.today.views)}</b><span>Times the website was opened today (pages opened)</span></div>
+        <div className="stat"><b>{fmt(d.today.visitors)}</b><span>Different visitors today</span></div>
+        <div className="stat">
+          <b>{diff >= 0 ? '+' : '−'}{fmt(Math.abs(diff))}</b>
+          <span>vs yesterday by this time ({fmt(d.yesterdaySoFar.views)})</span>
+        </div>
+        <div className="stat"><b>{fmt(d.yesterday.views)}</b><span>Yesterday, whole day ({fmt(d.yesterday.visitors)} visitors)</span></div>
+      </div>
+
+      <div className="stat-grid">
+        <div className="stat"><b>{fmt(d.signups.students)}</b><span>Student registrations today</span></div>
+        <div className="stat"><b>{fmt(d.signups.colleges)}</b><span>CL / ACL registrations today</span></div>
+        <div className="stat"><b>{fmt(d.signups.queries)}</b><span>Contact queries today</span></div>
+      </div>
+
+      <h3 className="sub">Hour by hour (India time)</h3>
+      <div className="bars">
+        {d.byHour.map((h) => (
+          <div className={`bar${h.hour > nowHour ? ' is-future' : ''}`} key={h.hour}
+            title={`${hourLabel(h.hour)} to ${hourLabel((h.hour + 1) % 24)}: ${h.views} pages opened, ${h.visitors} visitors`}>
+            <i style={{ height: `${(h.views / maxHour) * 100}%` }} />
+            <small>{h.hour % 3 === 0 ? hourLabel(h.hour) : ''}</small>
+          </div>
+        ))}
+      </div>
+
+      <h3 className="sub">Most opened pages today</h3>
+      {d.pages.length === 0 && <p className="muted">No visits yet today.</p>}
+      {d.pages.map((p) => <p key={p.path}><b>{p.path}</b> · {fmt(p.views)} {p.views === 1 ? 'time' : 'times'}</p>)}
+      <p className="muted small">Updates every minute. Last updated {new Date(d.now).toLocaleTimeString('en-IN', { ...IST, timeStyle: 'short' })}.</p>
+    </div>
+  );
+}
+
 /* ---------------- Blocked IPs (CP): suspicious addresses, block and unblock ---------------- */
 function IpBlockTab() {
   const [d, setD] = useState(null);
@@ -1026,7 +1097,7 @@ export default function Dashboard() {
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentSignupsPanel readOnly={readOnly} />,
-    team: <TeamTab />, emails: <EmailsTab />, ips: <IpBlockTab />, logs: <LogsTab />
+    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   return (
