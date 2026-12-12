@@ -1066,7 +1066,7 @@ tr:hover td {
   padding: 56px 5vw 28px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "nav nav" "address legal" "copy copy";
+  grid-template-areas: "nav nav" "address legal" "follow follow" "copy copy";
   align-items: end;
   justify-content: stretch;
   gap: 22px 32px;
@@ -1136,7 +1136,7 @@ tr:hover td {
 @media (max-width: 640px) {
   .footer.ft {
     grid-template-columns: 1fr;
-    grid-template-areas: "nav" "address" "legal" "copy";
+    grid-template-areas: "nav" "address" "legal" "follow" "copy";
   }
 
   .ft-legal {
@@ -1202,6 +1202,54 @@ tr:hover td {
   .footer.ft {
     padding-left: calc(2vw + 200px);
     padding-right: calc(2vw + 90px);
+  }
+}
+
+/* Footer "Follow us" (the Instagram link is set in config.js) */
+.ft-follow {
+  grid-area: follow;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ft-follow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.ft-follow a:hover {
+  padding-left: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ft-insta {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  transition: transform .2s ease;
+}
+
+.ft-follow a:hover .ft-insta {
+  transform: scale(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-insta {
+    transition: none;
+  }
+
+  .ft-follow a:hover .ft-insta {
+    transform: none;
   }
 }
 
