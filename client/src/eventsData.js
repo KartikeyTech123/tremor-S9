@@ -371,7 +371,7 @@ export const CATEGORIES = {
         "tier": "Tier 1",
         "hook": "Beyond Steps, Beyond Limits.",
         "facts": [
-          "6–8 Members per CC (Including Backstage Helpers)",
+          "8–12 Members per CC (Including Backstage Helpers)",
           "Performance: 4–6 Minutes",
           "Stage Setup and Clearance: 1–2 Minutes"
         ],
