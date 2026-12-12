@@ -9,7 +9,7 @@ import {
 } from '../security.js';
 import { write, alert } from '../tracking.js';
 import { clean } from '../validate.js';
-import { wrap } from '../http.js';
+import { wrap } from '../contingentShared.js';
 
 const router = Router();
 

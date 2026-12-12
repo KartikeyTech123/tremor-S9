@@ -67,7 +67,7 @@ export default function About() {
       <section className="block ab-split" id="college" aria-labelledby="ab-college-title">
         <div className="ab-media">
           <a href="https://www.hindujacollege.edu.in/" target="_blank" rel="noopener noreferrer" className="ab-media-link">
-            <img src="/images/college-logo.png" alt="K.P.B Hinduja College of Commerce website" loading="lazy" />
+            <img src="/images/college-logo.webp" alt="K.P.B Hinduja College of Commerce website" loading="lazy" />
           </a>
         </div>
         <div className="ab-text">
@@ -105,7 +105,7 @@ export default function About() {
           </p>
         </div>
         <div className="ab-media ab-media-round">
-          <img src="/images/tremor-logo.png" alt={`${SITE.festName} ${SITE.edition} logo`} loading="lazy" />
+          <img src="/images/tremor-logo.webp" alt={`${SITE.festName} ${SITE.edition} logo`} loading="lazy" />
         </div>
       </section>
 

@@ -8,7 +8,7 @@ import { one, many, exec, DEPARTMENTS, LEVELS } from '../db.js';
 import { requireRole } from '../security.js';
 import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
-import { wrap } from '../http.js';
+import { wrap } from '../contingentShared.js';
 import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
 import { cleanIp, plainIp, loadBlocked } from '../ipBlock.js';
 import {

@@ -42,6 +42,7 @@ export const SITE = {
 // Page keys: home, about, events, archive, sponsors, members, contact
 export const MEDIA = {
   intro: '/videos/intro.mp4',
+  introMobile: '/videos/intro-mobile.mp4', // smaller copy of the opening film, for phones
   about: '/videos/about.mp4',
   signin: '/videos/signin.mp4',
   members: '/videos/members-bg.mp4',

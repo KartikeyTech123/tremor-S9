@@ -9,7 +9,9 @@ import PageShell from '../components/PageShell.jsx';
 // The college logo (top right) and the menu (bottom left) come from components/Navbar.jsx.
 // As you scroll, the big TREMOR logo flies to the top left and turns into the navbar logo.
 
-const LOGO = '/images/tremor-s9-logo.webp';
+const LOGO = '/images/tremor-s9-logo-1600.webp';
+const LOGO_SMALL = '/images/tremor-s9-logo-800.webp'; // phones
+const LOGO_SET = `${LOGO_SMALL} 800w, ${LOGO} 1600w`;
 const LOGO_RATIO = 603 / 1400; // height / width of the logo image
 const FLIGHT_DISTANCE = 360;   // pixels of scrolling until the logo has landed
 
@@ -66,10 +68,10 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 // ---------------------------------------------------------------------
 // The strip under the hero: a straight band that slides left to right and loops forever.
 // Text: K.P.B HINDUJA COLLEGE  [butterfly]  TREMOR  [horse] ...
-// The horse picture is /images/horse.png (the same one used for the pointer).
+// The horse picture is /images/horse.webp (the same one used for the pointer).
 // Size and speed are CSS variables in styles.css:  --hm-strip-font, --hm-strip-horse, --hm-strip-butterfly, --hm-strip-speed
 // ---------------------------------------------------------------------
-const HORSE = '/images/horse.png';
+const HORSE = '/images/horse.webp';
 const BUTTERFLY = '/images/butterfly.webp';  // put butterfly.webp in client/public/images/
 
 function Strip() {
@@ -227,7 +229,7 @@ export default function Home() {
       {createPortal(
         <>
           <div className="hm-backdrop" ref={backdropRef} aria-hidden="true" />
-          <img className="hm-flight" ref={flightRef} src={LOGO} alt="" aria-hidden="true" />
+          <img className="hm-flight" ref={flightRef} src={LOGO} srcSet={LOGO_SET} sizes="(max-width: 640px) 100vw, 1500px" fetchpriority="high" alt="" aria-hidden="true" />
         </>,
         document.body
       )}
@@ -235,7 +237,7 @@ export default function Home() {
       <section className="hm-hero" ref={heroRef}>
         <div className="hm-hero-inner">
           <h1 className="hm-title">
-            <img ref={logoRef} className="hm-logo" src={LOGO} alt={`${SITE.festName} Season 9`} width="1400" height="603" />
+            <img ref={logoRef} className="hm-logo" src={LOGO} srcSet={LOGO_SET} sizes="(max-width: 640px) 100vw, 1500px" fetchpriority="high" alt={`${SITE.festName} Season 9`} width="1400" height="603" />
           </h1>
           <p className="hm-theme">{SITE.theme}</p>
           <Countdown />

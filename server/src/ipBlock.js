@@ -26,8 +26,6 @@ export async function loadBlocked() {
   return blocked.size;
 }
 
-export const isBlocked = (ip) => blocked.has(plainIp(ip));
-
 /** First middleware of the app: blocked addresses get nothing but a 403. */
 export function ipBlocker(req, res, next) {
   const ip = plainIp(req.ip);

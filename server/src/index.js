@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { migrate, seed, pool } from './db.js';
 import { applyEventsVersion, seedFestEvents } from './festEvents.js';
+import { siteFiles } from './siteFiles.js';
 import { visitorMiddleware, requestLogger, alert } from './tracking.js';
 import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffGate, staffIpAllowed } from './security.js';
 import authRoutes from './routes/auth.js';
@@ -192,14 +193,8 @@ app.use('/uploads', express.static(path.resolve('uploads'), { dotfiles: 'deny', 
 const dist = path.resolve('../client/dist');
 if (fs.existsSync(dist)) {
   const indexHtml = path.join(dist, 'index.html');
-  // Built files have hashed names, so they can be cached for a year; index.html never is
-  app.use(express.static(dist, {
-    index: false,
-    maxAge: '1y',
-    setHeaders: (res, file) => {
-      if (!file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=86400');
-    }
-  }));
+  // Pictures, videos and built files: compressed and cached (siteFiles.js). index.html is never cached.
+  app.use(siteFiles(dist));
   app.get('*', (req, res) => {
     const page = req.path.replace(/\/+$/, '') || '/';
     res.setHeader('Cache-Control', 'no-cache');

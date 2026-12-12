@@ -36,13 +36,13 @@ export default function BottomNav() {
   return (
     <nav className={`bnav${open ? ' is-open' : ''}`} aria-label="Main menu">
       <Link to="/" className="bnav-logo" aria-label={`${SITE.festName} ${SITE.edition} home`}>
-        <img src="/images/tremor-logo.png" alt="" className="bnav-logo-img" />
+        <img src="/images/tremor-logo-small.webp" alt="" width="300" height="150" className="bnav-logo-img" />
       </Link>
 
       {/* Top right: college logo, and under it the menu button (phones and tablets only) */}
       <div className="bnav-right">
         <a href="https://www.hindujacollege.edu.in/" target="_blank" rel="noopener noreferrer" className="bnav-logo-right">
-          <img src="/images/college-logo.png" alt="K.P.B. Hinduja College website" className="bnav-logo-img" />
+          <img src="/images/college-logo-small.webp" width="216" height="249" alt="K.P.B. Hinduja College website" className="bnav-logo-img" />
         </a>
         <button
           type="button"

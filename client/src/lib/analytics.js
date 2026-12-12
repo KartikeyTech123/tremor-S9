@@ -23,11 +23,21 @@ const isPrivate = (pathname) => PRIVATE.some((p) => pathname.startsWith(p));
 
 export const analyticsEnabled = () => Boolean(gtmId() || gaId());
 
+// Google's script is heavy on phones, so it is fetched only once the page itself has finished loading
+// and the browser has a free moment. Page views before that wait in the dataLayer and are still counted.
 function addScript(src) {
-  const s = document.createElement('script');
-  s.async = true;
-  s.src = src;
-  document.head.appendChild(s);
+  const add = () => {
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = src;
+    document.head.appendChild(s);
+  };
+  const whenFree = () => setTimeout(() => {
+    if (window.requestIdleCallback) window.requestIdleCallback(add, { timeout: 2000 });
+    else add();
+  }, 2500);
+  if (document.readyState === 'complete') whenFree();
+  else window.addEventListener('load', whenFree, { once: true });
 }
 
 export function loadAnalytics() {

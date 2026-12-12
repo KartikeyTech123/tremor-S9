@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { many, one, exec } from '../db.js';
 import { write } from '../tracking.js';
 import { clean, isEmail } from '../validate.js';
-import { wrap } from '../http.js';
+import { wrap } from '../contingentShared.js';
 import { listFestEvents } from '../festEvents.js';
 import { closedCategories } from '../signupMode.js';
 import { adminQuery } from '../mailer.js';

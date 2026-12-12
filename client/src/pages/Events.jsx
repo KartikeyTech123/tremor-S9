@@ -14,6 +14,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
+import { useIntroPlaying } from '../components/IntroGate.jsx';
 import { api } from '../lib/api.js';
 import { SITE } from '../config.js';
 import { CATEGORIES, CATEGORY_ORDER, CONDUCT, NO_SHOW, POINTS, TIERS } from '../eventsData.js';
@@ -161,7 +162,9 @@ function Emblem({ k, className = 'ev-emblem' }) {
    With data saver on, only the gradient shows. */
 function Backdrop({ color }) {
   const vid = useRef(null);
-  const [off, setOff] = useState(() => !!navigator.connection?.saveData);
+  const intro = useIntroPlaying(); // wait for the opening film to finish before loading this one
+  const [failed, setFailed] = useState(() => !!navigator.connection?.saveData);
+  const off = failed || intro;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -200,7 +203,7 @@ function Backdrop({ color }) {
           preload="auto"
           onLoadedData={() => setReady(true)}
           onPlaying={() => setReady(true)}
-          onError={() => setOff(true)}
+          onError={() => setFailed(true)}
         />
       )}
       <div className="ev-orbs">
@@ -436,7 +439,7 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [view, setView] = useState(game ? 'info' : 'form');
-  const [current, setCurrent] = useState(game);
+  const [current] = useState(game);
   const [done, setDone] = useState(null);
   const cat = current ? CATEGORIES[current.cat] : null;
   const color = cat ? cat.color : 'crystal';

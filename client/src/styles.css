@@ -1,17 +1,202 @@
 /* ==========================================================================
-   CUSTOM DISPLAY FONT
-   Put your font file in client/public/fonts/ as tremor-display.woff2
-   (or tremor-display.otf / tremor-display.ttf)
+   FONTS: served from our own server (files in client/src/fonts, SIL Open Font License)
    ========================================================================== */
 @font-face {
-  font-family: 'TremorDisplay';
-  src: url('/fonts/tremor-display.woff2') format('woff2'),
-    url('/fonts/tremor-display.otf') format('opentype'),
-    url('/fonts/tremor-display.ttf') format('truetype');
-
-  font-weight: 100 900;
-  font-style: normal;
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 400;
   font-display: swap;
+  src: url(./fonts/cormorant-garamond-400i-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400i-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400i-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400i-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./fonts/cormorant-garamond-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/playfair-display-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/playfair-display-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url(./fonts/poppins-300-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url(./fonts/poppins-300-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/poppins-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/poppins-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./fonts/poppins-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./fonts/poppins-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./fonts/poppins-600-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./fonts/poppins-600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Syncopate';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/syncopate-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Syncopate';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/syncopate-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Syncopate';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(./fonts/syncopate-700-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Syncopate';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(./fonts/syncopate-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* ==========================================================================
@@ -281,10 +466,24 @@ textarea {
 
 /* ===== HORSE POINTER: change the path below to your horse image ===== */
 .bnav {
-  --horse-img: url('/images/horse.png');
+  --horse-img: url('/images/horse.webp');
 }
 
 /* ---------- Intro film (first visit per tab) ---------- */
+/* The page is already there behind the film: it takes no part in the layout itself, and it cannot scroll */
+.intro-behind {
+  display: contents
+}
+
+.intro-on {
+  overflow: hidden
+}
+
+/* The page's fade-in waits until the film is over */
+.intro-on .route-wrap {
+  animation: none
+}
+
 .intro {
   position: fixed;
   inset: 0;
@@ -2508,83 +2707,8 @@ body.nf404-open {
   gap: 26px;
 }
 
-.cm-hod.cm-hod-row {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  align-items: stretch;
-  text-align: left;
-  padding: 0;
-  background: #000;
-  transform: none;
-}
-
-.cm-hod.cm-hod-row.cm-flip {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-}
-
-.cm-hod.cm-hod-row.cm-flip .cm-face {
-  order: 2;
-}
-
-.cm-hod.cm-hod-row .cm-face {
-  width: auto;
-  height: calc(100% - 24px);
-  min-height: 300px;
-  margin: 12px;
-  border-radius: 16px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 10px 24px rgba(0, 0, 0, .5);
-}
-
-.cm-hod.cm-hod-row:hover .cm-face {
-  transform: none;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .7), 0 0 40px rgba(255, 255, 255, .3);
-}
-
-.cm-hod.cm-hod-row .cm-face img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-.cm-hod.cm-hod-row .cm-body {
-  margin: 0;
-  padding: 26px 34px;
-  justify-content: center;
-  gap: 10px;
-  background: transparent;
-}
-
-.cm-hod.cm-hod-row .cm-name {
-  font-size: clamp(1.5rem, 3vw, 2.1rem);
-}
-
-.cm-hod.cm-hod-row .cm-mono {
-  font-size: 4rem;
-}
-
-.cm-hod.cm-hod-row:hover {
-  transform: translateY(-4px);
-}
-
-@media (max-width: 820px) {
-
-  .cm-hod.cm-hod-row,
-  .cm-hod.cm-hod-row.cm-flip {
-    grid-template-columns: 1fr;
-  }
-
-  .cm-hod.cm-hod-row .cm-face,
-  .cm-hod.cm-hod-row.cm-flip .cm-face {
-    order: 0;
-    height: 280px;
-    min-height: 280px;
-  }
-}
-
 /* Keep the photo the same size on every wide card: it fills the box instead of stretching it */
-.cm-profile.cm-feature .cm-face,
-.cm-hod.cm-hod-row .cm-face {
+.cm-profile.cm-feature .cm-face {
   position: relative;
   height: auto;
   align-self: stretch;
@@ -2593,8 +2717,7 @@ body.nf404-open {
   overflow: hidden;
 }
 
-.cm-profile.cm-feature .cm-face img,
-.cm-hod.cm-hod-row .cm-face img {
+.cm-profile.cm-feature .cm-face img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2605,8 +2728,7 @@ body.nf404-open {
 
 @media (max-width: 820px) {
 
-  .cm-profile.cm-feature .cm-face,
-  .cm-hod.cm-hod-row .cm-face {
+  .cm-profile.cm-feature .cm-face {
     min-height: 320px;
   }
 }
@@ -2614,18 +2736,15 @@ body.nf404-open {
 /* =====================================================================
    Smaller photos: narrower photo column, and the photo never grows taller than 440px
    ===================================================================== */
-.cm-profile.cm-feature,
-.cm-hod.cm-hod-row {
+.cm-profile.cm-feature {
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
 }
 
-.cm-profile.cm-feature.cm-flip,
-.cm-hod.cm-hod-row.cm-flip {
+.cm-profile.cm-feature.cm-flip {
   grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
 }
 
-.cm-profile.cm-feature .cm-face,
-.cm-hod.cm-hod-row .cm-face {
+.cm-profile.cm-feature .cm-face {
   min-height: 300px;
   max-height: 440px;
   align-self: center;
@@ -2635,14 +2754,11 @@ body.nf404-open {
 @media (max-width: 820px) {
 
   .cm-profile.cm-feature,
-  .cm-profile.cm-feature.cm-flip,
-  .cm-hod.cm-hod-row,
-  .cm-hod.cm-hod-row.cm-flip {
+.cm-profile.cm-feature.cm-flip {
     grid-template-columns: 1fr;
   }
 
-  .cm-profile.cm-feature .cm-face,
-  .cm-hod.cm-hod-row .cm-face {
+  .cm-profile.cm-feature .cm-face {
     height: 300px;
     min-height: 300px;
     max-height: 300px;
@@ -2785,7 +2901,7 @@ body.nf404-open {
 /* ======================================================================
    HOME PAGE · pages/Home.jsx   (every class starts with "hm-")
    The big logo flies to the top left on scroll and turns into the navbar logo.
-   Images: client/public/images/home/tremor-s9-logo.webp and eclipse-bg.jpg
+   Images: client/public/images/tremor-s9-logo-1600.webp (phones: -800) and eclipse-bg.webp
    ====================================================================== */
 
 /* On Home the eclipse picture replaces the background video */
@@ -2803,7 +2919,7 @@ body.nf404-open {
   opacity: .82;
   background:
     linear-gradient(180deg, rgba(2, 6, 13, .2) 0%, rgba(2, 6, 13, .1) 45%, rgba(2, 6, 13, .4) 100%),
-    url("/images/eclipse-bg.jpg") center top / cover no-repeat;
+    url("/images/eclipse-bg.webp") center top / cover no-repeat;
   will-change: opacity;
 }
 
@@ -2965,12 +3081,6 @@ body.nf404-open {
 }
 
 /* ---------- Moving strip (full width) ---------- */
-
-@keyframes hmMarquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
 
 /* ---------- Intro ---------- */
 .hm-intro {
@@ -4686,7 +4796,7 @@ body[data-page="about"] .bg-video {
 .cx-congrats-card {
   background:
     linear-gradient(180deg, rgba(3, 8, 20, .55) 0%, rgba(3, 8, 20, .78) 100%),
-    url('/images/eclipse-bg.jpg') center top / cover no-repeat,
+    url('/images/eclipse-bg.webp') center top / cover no-repeat,
     #050d16;
 }
 
@@ -5076,9 +5186,7 @@ body[data-page="about"] .bg-video {
 }
 
 .cm .cm-profile.cm-feature,
-.cm .cm-profile.cm-feature.cm-flip,
-.cm .cm-hod.cm-hod-row,
-.cm .cm-hod.cm-hod-row.cm-flip {
+.cm .cm-profile.cm-feature.cm-flip {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 36px;
@@ -5093,8 +5201,7 @@ body[data-page="about"] .bg-video {
   padding-top: 4px
 }
 
-.cm .cm-profile.cm-feature .cm-face,
-.cm .cm-hod.cm-hod-row .cm-face {
+.cm .cm-profile.cm-feature .cm-face {
   order: 0;
   position: relative;
   width: 100%;
@@ -5106,8 +5213,7 @@ body[data-page="about"] .bg-video {
   align-self: start
 }
 
-.cm .cm-profile.cm-feature .cm-face img,
-.cm .cm-hod.cm-hod-row .cm-face img {
+.cm .cm-profile.cm-feature .cm-face img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -5116,8 +5222,7 @@ body[data-page="about"] .bg-video {
   object-position: center top
 }
 
-.cm .cm-profile.cm-feature .cm-body,
-.cm .cm-hod.cm-hod-row .cm-body {
+.cm .cm-profile.cm-feature .cm-body {
   margin: 0;
   padding: 0;
   gap: 10px;
@@ -5135,8 +5240,7 @@ body[data-page="about"] .bg-video {
 }
 
 .cm .cm-name,
-.cm .cm-profile.cm-feature .cm-name,
-.cm .cm-hod.cm-hod-row .cm-name {
+.cm .cm-profile.cm-feature .cm-name {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 500;
   font-size: clamp(1.7rem, 3vw, 2.3rem);
@@ -5242,16 +5346,13 @@ body[data-page="about"] .bg-video {
 @media (max-width: 820px) {
 
   .cm .cm-profile.cm-feature,
-  .cm .cm-profile.cm-feature.cm-flip,
-  .cm .cm-hod.cm-hod-row,
-  .cm .cm-hod.cm-hod-row.cm-flip {
+.cm .cm-profile.cm-feature.cm-flip {
     grid-template-columns: 1fr;
     gap: 18px;
     padding: 26px 0
   }
 
-  .cm .cm-profile.cm-feature .cm-face,
-  .cm .cm-hod.cm-hod-row .cm-face {
+  .cm .cm-profile.cm-feature .cm-face {
     width: min(100%, 260px);
     justify-self: center;
     margin-inline: auto
@@ -5264,20 +5365,17 @@ body[data-page="about"] .bg-video {
 }
 
 /* =====================================================================
-   SIGN IN (/signin): full-screen background image
+   SIGN IN (/signin): plain background, shown while the video loads
    ===================================================================== */
 body[data-page="signin"] .bg-fallback {
-  background: #01030f url('/images/signin-bg.webp') center / cover no-repeat
+  background: #01030f
 }
 
 /* =====================================================================
-   MEMBERS (/members): full-screen background image (images/download.jpg)
-   A light dark tint on top keeps the cards and text easy to read.
+   MEMBERS (/members): plain background, shown while the video loads
    ===================================================================== */
 body[data-page="members"] .bg-fallback {
-  background:
-    linear-gradient(180deg, rgba(1, 3, 15, .25) 0%, rgba(1, 3, 15, .45) 100%),
-    #01030f url('/images/download.jpg') center / cover no-repeat
+  background: #01030f
 }
 
 /* The background video (videos/members-bg.mp4) gets the same dark tint so the cards stay readable */
@@ -5315,7 +5413,6 @@ body[data-page="members"] .bg-video {
 .cm-profile,
 .cm-profile.cm-feature,
 .cm-hod,
-.cm-hod.cm-hod-row,
 .cm-soon {
   background: linear-gradient(180deg, rgba(14, 32, 64, .42), rgba(3, 8, 20, .58));
   border-color: rgba(142, 207, 232, .28);
@@ -5329,17 +5426,10 @@ body[data-page="members"] .bg-video {
 }
 
 /* =====================================================================
-   CONTACT (/contact): full-screen background image
+   CONTACT (/contact): plain background, shown while the video loads
    ===================================================================== */
 body[data-page="contact"] .bg-fallback {
-  background: #01030f url('/images/contact-bg.webp') center / 100% 100% no-repeat
-}
-
-/* Portrait (mobile-shaped) screens get the tall version of the background */
-@media (orientation: portrait) {
-  body[data-page="contact"] .bg-fallback {
-    background: #01030f url('/images/contact-bg-mobile.webp') center / 100% 100% no-repeat
-  }
+  background: #01030f
 }
 
 /* =====================================================================
@@ -7361,12 +7451,6 @@ body.ev-on .bg-fallback {
   }
 }
 
-@keyframes ev-spin {
-  to {
-    transform: rotate(360deg)
-  }
-}
-
 @keyframes ev-ripple {
   to {
     transform: scale(1);
@@ -7412,18 +7496,6 @@ body.ev-on .bg-fallback {
 
   50% {
     translate: 0 -8px
-  }
-}
-
-@keyframes ev-tick {
-  from {
-    opacity: 0;
-    transform: translateY(-40%)
-  }
-
-  to {
-    opacity: 1;
-    transform: none
   }
 }
 
@@ -8201,7 +8273,6 @@ body.ev-on .bg-fallback {
 }
 
 /* Members and Team logins rows */
-.dash-member,
 .dash-login {
   display: grid;
   grid-template-columns: 1fr 140px 1fr 1.2fr auto;
@@ -8213,7 +8284,6 @@ body.ev-on .bg-fallback {
   grid-template-columns: 1fr 1.2fr 140px 130px minmax(0, 1.6fr)
 }
 
-.dash-member select,
 .dash-login select {
   margin-top: 0;
   max-width: none
@@ -8229,7 +8299,6 @@ body.ev-on .bg-fallback {
 
 @media (max-width: 900px) {
 
-  .dash-member,
   .dash-login {
     grid-template-columns: 1fr 1fr
   }

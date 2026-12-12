@@ -6,7 +6,7 @@ import { MEDIA } from '../config.js';
 // The people are listed at the top of components/CoreCommittee.jsx.
 export default function Members() {
   return (
-    // Background: the video videos/members-bg.mp4 (images/download.jpg is shown only if it cannot play)
+    // Background: the video videos/members-bg.mp4
     <PageShell video={MEDIA.members} className="members">
       {/* Same look as the big "Events" title on the Events page; styles are under ".bb-" in styles.css */}
       <section className="page-hero bb-hero">

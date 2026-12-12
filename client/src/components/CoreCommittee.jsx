@@ -114,7 +114,7 @@ const DEPARTMENT_LIST = [
   },
   { wing: 'dept', id: 'operations', tab: 'Head of Operations', title: 'Head of Operations',
     lead: 'Holding the fest together —', desc: 'overseeing every department and keeping Tremor S9 running on the ground.',
-    people: [head('Head of Operations', 'Arihant Chhajed', 'operations-arihant')] },
+    people: [head('Head of Operations', 'Arihant Chhajed', 'operations-arihant')], complete: true },
   { wing: 'dept', id: 'events', tab: 'Events', title: 'Events',
     lead: 'Architects of the lineup —', desc: 'planning, scheduling, and coordinating every event of Tremor S9.',
     people: [hod('Khetendra Singh Rathore', 'events-khetendrasingh-rathore'), hod('Krishi Joshi', 'events-krishi-joshi')] },

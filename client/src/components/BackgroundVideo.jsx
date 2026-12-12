@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBackground } from '../lib/background.jsx';
+import { useIntroPlaying } from './IntroGate.jsx';
 
 // One fixed background video behind every page. It sits outside the animated page
 // wrapper, so page transitions cannot hide it.
 export default function BackgroundVideo() {
   const { video } = useBackground();
+  const intro = useIntroPlaying(); // wait for the opening film, so the two don't compete for the connection
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
   const saveData = navigator.connection?.saveData;
@@ -19,9 +21,9 @@ export default function BackgroundVideo() {
     el.muted = true;
     const p = el.play();
     if (p && p.catch) p.catch(() => {});
-  }, [video, failed]);
+  }, [video, failed, intro]);
 
-  if (!video || failed || saveData) {
+  if (!video || failed || saveData || intro) {
     return <div className="bg-fallback" aria-hidden="true" />;
   }
 

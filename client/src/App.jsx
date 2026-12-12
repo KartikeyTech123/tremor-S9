@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import BackgroundVideo from './components/BackgroundVideo.jsx';
 import IntroGate from './components/IntroGate.jsx';
@@ -8,21 +8,24 @@ import { track } from './lib/track.js';
 import { loadAnalytics, pageView } from './lib/analytics.js';
 import { applySeo } from './lib/seo.js';
 import Home from './pages/Home.jsx';
-import About from './pages/About.jsx';
-import Archive from './pages/Archive.jsx';
-import Events from './pages/Events.jsx';
-import Sponsors from './pages/Sponsors.jsx';
-import Members from './pages/Members.jsx';
-import Contact from './pages/Contact.jsx';
-import SignIn from './pages/SignIn.jsx';
-import StaffLogin from './pages/StaffLogin.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import CollegePortal from './pages/CollegePortal.jsx';
-import Privacy from './pages/Privacy.jsx';
-import Terms from './pages/Terms.jsx';
-import ThankYou from './pages/ThankYou.jsx';
 import { SITE } from './config.js';
 import { Gate } from './lib/launch.jsx';
+
+// Every page except Home is its own small file, downloaded when it is opened. So a visitor on a phone
+// never downloads, for example, the staff dashboard.
+const About = lazy(() => import('./pages/About.jsx'));
+const Archive = lazy(() => import('./pages/Archive.jsx'));
+const Events = lazy(() => import('./pages/Events.jsx'));
+const Sponsors = lazy(() => import('./pages/Sponsors.jsx'));
+const Members = lazy(() => import('./pages/Members.jsx'));
+const Contact = lazy(() => import('./pages/Contact.jsx'));
+const SignIn = lazy(() => import('./pages/SignIn.jsx'));
+const StaffLogin = lazy(() => import('./pages/StaffLogin.jsx'));
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const CollegePortal = lazy(() => import('./pages/CollegePortal.jsx'));
+const Privacy = lazy(() => import('./pages/Privacy.jsx'));
+const Terms = lazy(() => import('./pages/Terms.jsx'));
+const ThankYou = lazy(() => import('./pages/ThankYou.jsx'));
 
 // CollegesPanel (the staff Colleges tab) is NOT a route. It is shown inside Dashboard.jsx.
 
@@ -63,6 +66,8 @@ export default function App() {
     <IntroGate>
       <BackgroundVideo />
       <Navbar />
+      {/* While a page's file downloads, the current page stays on screen */}
+      <Suspense fallback={<div className="route-wrap" aria-busy="true" />}>
       <div key={pathname} className="route-wrap">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -91,6 +96,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
+      </Suspense>
       {/* The footer is shown on Home and About Us only */}
       {(pathname === '/' || pathname.replace(/\/+$/, '') === '/about') && <Footer />}
     </IntroGate>
