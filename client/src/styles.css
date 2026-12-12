@@ -6291,6 +6291,40 @@ body.ev-on .bg-fallback {
   line-height: 1.7
 }
 
+/* PDF link under the intro (label and file are set in config.js) */
+.ev-hero-pdf {
+  margin: 22px 0 0
+}
+
+.ev-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--ev-rgb), .5);
+  background: rgba(0, 0, 0, .45);
+  color: #f1f8fc;
+  font-family: var(--body);
+  font-size: .95rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color .25s ease, border-color .25s ease
+}
+
+.ev-pdf:hover,
+.ev-pdf:focus-visible {
+  background: rgba(var(--ev-rgb), .2);
+  border-color: rgba(var(--ev-rgb), .9)
+}
+
+.ev-pdf svg {
+  flex: none;
+  width: 20px;
+  height: 20px
+}
+
 .ev-ico g {
   stroke-width: var(--ev-stroke, 1.6)
 }

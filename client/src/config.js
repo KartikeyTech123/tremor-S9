@@ -11,6 +11,8 @@ export const SITE = {
   // "Follow us" in the footer
   instagram: 'https://www.instagram.com/hinduja.tremor?fqnt=a29xNnVlamFrYTZ5',
   instagramHandle: '@hinduja.tremor',
+  // PDF link at the top of the Events page (the file is in client/public). Empty url = no link.
+  eventsPdf: { label: 'Season 9 Brochure (PDF)', url: '/videos/Tremor-Season-9-Brochure.pdf' },
   // PR HOD and Events HOD (shown on the Contact page for student / event queries)
   eventsPhone: '+91 94288 64245',
   // Sponsorship enquiries (shown on the Contact page when "Sponsors" is selected)

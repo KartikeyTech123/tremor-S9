@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
 import { api } from '../lib/api.js';
+import { SITE } from '../config.js';
 import { CATEGORIES, CATEGORY_ORDER, CONDUCT, NO_SHOW, POINTS, TIERS } from '../eventsData.js';
 
 const fmt = (n) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-IN');
@@ -636,6 +637,18 @@ function Hero({ regOpen }) {
           Three days, 3 to 5 January 2027. Find the one you&rsquo;d love to win,
           read how it works, and sign up in about a minute.
         </p>
+        {SITE.eventsPdf?.url && (
+          <p className="ev-hero-pdf" data-rv style={{ '--i': 4 }}>
+            <a className="ev-pdf" href={SITE.eventsPdf.url} target="_blank" rel="noopener noreferrer"
+              aria-label={`${SITE.eventsPdf.label}, opens in a new tab`} data-track="events:pdf">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5M9 13h6M9 17h4" />
+              </svg>
+              {SITE.eventsPdf.label}
+            </a>
+          </p>
+        )}
       </div>
     </section>
   );
