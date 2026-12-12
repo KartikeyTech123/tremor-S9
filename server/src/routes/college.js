@@ -35,7 +35,7 @@ import {
 import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories } from '../signupMode.js';
+import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
 import { labelOf } from '../festEvents.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
@@ -328,6 +328,9 @@ async function openEvent(eventIdRaw) {
   const event = await one(`SELECT id, name, status, category FROM events WHERE id = $1`, [eventId]);
   if (!event) throw httpError(404, 'Event not found.');
   if (event.status !== 'open') throw httpError(409, `Registrations for ${event.name} are not open.`);
+  if (event.category === FORM_CATEGORY && (await googleFormsOn())) {
+    throw httpError(409, `Round 1 of ${event.name} is online. Enter through its Google Form on the Events page.`);
+  }
   if ((await closedCategories()).has(event.category)) {
     throw httpError(409, `Registrations for ${labelOf(event.category)} events are closed right now.`);
   }
@@ -374,6 +377,8 @@ router.get(
     // A category staff have closed (e.g. only Cultural) shows its events as closed here too
     const closed = await closedCategories();
     for (const e of events) if (closed.has(e.category)) e.status = 'closed';
+    // Online round: these events take entries through their Google Form on the Events page
+    if (await googleFormsOn()) for (const e of events) if (e.category === FORM_CATEGORY) e.status = 'google_form';
     res.json({
       ...publicAccountFromReq(req),
       totals,

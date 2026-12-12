@@ -8883,3 +8883,88 @@ body.ev-on .bg-fallback {
     transition: none;
   }
 }
+
+/* =====================================================================
+   GOOGLE FORMS for the online round: the button in an event's pop-up (pages/Events.jsx, "ev-")
+   and the staff dashboard tab (components/GoogleFormsPanel.jsx, "gf-")
+   ===================================================================== */
+.ev-gform {
+  flex: 1;
+  display: grid;
+  gap: 12px
+}
+
+.ev-gform p {
+  margin: 0;
+  color: var(--ev-a2);
+  text-align: center
+}
+
+.gf-state {
+  margin: 0;
+  color: var(--mist)
+}
+
+.gf-row {
+  display: grid;
+  gap: 12px
+}
+
+.gf-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px
+}
+
+.gf-name {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1rem;
+  color: var(--mist)
+}
+
+.gf-name small {
+  margin-top: 3px;
+  font-family: var(--body);
+  font-size: .85rem
+}
+
+.gf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px
+}
+
+.gf-actions a.btn {
+  margin-top: 0
+}
+
+.gf-head {
+  flex-wrap: nowrap
+}
+
+.gf-head .sx-switch {
+  flex: none
+}
+
+@media (max-width: 720px) {
+  .gf-head {
+    flex-wrap: wrap
+  }
+}
+
+/* The bar holds a line of text here, so the rules behind it must not show through */
+.ev-modal-bar.is-note {
+  padding-top: 34px;
+  background: linear-gradient(180deg, rgba(3, 7, 12, 0) 0, rgba(3, 7, 12, .97) 30px)
+}
+
+/* Phones: the college logo and menu button sit above the pop-up and covered its close button */
+@media (max-width: 720px) {
+  body:has(.ev-modal-wrap) .bnav-right {
+    visibility: hidden
+  }
+}

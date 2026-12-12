@@ -76,4 +76,4 @@ export function formatDate(value) {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export const STATUS_LABEL = { open: 'Open', coming_soon: 'Coming soon', closed: 'Closed' };
+export const STATUS_LABEL = { open: 'Open', coming_soon: 'Coming soon', closed: 'Closed', google_form: 'Google Form (Events page)' };

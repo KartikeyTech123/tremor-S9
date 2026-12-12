@@ -28,7 +28,7 @@ const parseList = (json) => {
   }
 };
 
-const COLS = 'id, slug, category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at';
+const COLS = 'id, slug, category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at, form_url';
 
 /** One database row -> the shape the Events page and the dashboard use. */
 export const toEvent = (r) => ({
@@ -47,6 +47,7 @@ export const toEvent = (r) => ({
   status: r.status,
   event_date: r.event_date || '',
   sort: r.sort,
+  form_url: r.form_url || '',
   updated_at: r.updated_at
 });
 

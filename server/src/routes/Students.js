@@ -14,6 +14,9 @@
 //   GET    /export.xlsx      Excel of the list, with the same filters (no paging)
 //   PUT    /open             { open: true | false }  open or close student registrations
 //   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
+//   GET    /google-forms     the Google Forms tab: the switch, and each Cultural event with its form link
+//   PUT    /google-forms     { on: true | false }  Google Forms on (normal Cultural registration off) or back
+//   PUT    /google-forms/:id { form_url }  save (or clear, with "") one event's Google Form link
 //
 // The list of events comes from the database (festEvents.js), the same list the Events page shows,
 // so a student can only register for an event that is actually on the page and open.
@@ -26,7 +29,7 @@ import { write } from '../tracking.js';
 import { sendStudentsExcel } from '../exportStudents.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER, labelOf, findFestEvent, listFestEvents } from '../festEvents.js';
 import { studentRegistered } from '../mailer.js';
-import { getRequiredDocs, closedCategories, setCategoryOpen } from '../signupMode.js';
+import { getRequiredDocs, closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn } from '../signupMode.js';
 import { studentDocUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
 
 // ---------- events ----------
@@ -129,6 +132,9 @@ async function register(req, res) {
   if (!(await isOpen())) throw httpError(403, 'Student registrations are closed right now.');
 
   const ev = await eventFrom(body.event, { mustBeOpen: true });
+  if (ev.cat === FORM_CATEGORY && (await googleFormsOn())) {
+    throw httpError(409, `Round 1 of ${ev.name} is online. Refresh the page and enter through its Google Form.`);
+  }
   if ((await closedCategories()).has(ev.cat)) throw httpError(409, `Registrations for ${ev.category} events are closed right now.`);
   const row = {
     full_name: cleanName(body.full_name),
@@ -223,6 +229,7 @@ studentStaffRoutes.get('/', wrap(async (req, res) => {
     byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])),
     open: await isOpen(),
     categoryOpen: await categoryOpenMap(),
+    googleForms: (await googleFormsOn()) ? labelOf(FORM_CATEGORY) : null, // the category on Google Forms, if any
     events: await eventList(),
     categories: CATEGORY_LABELS
   });
@@ -319,6 +326,56 @@ studentStaffRoutes.put('/category-open', wrap(async (req, res) => {
   await setCategoryOpen(cat, req.body.open);
   write({ req, event: 'staff_action', target: `${labelOf(cat)} registrations ${req.body.open ? 'opened' : 'closed'}` });
   res.json({ categoryOpen: await categoryOpenMap() });
+}));
+
+// ---------- Google Forms for the online round (Google Forms tab) ----------
+const formsView = async () => ({
+  on: await googleFormsOn(),
+  category: labelOf(FORM_CATEGORY),
+  cat: FORM_CATEGORY,
+  events: (await listFestEvents()).filter((e) => e.cat === FORM_CATEGORY)
+    .map(({ id, slug, name, kind, status, form_url }) => ({ id, slug, name, kind, status, form_url }))
+});
+
+// Only links that open a form for the people filling it in. The address of the editing page is the
+// usual mistake (students would see "You need permission"), so it gets its own message.
+function cleanFormUrl(raw) {
+  let v = text(raw, 1000);
+  if (!v) return null;
+  if (!/^[a-z]+:/i.test(v)) v = `https://${v}`;
+  let u;
+  try { u = new URL(v); } catch { throw httpError(400, 'That is not a web address. Paste the link from Google Forms.'); }
+  u.protocol = u.protocol === 'http:' ? 'https:' : u.protocol;
+  const plain = u.protocol === 'https:' && !u.username && !u.password && !u.port;
+  if (plain && u.hostname === 'forms.gle' && /^\/[\w-]+\/?$/.test(u.pathname)) return u.href;
+  if (plain && u.hostname === 'docs.google.com' && u.pathname.startsWith('/forms/')) {
+    if (/\/viewform\/?$/.test(u.pathname)) return u.href;
+    throw httpError(400, 'That link is for editing the form, so students could not open it. In Google Forms, copy the responder link from the Send or Share button.');
+  }
+  throw httpError(400, 'Use a Google Forms link. It starts with https://forms.gle/ or https://docs.google.com/forms/');
+}
+
+studentStaffRoutes.get('/google-forms', wrap(async (req, res) => {
+  res.json(await formsView());
+}));
+
+studentStaffRoutes.put('/google-forms', wrap(async (req, res) => {
+  if (typeof req.body?.on !== 'boolean') throw httpError(400, 'Send on: true or false.');
+  await setGoogleFormsOn(req.body.on);
+  write({ req, event: 'staff_action', target: `Google Forms for ${labelOf(FORM_CATEGORY)} events switched ${req.body.on ? 'on' : 'off'}` });
+  res.json(await formsView());
+}));
+
+studentStaffRoutes.put('/google-forms/:id', wrap(async (req, res) => {
+  const id = intId(req.params.id);
+  const url = cleanFormUrl(req.body?.form_url);
+  const row = await one(
+    'UPDATE events SET form_url = $1 WHERE id = $2 AND slug IS NOT NULL AND category = $3 RETURNING name',
+    [url, id, FORM_CATEGORY]
+  );
+  if (!row) throw httpError(404, 'Event not found. Refresh the page.');
+  write({ req, event: 'staff_action', target: url ? `Google Form link saved: ${row.name}` : `Google Form link removed: ${row.name}` });
+  res.json(await formsView());
 }));
 
 studentStaffRoutes.use(exposeErrors);

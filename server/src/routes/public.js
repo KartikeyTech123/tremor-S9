@@ -4,7 +4,7 @@ import { write } from '../tracking.js';
 import { clean, isEmail } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { listFestEvents } from '../festEvents.js';
-import { closedCategories } from '../signupMode.js';
+import { closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
 import { adminQuery } from '../mailer.js';
 
 const router = Router();
@@ -24,8 +24,19 @@ router.get('/fest-events', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   // A category staff have closed (Student registrations tab) shows all its events as closed
   const closed = await closedCategories();
-  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }) =>
-    ({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status: closed.has(cat) ? 'closed' : status }));
+  // While Google Forms are on (Google Forms tab), the Cultural events carry google_form: true and the link
+  // to their form. They follow only their own status then, not the category switch. An event without
+  // a link yet shows as "opens soon".
+  const formsOn = await googleFormsOn();
+  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url }) => {
+    const ev = { slug, cat, name, kind, tier, hook, facts, about, rules, podium, status };
+    if (formsOn && cat === FORM_CATEGORY) {
+      ev.google_form = true;
+      if (status === 'open' && form_url) ev.form_url = form_url;
+      else if (status === 'open') ev.status = 'coming_soon';
+    } else if (closed.has(cat)) ev.status = 'closed';
+    return ev;
+  });
   res.json({ events });
 }));
 

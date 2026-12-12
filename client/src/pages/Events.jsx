@@ -439,7 +439,7 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [view, setView] = useState(game ? 'info' : 'form');
-  const [current] = useState(game);
+  const current = game; // follows the live list, so the right button shows even if it loads after the pop-up
   const [done, setDone] = useState(null);
   const cat = current ? CATEGORIES[current.cat] : null;
   const color = cat ? cat.color : 'crystal';
@@ -471,6 +471,8 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
   // Back to the top of the pop-up whenever its content changes
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [view]);
 
+  const viaForm = !!current?.google_form; // Round 1 is online: entries go through the event's Google Form
+  const shownView = viaForm && view === 'form' ? 'info' : view;
   const podium = current?.podium || 3;
   const pts = current ? POINTS[current.tier] : null;
   const firstName = done ? done.name.split(' ')[0] : '';
@@ -481,7 +483,7 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
         <button type="button" className="ev-x" onClick={onClose} aria-label="Close">&times;</button>
         <div className="ev-modal-body" ref={body}>
 
-        {view === 'info' && current && (
+        {shownView === 'info' && current && (
           <>
             <p className="ev-modal-cat"><Emblem k={current.cat} className="ev-emblem-sm" />{cat.label}</p>
             <h2 id="ev-modal-title" className="ev-modal-title">{current.name}</h2>
@@ -508,8 +510,22 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
               ))}
             </div>
 
-            <div className="ev-modal-bar">
-              {regOpen && isOpenEvent(current) ? (
+            <div className={`ev-modal-bar${viaForm ? ' is-note' : ''}`}>
+              {viaForm ? (
+                current.form_url ? (
+                  <div className="ev-gform">
+                    <p>Round 1 is online. Send your entry through the Google Form.</p>
+                    <a className="ev-cta" href={current.form_url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Open the Google Form for ${current.name}, in a new tab`} data-track={`events:google-form:${current.slug}`}>
+                      Open the Google Form<Go />
+                    </a>
+                  </div>
+                ) : (
+                  <p className="ev-closed">
+                    {current.status === 'closed' ? STATUS_NOTE.closed : 'Round 1 is online. The Google Form for this event opens soon.'}
+                  </p>
+                )
+              ) : regOpen && isOpenEvent(current) ? (
                 <button type="button" className="ev-cta" onClick={() => setView('form')} data-track={`events:register:${current.slug}`}>
                   Register for {current.name}
                 </button>
@@ -520,7 +536,7 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
           </>
         )}
 
-        {view === 'form' && (
+        {shownView === 'form' && (
           <>
             {current && game && (
               <button type="button" className="ev-back ev-back-sm" onClick={() => setView('info')}>Back to the rules and regulations</button>
@@ -621,12 +637,13 @@ function Points() {
 /* ---------- Top of the page ---------- */
 function Hero({ regOpen }) {
   const { all } = useCatalog();
+  const formsOpen = !regOpen && all.some((e) => e.form_url); // website closed, online round still running
   return (
     <section className="ev-hero" aria-labelledby="ev-h-title">
       <div className="ev-hero-copy">
-        <p className={`ev-live${regOpen ? '' : ' is-off'}`} data-rv style={{ '--i': 0 }}>
+        <p className={`ev-live${regOpen || formsOpen ? '' : ' is-off'}`} data-rv style={{ '--i': 0 }}>
           <span className="ev-live-dot" aria-hidden="true" />
-          {regOpen ? 'Registrations are open' : 'Registrations are closed for now'}
+          {regOpen ? 'Registrations are open' : formsOpen ? 'Cultural online round is open' : 'Registrations are closed for now'}
           <span className="ev-live-sep" aria-hidden="true">·</span>
           Season 9 &middot; Eclipse
         </p>
@@ -757,7 +774,7 @@ function CategoryView({ k, back, openGame }) {
             <span className="ev-game-name">{g.name}</span>
             <span className="ev-game-hook">{g.hook}</span>
             <span className="ev-game-meta">{g.facts[0]}</span>
-            <span className="ev-game-go">Rules and Registration<Go /></span>
+            <span className="ev-game-go">{g.google_form ? 'Rules and Google Form' : 'Rules and Registration'}<Go /></span>
           </button>
         ))}
       </div>

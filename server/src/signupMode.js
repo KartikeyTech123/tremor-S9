@@ -76,6 +76,28 @@ export async function setCategoryOpen(cat, open) {
   return closedCategories();
 }
 
+// ---------- Round 1 through Google Forms (CP + PR HOD, Google Forms tab) ----------
+// On = the Cultural events take entries through each event's own Google Form (events.form_url):
+// the Events page shows a button to the form, and the website's own registration for those events
+// is off, for students and in the CL / ACL portal. Off (the default) = normal registration again.
+export const FORM_CATEGORY = 'cultural';
+const FORMS_KEY = 'google_forms_on';
+
+export async function googleFormsOn() {
+  const row = await one(`SELECT value FROM site_settings WHERE key = $1`, [FORMS_KEY]);
+  return row?.value === 'yes';
+}
+
+export async function setGoogleFormsOn(on) {
+  await one(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+     RETURNING key`,
+    [FORMS_KEY, on ? 'yes' : 'no']
+  );
+  return on;
+}
+
 // ---------- which documents a registration must include (CP + PR HOD, Contingent tab) ----------
 // One switch each for the Aadhaar card and the college ID card. They apply to the individual
 // sign-up on the Events page and to students added in the CL / ACL portal. Off = the upload box is

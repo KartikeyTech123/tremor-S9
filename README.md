@@ -60,7 +60,7 @@ on the next start, change `EVENTS_VERSION` in that file. This overwrites event t
 | Events HOD | Contact queries, Events & rules |
 | Marketing HOD | Contact queries, Sponsors |
 | Finance HOD | Contact queries |
-| PR HOD | Colleges & contingents, Student registrations |
+| PR HOD | Colleges & contingents, Student registrations, Google Forms |
 | Media team | Past sessions: photo & video |
 
 Forgot a staff password? In the `server` folder run `node src/scripts/resetStaffPassword.js <staff email>`.

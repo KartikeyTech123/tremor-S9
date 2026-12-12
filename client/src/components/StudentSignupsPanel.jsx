@@ -239,6 +239,13 @@ export default function StudentSignupsPanel({ readOnly = false }) {
         <span className="muted small">One category at a time (Events page and college portal):</span>
         {data.categories.map((c) => {
           const on = data.categoryOpen?.[c] !== false;
+          if (data.googleForms === c) {
+            return (
+              <button key={c} type="button" className="sx-switch sx-switch-sm" disabled title="Switch Google Forms off in the Google Forms tab to change this">
+                <span className="sx-knob" aria-hidden="true" />{c}: through Google Forms
+              </button>
+            );
+          }
           return (
             <button key={c} type="button" className={`sx-switch sx-switch-sm${on ? ' is-on' : ''}`} onClick={() => toggleCategory(c)}
               aria-pressed={on} disabled={readOnly}>

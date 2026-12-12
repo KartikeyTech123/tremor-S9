@@ -6,6 +6,7 @@ import { useAuth, canEdit, staffTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
 import StudentSignupsPanel from '../components/StudentSignupsPanel.jsx';
+import GoogleFormsPanel from '../components/GoogleFormsPanel.jsx';
 import NotFound from './NotFound.jsx';
 
 // Who can open which tab: 'cp' and departments. The server checks the same rules on every request.
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'sponsors', label: 'Sponsors', roles: ['cp', 'marketing'] },
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
+  { id: 'forms', label: 'Google Forms', roles: ['cp', 'pr'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
@@ -1097,6 +1099,7 @@ export default function Dashboard() {
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentSignupsPanel readOnly={readOnly} />,
+    forms: <GoogleFormsPanel readOnly={readOnly} />,
     team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
