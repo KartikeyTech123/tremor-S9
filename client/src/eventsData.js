@@ -17,7 +17,7 @@
 //   about    "How it works" in the pop-up; a blank line starts a new paragraph
 //   podium   2 when the brochure lists only a 1st and 2nd place (otherwise 1st, 2nd and 3rd)
 
-export const EVENTS_VERSION = '2026-12-08-brochures-5';
+export const EVENTS_VERSION = '2026-12-12-dance-team-8-12';
 
 export const CATEGORY_ORDER = ['management', 'cultural', 'sports', 'esports'];
 
