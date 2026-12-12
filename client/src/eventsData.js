@@ -380,7 +380,7 @@ export const CATEGORIES = {
           "Each team must submit a dance routine of up to 5 minutes through the Google Form given by Team Tremor.",
           "The theme is open for Round 1.",
           "Kindly give your best in the Online Round, as only shortlisted participants will advance to Round 2.",
-          "The team must consist of 6 to 8 participants. Teams must arrange their own backstage support.",
+          "The team must consist of 8 to 12 participants. Teams must arrange their own backstage support.",
           "Executing the 5-second dead-stop Totality Freeze is mandatory. Omitting it incurs heavy negative marking.",
           "Teams must strictly respect the 4 to 6 minute performance window and the 1 to 2 minute stage clearance limit.",
           "Tracks must be submitted in MP3 format 5 days prior to the event. Phone or AUX playback on stage is prohibited. Only clean/radio edits are allowed. Vulgarity, obscenity, profanity or hate speech will not be tolerated. Carrying a pen drive with the tracks on the day is compulsory.",
