@@ -8501,7 +8501,7 @@ body.ev-on .bg-fallback {
 /* =====================================================================
    MEMBERS: HOD "duo spread" (components/CoreCommittee.jsx, DuoCard)
    Two square frames side by side, the second set lower like a magazine page. Each has a vertical
-   department tag and the name over its bottom edge (surname in chrome). On hover the photo zooms
+   department tag and the name over its bottom edge (first name big in chrome). On hover the photo zooms
    in and turns to colour; when the pointer leaves it zooms back out.
    ===================================================================== */
 .cm-duo {
@@ -8597,7 +8597,7 @@ body.ev-on .bg-fallback {
 .cm-duo-name {
   position: relative;
   z-index: 1;
-  margin: -58px 0 0 -14px;
+  margin: -28px 0 0 -14px; /* the big first name sits across the bottom edge of the photo */
   display: flex;
   flex-direction: column;
   line-height: .95;
@@ -8605,16 +8605,18 @@ body.ev-on .bg-fallback {
   pointer-events: none;
 }
 
-.cm-duo-first {
+/* surname: small and white, under the first name */
+.cm-duo-last {
+  margin-top: 6px;
   font: 400 clamp(1rem, 2.2vw, 1.3rem)/1.1 var(--head);
   letter-spacing: .14em;
   color: #fff;
   text-shadow: 0 2px 12px rgba(0, 0, 0, .7);
 }
 
-.cm-duo-last {
-  margin-top: 6px;
-  font: 400 clamp(2.2rem, 5.4vw, 3.6rem)/.95 var(--h1);
+/* first name: big and chrome */
+.cm-duo-first {
+  font: 400 clamp(2.2rem, 5.2vw, 3.25rem)/.95 var(--h1); /* 3.25rem: "KHETENDRA" still fits on one line */
   letter-spacing: .02em;
   background: var(--chrome);
   background-size: 260% auto;
@@ -8714,14 +8716,14 @@ body.ev-on .bg-fallback {
   }
 
   .cm-duo-name {
-    margin: -54px 0 0;
+    margin: -22px 0 0;
     align-items: center;
     text-align: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cm-duo-last {
+  .cm-duo-first {
     animation: none;
   }
 

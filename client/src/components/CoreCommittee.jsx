@@ -219,12 +219,12 @@ function HodCard({ m }) {
 }
 
 // The HOD "duo spread": a square photo frame, a vertical department tag, and the name set big over
-// the bottom edge (surname in chrome). On hover the photo zooms in and turns to colour, then zooms back out.
+// the bottom edge (first name big in chrome, surname small under it). On hover the photo zooms in and turns to colour, then zooms back out.
 function DuoCard({ m, deptTitle }) {
   const open = isOpenSlot(m);
   const parts = open ? ['To be', 'announced'] : m.name.trim().split(/\s+/);
-  const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0];
-  const last = parts.length > 1 ? parts[parts.length - 1] : '';
+  const first = parts[0];
+  const last = parts.slice(1).join(' ');
   return (
     <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
       <span className="cm-duo-tag" aria-hidden="true">{m.tag || `HOD · ${m.dept || deptTitle}`}</span>
