@@ -51,13 +51,15 @@ export const toEvent = (r) => ({
   updated_at: r.updated_at
 });
 
-// Category order, then the team's order, then oldest first
-const ORDER = `ORDER BY array_position($1::text[], category), sort, id`;
+// The order used everywhere: category, then tier (Flagship, Tier 1, Tier 2 ...), then the team's order.
+// A tier that is not in TIERS comes last. CATEGORY_ORDER and TIERS are fixed lists in eventsData.js.
+const sqlList = (list) => `ARRAY[${list.map((x) => `'${x.replace(/'/g, "''")}'`).join(',')}]::text[]`;
+export const EVENT_ORDER = `array_position(${sqlList(CATEGORY_ORDER)}, events.category), array_position(${sqlList(TIERS)}, events.tier), events.sort, events.id`;
 
 /** Every event on the Events page. */
 export async function listFestEvents() {
   const rows = await many(
-    `SELECT ${COLS} FROM events WHERE slug IS NOT NULL AND category = ANY($1::text[]) ${ORDER}`,
+    `SELECT ${COLS} FROM events WHERE slug IS NOT NULL AND category = ANY($1::text[]) ORDER BY ${EVENT_ORDER}`,
     [CATEGORY_ORDER]
   );
   return rows.map(toEvent);

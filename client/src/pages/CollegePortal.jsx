@@ -30,6 +30,23 @@ const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).ma
 const matches = (s, q) => [s.full_name, s.phone, s.email, s.department, s.year, ...s.registrations.map((r) => r.event_name)]
   .filter(Boolean).join(' ').toLowerCase().includes(q);
 
+// "KARTIK SHAH" -> "Kartik", for the greeting
+const firstName = (name) => {
+  const first = String(name || '').trim().split(/\s+/)[0] || '';
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+};
+const greeting = () => {
+  const h = new Date().getHours();
+  return h >= 4 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+};
+// "Today", "Yesterday", then "14 Dec"
+const dayName = (value) => {
+  const d = new Date(value);
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((start(new Date()) - start(d)) / 86400000);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
 export default function CollegePortal() {
   const navigate = useNavigate();
   const { hash } = useLocation();
@@ -251,13 +268,13 @@ export default function CollegePortal() {
         await collegeApi(`/students/${editingId}`, { method: 'PUT', form: fd });
         for (const id of added) await collegeApi(`/students/${editingId}/registrations`, { method: 'POST', body: { event_id: id } });
         for (const id of removed) await collegeApi(`/students/${editingId}/registrations/${id}`, { method: 'DELETE' });
-      }, 'Student updated.');
+      }, 'Saved. The changes are in.');
     } else {
       fd.append('event_ids', [...picks].join(','));
       const name = form.full_name.trim();
       ok = await act(
         () => collegeApi('/students', { method: 'POST', form: fd }),
-        (r) => (r?.events?.length ? `${name} registered for ${r.events.join(', ')}.` : `${name} added.`)
+        (r) => (r?.events?.length ? `Done! ${name} is registered for ${r.events.join(', ')}.` : `Done! ${name} is added.`)
       );
     }
     setSaving(false);
@@ -381,6 +398,12 @@ export default function CollegePortal() {
   );
   const without = totals.students - totals.students_in_events;
   const percent = totals.students ? Math.round((totals.students_in_events / totals.students) * 100) : 0;
+  // Where the contingent stands, in one sentence
+  const n = totals.students;
+  const standing = n === 0 ? 'No students added yet. Start with the first one, it only takes a minute.'
+    : without === 0 ? (n === 1 ? 'Your one student is in an event. Who’s next?' : `All ${n} of your students are in an event. Nicely done.`)
+      : without === n ? (n === 1 ? 'You’ve added 1 student. Now pick an event for them.' : `You’ve added ${n} students. Now pick events for them.`)
+        : `You’ve added ${n} students. ${without} still ${without === 1 ? 'needs' : 'need'} an event.`;
   const mostEntries = Math.max(1, ...byCat.map((c) => c.entries));
 
   // Typing in the top bar opens the Students page with the matches
@@ -419,8 +442,8 @@ export default function CollegePortal() {
         <>
           <header className="cd-head">
             <div>
-              <h1>Contingent Dashboard</h1>
-              <p>{me.college.name} · Signed in as {me.account.name} ({me.account.role.toUpperCase()})</p>
+              <h1>{greeting()}, {firstName(me.account.name)}</h1>
+              <p className="cd-standing">{standing}</p>
             </div>
             <div className="cd-actions">
               <a className="cd-btn" href={EXCEL_URL}>Download Excel</a>
@@ -429,15 +452,15 @@ export default function CollegePortal() {
           </header>
 
           {!regsOpen && (
-            <p className="cd-msg is-warn">Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.</p>
+            <p className="cd-msg is-warn">Event registrations are closed right now. Everything you’ve already added is safe, and Team Tremor will tell you when they open again.</p>
           )}
 
           <dl className="cd-stats">
             {[
-              ['Students added', totals.students, 'students', ''],
-              ['Students in events', totals.students_in_events, 'check', totals.students ? `of ${totals.students}` : ''],
-              ['Total registrations', totals.registrations, 'forms', ''],
-              ['Events entered', totals.events_entered, 'events', `of ${events.length}`]
+              ['Students you’ve added', totals.students, 'students', ''],
+              ['Already in an event', totals.students_in_events, 'check', totals.students ? `of ${totals.students}` : ''],
+              ['Event entries in all', totals.registrations, 'forms', ''],
+              ['Events you’re taking part in', totals.events_entered, 'events', `of ${events.length}`]
             ].map(([label, n, icon, of]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -450,11 +473,11 @@ export default function CollegePortal() {
           <div className="cd-row cd-row-3">
             <section className="cd-panel">
               <div className="cd-panel-head">
-                <h2>Recently registered</h2>
-                {students.length > 0 && <button type="button" className="cd-link" onClick={() => go('students')}>View all</button>}
+                <h2>Last added</h2>
+                {students.length > 0 && <button type="button" className="cd-link" onClick={() => go('students')}>See everyone</button>}
               </div>
               {newest.length === 0 ? (
-                <p className="cd-hint">Nobody yet. Register your first student and they show up here.</p>
+                <p className="cd-hint">Nobody here yet. The students you add will show up here.</p>
               ) : (
                 <ul className="cd-people">
                   {newest.slice(0, 4).map((s) => (
@@ -464,7 +487,7 @@ export default function CollegePortal() {
                         <b>{s.full_name}</b>
                         <span>{s.registrations.length ? s.registrations.map((r) => r.event_name).join(', ') : 'Not in an event yet'}</span>
                       </div>
-                      <time dateTime={s.created_at}>{new Date(s.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
+                      <time dateTime={s.created_at}>{dayName(s.created_at)}</time>
                     </li>
                   ))}
                 </ul>
@@ -472,25 +495,25 @@ export default function CollegePortal() {
             </section>
 
             <section className="cd-panel cd-progress">
-              <div className="cd-panel-head"><h2>Contingent progress</h2></div>
+              <div className="cd-panel-head"><h2>Is everyone in an event?</h2></div>
               <Eclipse percent={percent} label={`${percent} percent of your students are in an event`} />
-              <p className="cd-progress-n"><b>{percent}%</b> in events</p>
+              {totals.students > 0 && <p className="cd-progress-n"><b>{totals.students_in_events}</b> of {totals.students}</p>}
               {totals.students === 0 ? (
-                <p className="cd-hint">The eclipse closes as your students join events.</p>
+                <p className="cd-hint">The moon covers the sun as your students join events.</p>
               ) : without > 0 ? (
                 <>
-                  <p className="cd-hint">{without} {without === 1 ? 'student isn’t' : 'students aren’t'} in any event yet.</p>
-                  <button type="button" className="cd-btn" onClick={() => { setQ(''); setOnly('none'); go('students'); }}>Show {without === 1 ? 'this student' : 'these students'}</button>
+                  <p className="cd-hint">{without} {without === 1 ? 'student hasn’t' : 'students haven’t'} picked an event yet.</p>
+                  <button type="button" className="cd-btn" onClick={() => { setQ(''); setOnly('none'); go('students'); }}>See who</button>
                 </>
               ) : (
-                <p className="cd-hint">Total eclipse: every student is in an event.</p>
+                <p className="cd-hint">Total eclipse! Everyone is in.</p>
               )}
             </section>
 
             <section className="cd-panel">
               <div className="cd-panel-head">
-                <h2>Entries by category</h2>
-                <button type="button" className="cd-link" onClick={() => go('events')}>See events</button>
+                <h2>Where your students are</h2>
+                <button type="button" className="cd-link" onClick={() => go('events')}>See all</button>
               </div>
               <ul className="cd-bars">
                 {byCat.map((c) => (
@@ -505,13 +528,13 @@ export default function CollegePortal() {
 
           <div className={`cd-row${formEvents.length ? ' cd-row-2' : ''}`}>
             <section className="cd-panel">
-              <div className="cd-panel-head"><h2>Quick actions</h2></div>
+              <div className="cd-panel-head"><h2>What do you want to do?</h2></div>
               <div className="cd-quick">
                 <button type="button" onClick={registerNew}><Icon name="add" />Register a student</button>
-                <button type="button" onClick={() => go('students')}><Icon name="students" />Edit students</button>
-                <button type="button" onClick={() => go('events')}><Icon name="events" />See events</button>
-                <a href={EXCEL_URL}><Icon name="excel" />Download Excel</a>
-                <Link to="/events"><Icon name="rules" />Read event rules</Link>
+                <button type="button" onClick={() => go('students')}><Icon name="students" />Change a student’s details</button>
+                <button type="button" onClick={() => go('events')}><Icon name="events" />Check the events</button>
+                <a href={EXCEL_URL}><Icon name="excel" />Get the full list in Excel</a>
+                <Link to="/events"><Icon name="rules" />Read the event rules</Link>
                 <Link to="/contact"><Icon name="help" />Ask Team Tremor</Link>
               </div>
             </section>
@@ -530,7 +553,7 @@ export default function CollegePortal() {
         <header className="cd-head">
           <div>
             <h1>{editing ? `Edit ${editing.full_name}` : 'Register a student'}</h1>
-            <p>{editing ? 'Change their details, documents or events, then save.' : 'Fill in their details and tick the events they take part in.'}</p>
+            <p>{editing ? 'Change whatever you need, then save.' : 'Tell us who they are, then tick the events they’re joining.'}</p>
           </div>
         </header>
         <form className="cd-panel cd-form" onSubmit={saveStudent} noValidate>
@@ -573,7 +596,7 @@ export default function CollegePortal() {
             )}
           </div>
           {(needDocs.aadhaar !== false || needDocs.college_id !== false) && (
-            <p className="cd-hint">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
+            <p className="cd-hint">A clear photo (JPG or PNG) or a PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
           )}
 
           {/* The Events box: tick every event this student takes part in */}
@@ -583,11 +606,11 @@ export default function CollegePortal() {
               <p className="cd-hint">
                 {regsOpen
                   ? 'Event registration has not opened yet. You can add your students now and pick their events once events open.'
-                  : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
+                  : 'Event registrations are closed right now. Everything you’ve already added is safe, and Team Tremor will tell you when they open again.'}
               </p>
             ) : (
               <>
-                <p className="cd-hint">Tick every event this student takes part in ({picks.size} ticked).</p>
+                <p className="cd-hint">Which events are they joining? {picks.size ? `${picks.size} ticked so far.` : 'Tick as many as you like.'}</p>
                 {openByCat.map(([cat, list]) => (
                   <div className="cd-evgroup" key={cat}>
                     <span className="cd-evgroup-name">{cat}</span>
@@ -598,6 +621,7 @@ export default function CollegePortal() {
                           <label key={id} className={`cd-evpick${picks.has(id) ? ' is-on' : ''}`}>
                             <input type="checkbox" checked={picks.has(id)} onChange={() => togglePick(id)} />
                             {ev.name}
+                            {ev.tier && <small className="cd-tier">{ev.tier}</small>}
                           </label>
                         );
                       })}
@@ -642,7 +666,7 @@ export default function CollegePortal() {
           <header className="cd-head">
             <div>
               <h1>Students</h1>
-              <p>{needle || only !== 'all' ? `${found.length} of ${students.length} shown` : listed.length < students.length ? `Latest ${listed.length} of ${students.length}` : `${students.length} in your contingent`}</p>
+              <p>{needle || only !== 'all' ? `${found.length} of ${students.length} shown` : listed.length < students.length ? `Latest ${listed.length} of ${students.length}` : students.length === 1 ? '1 student in your contingent' : `${students.length} students in your contingent`}</p>
             </div>
             <div className="cd-actions">
               <a className="cd-btn" href={EXCEL_URL}>Download Excel</a>
@@ -658,7 +682,7 @@ export default function CollegePortal() {
 
           {listed.length === 0 ? (
             <div className="cd-panel cd-empty">
-              <p>{students.length === 0 ? 'No students yet. Register your first one.' : needle ? `No student matches “${q.trim()}”.` : 'Every student is in an event.'}</p>
+              <p>{students.length === 0 ? 'No students yet. Add your first one to get going.' : needle ? `Nobody matches “${q.trim()}”. Check the spelling, or try a phone number.` : 'Everyone is in an event. Nothing left to do here.'}</p>
               {students.length === 0
                 ? <button type="button" className="cd-btn is-main" onClick={registerNew}>Register a student</button>
                 : <button type="button" className="cd-btn" onClick={() => { setQ(''); setOnly('all'); }}>Show everyone</button>}
@@ -709,20 +733,22 @@ export default function CollegePortal() {
           <header className="cd-head">
             <div>
               <h1>Events</h1>
-              <p>How many of your students are in each event.</p>
+              <p>The number on the right is how many of your students are in that event.</p>
             </div>
             <div className="cd-actions"><Link className="cd-btn" to="/events">Read the rules</Link></div>
           </header>
           <div className="cd-evcats">
             {byCat.map((c) => (
               <section key={c.key} className={`cd-panel cd-c-${c.color}`}>
-                <div className="cd-panel-head"><h2>{c.label}</h2><span className="cd-hint">{c.entries} {c.entries === 1 ? 'entry' : 'entries'}</span></div>
+                <div className="cd-panel-head"><h2>{c.label}</h2><span className="cd-hint">{c.entries ? `${c.entries} ${c.entries === 1 ? 'entry' : 'entries'}` : 'No entries yet'}</span></div>
                 <ul className="cd-evs">
                   {c.list.map((ev) => (
                     <li key={ev.id} className={Number(ev.registered) ? 'has-some' : ''}>
                       <div>
                         <b>{ev.name}</b>
-                        {ev.event_date && <span>{formatDate(ev.event_date)}</span>}
+                        {(ev.tier || ev.event_date) && (
+                          <span>{[ev.tier, ev.event_date && formatDate(ev.event_date)].filter(Boolean).join(', ')}</span>
+                        )}
                         {ev.form_url && (
                           <a className="cd-evform" href={ev.form_url} target="_blank" rel="noopener noreferrer"
                             aria-label={`${ev.name}: go to Google Form for Round 1, in a new tab`}>
@@ -746,7 +772,7 @@ export default function CollegePortal() {
           <header className="cd-head">
             <div>
               <h1>Round 1: Google Forms</h1>
-              <p>These events start with an online round. Register your students here, and send each team&rsquo;s entry through its form.</p>
+              <p>Round 1 of these events happens online. Register your students here first, then send each team&rsquo;s entry through its form.</p>
             </div>
           </header>
           <section className="cd-panel">{formLinks}</section>

@@ -36,7 +36,7 @@ import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
-import { labelOf, CATEGORY_ORDER } from '../festEvents.js';
+import { labelOf, CATEGORY_ORDER, EVENT_ORDER } from '../festEvents.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -365,14 +365,14 @@ router.get(
     );
     // Only the events on the Events page. An older event (taken off it) still shows on a student who is in it.
     const events = await many(
-      `SELECT e.id, e.name, e.category, e.event_date, e.status, e.form_url,
+      `SELECT events.id, events.name, events.category, events.tier, events.event_date, events.status, events.form_url,
               count(p.id)::int AS registered
-         FROM events e
-         LEFT JOIN participant_registrations r ON r.event_id = e.id
+         FROM events
+         LEFT JOIN participant_registrations r ON r.event_id = events.id
          LEFT JOIN participants p ON p.id = r.participant_id AND p.college_id = $1
-        WHERE e.slug IS NOT NULL AND e.category = ANY($2::text[])
-        GROUP BY e.id
-        ORDER BY e.event_date NULLS LAST, e.name`,
+        WHERE events.slug IS NOT NULL AND events.category = ANY($2::text[])
+        GROUP BY events.id
+        ORDER BY ${EVENT_ORDER}`,
       [req.college.id, CATEGORY_ORDER]
     );
     // A category staff have closed (e.g. only Cultural) shows its events as closed here too

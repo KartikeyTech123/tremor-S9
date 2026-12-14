@@ -1111,7 +1111,7 @@ export default function Dashboard() {
       <section className="page-hero">
         <p className="eyebrow">{staffTitle(user)}</p>
         <h1 className="chrome-text">Dashboard</h1>
-        <p className="lead">You can see and change only the areas your role allows. Every change is logged.</p>
+        <p className="lead">Hi {user.name || staffTitle(user)}, what do you want to work on today? Every change you make here is logged.</p>
       </section>
       <div className="subnav wrap">
         {allowed.map((t) => (

@@ -9348,6 +9348,25 @@ body:has(.cd) .bnav {
   accent-color: #8b5cf6
 }
 
+/* the line under the greeting */
+.cd .cd-standing {
+  max-width: 46ch;
+  font-size: 1rem;
+  color: var(--cd-text)
+}
+
+/* Flagship, Tier 1, Tier 2: beside the event's name */
+.cd .cd-tier {
+  margin: 0;
+  color: var(--cd-soft);
+  font-size: .74rem;
+  white-space: nowrap
+}
+
+.cd .cd-evpick.is-on .cd-tier {
+  color: #d9ccff
+}
+
 /* Round 1 of the Cultural events is online: shown when one of them is ticked, and after saving */
 .cd-r1 {
   grid-column: 2

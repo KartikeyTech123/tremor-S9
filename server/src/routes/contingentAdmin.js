@@ -36,6 +36,7 @@ import { hashPassword, revokeSessions } from '../collegeSession.js';
 import { write } from '../tracking.js';
 import { collegeLoginCreated } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
+import { EVENT_ORDER } from '../festEvents.js';
 import { getSignupMode, setSignupMode, MODES, collegeRegsOpen, setCollegeRegsOpen, getRequiredDocs, setRequiredDocs } from '../signupMode.js';
 import { sendSignupsExcel } from '../exportSignups.js';
 import { docKind, sendDoc, removeDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
@@ -185,15 +186,15 @@ router.get(
          (SELECT count(*)::int FROM participant_registrations) AS registrations`
     );
     const events = await many(
-      `SELECT e.id, e.name, e.category, e.event_date, e.status,
+      `SELECT events.id, events.name, events.category, events.event_date, events.status,
               count(r.id)::int                   AS registered,
               count(DISTINCT p.college_id)::int  AS colleges
-         FROM events e
-         LEFT JOIN participant_registrations r ON r.event_id = e.id
+         FROM events
+         LEFT JOIN participant_registrations r ON r.event_id = events.id
          LEFT JOIN participants p ON p.id = r.participant_id
-        GROUP BY e.id
-       HAVING e.slug IS NOT NULL OR count(r.id) > 0 -- an event taken off the Events page shows only while students are in it
-        ORDER BY e.event_date NULLS LAST, e.name`
+        GROUP BY events.id
+       HAVING events.slug IS NOT NULL OR count(r.id) > 0 -- an event taken off the Events page shows only while students are in it
+        ORDER BY ${EVENT_ORDER}`
     );
     const showAccounts = req.user.role === 'cp';
     const colleges = await many(
