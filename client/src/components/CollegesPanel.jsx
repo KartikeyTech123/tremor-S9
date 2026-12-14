@@ -142,8 +142,8 @@ export default function CollegesPanel({ role, readOnly = false }) {
     const label = kind === 'aadhaar' ? 'Aadhaar card' : 'College ID card';
     const next = !needDocs[kind];
     const ask = next
-      ? `Ask for the ${label} again?\n\nNew registrations on the Events page and in the college portal will need it.`
-      : `Stop asking for the ${label}?\n\nIts upload box is hidden on the Events page and in the college portal. Files already uploaded are kept.`;
+      ? `Ask for the ${label} again?\n\nNew students added in the college portal will need it.`
+      : `Stop asking for the ${label}?\n\nIts upload box is hidden in the college portal. Files already uploaded are kept.`;
     if (!window.confirm(ask)) return;
     const r = await act(() => staffCollegesApi('/required-docs', { method: 'PUT', body: { [kind]: next } }), `${label}: ${next ? 'required' : 'not asked for'}.`);
     if (r && typeof r[kind] === 'boolean') setNeedDocs(r);
@@ -336,8 +336,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
         <div>
           <span className="cx-chip"><Icon name="cap" />Documents</span>
           <p>
-            One switch for each document. They apply to every new registration: the individual sign-up on the
-            Events page and students added in the college portal. Off = the upload box is hidden. Files already uploaded are kept.
+            One switch for each document. They apply to every new student added in the college portal. Off = the upload box is hidden. Files already uploaded are kept.
           </p>
         </div>
         <div className="cx-mode-actions cx-docs-switches">

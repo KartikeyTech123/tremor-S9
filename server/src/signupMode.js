@@ -55,9 +55,8 @@ export async function setCollegeRegsOpen(open) {
 }
 
 // ---------- one category at a time: open / closed (CP + PR HOD, Student registrations tab) ----------
-// Closing a category (for example Cultural) stops new registrations for every event in it, both the
-// individual sign-up on the Events page and CL / ACL adding students in the college portal. The
-// events stay on the page and show "closed". Everything already registered is kept. Open by default.
+// Closing a category (for example Cultural) stops new registrations for every event in it:
+// CL / ACL can't add students to them in the college portal. The events stay on the Events page and show "closed". Everything already registered is kept. Open by default.
 const catKey = (cat) => `category_closed_${cat}`;
 
 /** The category keys ('cultural', 'sports' ...) that are closed right now. */
@@ -78,8 +77,8 @@ export async function setCategoryOpen(cat, open) {
 
 // ---------- Round 1 through Google Forms (CP + PR HOD, Google Forms tab) ----------
 // On = the Cultural events take entries through each event's own Google Form (events.form_url):
-// the Events page shows a button to the form, and the website's own registration for those events
-// is off, for students and in the CL / ACL portal. Off (the default) = normal registration again.
+// the Events page shows a button to the form, and CL / ACL can't register students for those
+// events in the college portal. Off (the default) = normal registration again.
 export const FORM_CATEGORY = 'cultural';
 const FORMS_KEY = 'google_forms_on';
 
@@ -99,8 +98,8 @@ export async function setGoogleFormsOn(on) {
 }
 
 // ---------- which documents a registration must include (CP + PR HOD, Contingent tab) ----------
-// One switch each for the Aadhaar card and the college ID card. They apply to the individual
-// sign-up on the Events page and to students added in the CL / ACL portal. Off = the upload box is
+// One switch each for the Aadhaar card and the college ID card. They apply to
+// students added in the CL / ACL portal. Off = the upload box is
 // hidden and the file is not asked for. Both are on by default.
 const DOC_KEYS = { aadhaar: 'require_aadhaar', college_id: 'require_college_id' };
 

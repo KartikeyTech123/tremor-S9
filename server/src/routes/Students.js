@@ -1,10 +1,9 @@
 // server/src/routes/students.js
-// Students who register themselves from the Events page (no CL / ACL involved).
+// Students who registered themselves on the Events page, before registration moved to the CL / ACL
+// (college portal, routes/college.js). Their entries stay in the dashboard.
 //
 // Public (mounted at /api/students):
-//   GET  /status      { open }       are student registrations open?
-//   POST /register    multipart form: event, full_name, college, age, email, phone, accepted_terms
-//                     + files "aadhaar" and "college_id" (JPG, PNG or PDF, under 2 MB each, both required)
+//   GET  /status      { open }       does the Events page show registrations as open?
 //
 // Staff, CP and PR HOD only (mounted at /api/staff/students, behind the staff login):
 //   GET    /                 the list: ?q= &category= &event= &status= &sort= &dir= &page=
@@ -12,14 +11,13 @@
 //   DELETE /:id              remove a registration (and its two documents)
 //   GET    /:id/docs/:kind   view the student's aadhaar / college_id file (every view is logged)
 //   GET    /export.xlsx      Excel of the list, with the same filters (no paging)
-//   PUT    /open             { open: true | false }  open or close student registrations
+//   PUT    /open             { open: true | false }  show registrations as open or closed on the Events page
 //   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
 //   GET    /google-forms     the Google Forms tab: the switch, and each Cultural event with its form link
 //   PUT    /google-forms     { on: true | false }  Google Forms on (normal Cultural registration off) or back
 //   PUT    /google-forms/:id { form_url }  save (or clear, with "") one event's Google Form link
 //
-// The list of events comes from the database (festEvents.js), the same list the Events page shows,
-// so a student can only register for an event that is actually on the page and open.
+// The list of events comes from the database (festEvents.js), the same list the Events page shows.
 
 import express from 'express';
 import { one, many, exec } from '../db.js';
@@ -28,9 +26,8 @@ import { httpError, wrap, exposeErrors, intId, text, cleanEmail } from '../conti
 import { write } from '../tracking.js';
 import { sendStudentsExcel } from '../exportStudents.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER, labelOf, findFestEvent, listFestEvents } from '../festEvents.js';
-import { studentRegistered } from '../mailer.js';
-import { getRequiredDocs, closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn } from '../signupMode.js';
-import { studentDocUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
+import { closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn } from '../signupMode.js';
+import { removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
 
 // ---------- events ----------
 // The short version the staff list and the Excel file need
@@ -86,14 +83,9 @@ function cleanCollege(raw) {
   return v.toUpperCase();
 }
 
-async function eventFrom(raw, { mustBeOpen = false } = {}) {
+async function eventFrom(raw) {
   const ev = await findFestEvent(String(raw ?? ''));
   if (!ev) throw httpError(400, 'Choose an event from the list.');
-  if (mustBeOpen && ev.status !== 'open') {
-    throw httpError(409, ev.status === 'closed'
-      ? `Registrations for ${ev.name} are closed.`
-      : `Registrations for ${ev.name} open soon.`);
-  }
   return brief(ev);
 }
 
@@ -102,68 +94,14 @@ export const studentPublicRoutes = express.Router();
 
 studentPublicRoutes.get('/status', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  // docs: which uploads the Events page form must show ({ aadhaar: true, college_id: true })
-  res.json({ open: await isOpen(), docs: await getRequiredDocs() });
+  res.json({ open: await isOpen() });
 }));
 
-// Same spam checks as the contact form: hidden "website" field and a minimum fill time
-const MIN_FILL_MS = 3000;
-const MAX_FORM_AGE_MS = 24 * 3600 * 1000;
-
-studentPublicRoutes.post('/register', studentDocUpload, wrap(async (req, res) => {
-  try {
-    await register(req, res);
-  } catch (err) {
-    removeUploaded(req); // never keep documents for a sign-up that was not saved
-    throw err;
-  }
-}));
-
-async function register(req, res) {
-  const body = req.body || {};
-  const openedAt = Number(body.opened_at);
-  const age = Date.now() - openedAt;
-  if (text(body.website, 200) !== '' || !Number.isFinite(openedAt) || age < MIN_FILL_MS || age > MAX_FORM_AGE_MS) {
-    write({ req, status: 202, event: 'student_register_spam', target: 'blocked' });
-    removeUploaded(req);
-    return res.json({ ok: true }); // looks like success, so bots learn nothing
-  }
-
-  if (!(await isOpen())) throw httpError(403, 'Student registrations are closed right now.');
-
-  const ev = await eventFrom(body.event, { mustBeOpen: true });
-  if (ev.cat === FORM_CATEGORY && (await googleFormsOn())) {
-    throw httpError(409, `Round 1 of ${ev.name} is online. Refresh the page and enter through its Google Form.`);
-  }
-  if ((await closedCategories()).has(ev.cat)) throw httpError(409, `Registrations for ${ev.category} events are closed right now.`);
-  const row = {
-    full_name: cleanName(body.full_name),
-    college: cleanCollege(body.college),
-    age: cleanAge(body.age),
-    email: cleanEmail(body.email, { required: true }),
-    phone: cleanPhone(body.phone)
-  };
-  // The form is sent as multipart (it carries files), so the tick arrives as the text "true"
-  if (body.accepted_terms !== true && body.accepted_terms !== 'true') {
-    throw httpError(400, 'Please accept the terms and conditions to register.');
-  }
-  const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // Aadhaar / college ID, as switched on
-
-  const saved = await one(
-    `INSERT INTO student_signups
-       (event_slug, event_name, category, full_name, college, age, email, phone, terms_accepted_at, aadhaar_file, college_id_file)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10)
-     ON CONFLICT DO NOTHING
-     RETURNING id`,
-    [ev.slug, ev.name, ev.category, row.full_name, row.college, row.age, row.email, row.phone, docs.aadhaar, docs.college_id]
-  );
-  if (!saved) throw httpError(409, `This email is already registered for ${ev.name}.`);
-
-  write({ req, event: 'student_register', target: ev.name });
-  res.json({ ok: true, event: ev.name });
-  // Confirmation email to the student (sent in the background; see mailer.js)
-  studentRegistered(req, { ...row, event_name: ev.name, event_slug: ev.slug, category: ev.category, category_key: ev.cat, tier: ev.tier });
-}
+// Students used to register themselves here. Now their college's CL / ACL does it in the college portal
+// (routes/college.js). A page left open from before still gets a clear answer.
+studentPublicRoutes.post('/register', (req, res) => {
+  res.status(410).json({ error: 'Registration is now through your college. Ask your CL or ACL to sign in and register you.' });
+});
 
 studentPublicRoutes.use(exposeErrors);
 
@@ -307,12 +245,12 @@ studentStaffRoutes.get('/export.xlsx', wrap(async (req, res) => {
 studentStaffRoutes.put('/open', wrap(async (req, res) => {
   if (typeof req.body?.open !== 'boolean') throw httpError(400, 'Send open: true or false.');
   await setOpen(req.body.open);
-  write({ req, event: 'staff_action', target: `Student registrations ${req.body.open ? 'opened' : 'closed'}` });
+  write({ req, event: 'staff_action', target: `Events page registrations ${req.body.open ? 'opened' : 'closed'}` });
   res.json({ open: req.body.open });
 }));
 
 // One category on its own (e.g. only Cultural): { category: "Cultural", open: true | false }.
-// Applies to the Events page sign-up and to CL / ACL registering students in the college portal.
+// Applies to CL / ACL registering students in the college portal.
 async function categoryOpenMap() {
   const closed = await closedCategories();
   return Object.fromEntries(CATEGORY_ORDER.map((k) => [labelOf(k), !closed.has(k)]));

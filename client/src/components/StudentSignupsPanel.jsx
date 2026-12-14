@@ -161,11 +161,11 @@ export default function StudentSignupsPanel({ readOnly = false }) {
 
   const toggleOpen = async () => {
     const next = !data.open;
-    if (!next && !window.confirm('Close student registrations? Students will see that registrations are closed.')) return;
+    if (!next && !window.confirm('Close registrations on the Events page? The “Sign in to register” buttons go away.\n\nTo stop CL / ACL as well, turn off event registrations in the Colleges & contingents tab.')) return;
     try {
       const d = await api(`${BASE}/open`, { method: 'PUT', body: { open: next } });
       setData((old) => ({ ...old, open: d.open }));
-      setMsg(d.open ? 'Student registrations are open.' : 'Student registrations are closed.');
+      setMsg(d.open ? 'The Events page shows registrations as open.' : 'The Events page shows registrations as closed.');
     } catch (err) {
       setMsg(errText(err));
     }
@@ -174,7 +174,7 @@ export default function StudentSignupsPanel({ readOnly = false }) {
   // One category on its own (e.g. only Cultural): its events show "closed" on the Events page and in the college portal
   const toggleCategory = async (category) => {
     const next = !(data.categoryOpen?.[category] !== false);
-    if (!next && !window.confirm(`Close ${category} registrations only?\n\nStudents on the Events page and CL / ACL in the college portal can't register for ${category} events. Other categories stay as they are, and everyone already registered is kept.`)) return;
+    if (!next && !window.confirm(`Close ${category} registrations only?\n\nCL / ACL can't register students for ${category} events, and the Events page shows them as closed. Other categories stay as they are, and everyone already registered is kept.`)) return;
     try {
       const d = await api(`${BASE}/category-open`, { method: 'PUT', body: { category, open: next } });
       setData((old) => ({ ...old, categoryOpen: d.categoryOpen }));
@@ -226,11 +226,11 @@ export default function StudentSignupsPanel({ readOnly = false }) {
       <div className="sx-head">
         <div>
           <h2 className="sx-title">Student registrations</h2>
-          <p className="muted small">Students who signed up themselves on the Events page. Every change you make here is logged.</p>
+          <p className="muted small">Students who registered themselves on the Events page. New registrations now come from each college&rsquo;s CL / ACL, in the Colleges &amp; contingents tab.</p>
         </div>
         <button type="button" className={`sx-switch${data.open ? ' is-on' : ''}`} onClick={toggleOpen} aria-pressed={data.open} disabled={readOnly}>
           <span className="sx-knob" aria-hidden="true" />
-          {data.open ? 'Registrations open' : 'Registrations closed'}
+          {data.open ? 'Events page: open' : 'Events page: closed'}
         </button>
       </div>
 
@@ -379,7 +379,7 @@ export default function StudentSignupsPanel({ readOnly = false }) {
             {!data.rows.length && (
               <tr>
                 <td colSpan={COLS.length + 3} className="sx-none">
-                  {filtered ? 'No one matches these filters. Try clearing them.' : 'No student has registered yet. New sign-ups from the Events page show up here.'}
+                  {filtered ? 'No one matches these filters. Try clearing them.' : 'No student registered on the Events page. CL / ACL registrations are in the Colleges & contingents tab.'}
                 </td>
               </tr>
             )}

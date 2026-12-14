@@ -1,7 +1,6 @@
 // server/src/mailer.js
 // Confirmation emails from Team Tremor.
 //
-//   studentRegistered      a student signed up for an event on the Events page (routes/Students.js)
 //   collegeRegistered      a CL or ACL registered their college (routes/college.js)
 //   collegeLoginCreated    the CP made a CL / ACL login in the dashboard (routes/contingentAdmin.js)
 //   adminQuery             a copy of every contact query, to the admin (routes/public.js)
@@ -159,7 +158,7 @@ function render({ title, subtitle, preheader, blocks, footer }) {
 
 // ---------- the kinds of email, each with its own on / off switch (dashboard, Emails tab) ----------
 export const EMAIL_TYPES = {
-  student_registered: 'Student registered for an event (sent to the student)',
+  student_registered: 'Student registered on the Events page (no longer sent)',
   college_registered: 'CL / ACL registered their college (sent to the CL / ACL)',
   college_login_created: 'CP made a CL / ACL login (sent to the CL / ACL)',
   admin_query: 'New contact query (sent to the admin)',
@@ -224,51 +223,6 @@ export function sendMail(req, { to, subject, html, text, tag }) {
 // ---------- the emails ----------
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
 const siteLink = (p) => ({ a: `${SITE_HOST}${p}`, href: `${SITE}${p}` });
-
-/** A student signed up for one event from the Events page. */
-export function studentRegistered(req, s) {
-  const event = s.event_name;
-  // category = its name ("Cultural"), category_key = the Events page key ("cultural")
-  const kind = [s.category, s.tier].filter(Boolean).join(', ');
-  const rulesHref = s.event_slug && s.category_key
-    ? `${SITE}/events?c=${encodeURIComponent(s.category_key)}&g=${encodeURIComponent(s.event_slug)}`
-    : `${SITE}/events`;
-  const mail = render({
-    title: `Welcome to Tremor, ${firstName(s.full_name)}!`,
-    subtitle: 'We’re really glad you’re joining us.',
-    preheader: `Your registration for ${event} is in.`,
-    blocks: [
-      { type: 'p', text: ['Your registration for ', { pink: event }, ' is in. Here’s what we have:'] },
-      { type: 'rows', rows: [
-        ['Event', kind ? `${event} (${kind})` : event],
-        ['Name', s.full_name],
-        ['College', s.college],
-        ['Mobile', s.phone],
-        ['Email', s.email]
-      ].filter(([, v]) => v) },
-      { type: 'p', text: ['Tremor runs from ', { b: FEST.dates }, '.'] },
-      { type: 'button', label: `Read the rules for ${event}`, href: rulesHref },
-      { type: 'h', text: 'Before the day' },
-      { type: 'ul', items: [
-        'Carry a valid college ID and a government-issued photo ID.',
-        'Reach the venue at least 1.5 hours before your event. Registration closes 30 minutes before it starts.',
-        'Phones and AI tools aren’t allowed during events unless the organisers say so.'
-      ] },
-      { type: 'p', text: 'Spotted a mistake in your details, or have a question? Just reply to this email.' },
-      { type: 'sign', text: 'See you at Eclipse,' }
-    ],
-    footer: [
-      [`${FEST.college} · `, siteLink('')],
-      'You’re getting this because you registered for an event on the Tremor website.'
-    ]
-  });
-  sendMail(req, {
-    to: s.email,
-    tag: 'student_registered',
-    subject: `You're in: ${event} at ${FEST.name}`,
-    ...mail
-  });
-}
 
 /**
  * The CL / ACL welcome. byTeam = the CP made the login in the dashboard (they did not choose a

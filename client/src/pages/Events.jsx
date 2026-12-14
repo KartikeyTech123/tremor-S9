@@ -2,9 +2,9 @@
 // Events page.
 //   /events                     the four categories, then how points work
 //   /events?c=sports            one category and its events
-//   /events?c=sports&g=six-mania  that event's pop-up (rules, points, "Register")
-// Students register themselves from an event's pop-up.
-// The registrations go to the staff dashboard ("Student registrations" tab, CP and PR HOD).
+//   /events?c=sports&g=six-mania  that event's pop-up (rules, points, "Sign in to register")
+// Registration is done by a college's CL / ACL, in the college portal: the button goes to /signin.
+// The Cultural online round uses Google Forms instead while staff have them switched on.
 // Text and rules live in ../eventsData.js. Styles are at the end of ../styles.css (classes start with "ev-").
 //
 // Motion: cards fade up as they scroll into view (data-rv), tilt and light up under the pointer,
@@ -217,232 +217,13 @@ function Backdrop({ color }) {
   );
 }
 
-/* ---------- Registration form ---------- */
-const EMPTY = { full_name: '', college: '', age: '', email: '', phone: '' };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const MIN_AGE = 15;
-const MAX_AGE = 25; // must match server/src/routes/Students.js
-
-// Two identity documents (stored privately on the server: studentDocs.js). Staff can switch each one
-// off in the dashboard (Contingent tab); /students/status says which are asked for.
-const DOCS = [
-  { kind: 'aadhaar', label: 'Aadhaar card', hint: 'Front side, name and number clearly visible' },
-  { kind: 'college_id', label: 'College ID card', hint: 'Your current college identity card' }
-];
-const DOC_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
-const DOC_MAX_MB = 2; // must match STUDENT_MAX_MB in server/src/studentDocs.js
-const NO_DOCS = { aadhaar: null, college_id: null };
-
-function docProblem(file, label) {
-  if (!file) return `Attach your ${label} (photo or PDF).`;
-  if (!DOC_TYPES.includes(file.type)) return `${label} must be a JPG, PNG or PDF.`;
-  if (file.size > DOC_MAX_MB * 1024 * 1024) return `${label} must be under ${DOC_MAX_MB} MB. This one is ${sizeText(file.size)}.`;
-  return '';
-}
-
-const sizeText = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-
-function cleanPhone(v) {
-  let d = String(v || '').replace(/[^\d+]/g, '');
-  if (d.startsWith('+91')) d = d.slice(3);
-  else if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
-  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
-  return d;
-}
-
-function check(f, event, terms, docs, shownDocs) {
-  const e = {};
-  if (!event) e.event = 'Choose the event you want to take part in.';
-  if (f.full_name.trim().length < 2) e.full_name = 'Tell us your full name.';
-  if (f.college.trim().length < 2) e.college = 'Which college are you from?';
-  const age = Number(f.age);
-  if (!Number.isInteger(age) || age < MIN_AGE || age > MAX_AGE) e.age = `Enter your age in years (${MIN_AGE} to ${MAX_AGE}).`;
-  if (!EMAIL_RE.test(f.email.trim())) e.email = 'That email doesn’t look right. Check it once more.';
-  if (!/^[6-9]\d{9}$/.test(cleanPhone(f.phone))) e.phone = 'Enter your 10-digit mobile number.';
-  for (const d of shownDocs) {
-    const p = docProblem(docs[d.kind], d.label);
-    if (p) e[d.kind] = p;
-  }
-  if (!terms) e.terms = 'Please accept the terms and conditions to register.';
-  return e;
-}
-
-function RegisterForm({ fixedEvent, saved, onDone, needDocs }) {
-  const { byCat, find } = useCatalog();
-  const shownDocs = DOCS.filter((d) => needDocs?.[d.kind] !== false); // only the switched-on documents
-  const [f, setF] = useState(() => ({ ...EMPTY, ...saved.current }));
-  const [event, setEvent] = useState(fixedEvent ? fixedEvent.slug : '');
-  const [terms, setTerms] = useState(false);
-  const [docs, setDocs] = useState(NO_DOCS);
-  const [errs, setErrs] = useState({});
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [website, setWebsite] = useState(''); // hidden from people; bots fill it in
-  const openedAt = useRef(Date.now());
-  const formRef = useRef(null);
-  const [tries, setTries] = useState(0);
-
-  // After a submit with mistakes, put the cursor in the first box that needs fixing
-  useEffect(() => {
-    if (tries) formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
-  }, [tries]);
-
-  // Name and college are written in capitals (email and mobile stay exactly as typed)
-  const CAPS = ['full_name', 'college'];
-  const set = (k) => (e) => {
-    setF({ ...f, [k]: CAPS.includes(k) ? e.target.value.toUpperCase() : e.target.value });
-    if (errs[k]) setErrs({ ...errs, [k]: undefined });
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setMsg('');
-    const found = check(f, event, terms, docs, shownDocs);
-    setErrs(found);
-    if (Object.keys(found).length) { setTries((n) => n + 1); return; }
-    setBusy(true);
-    try {
-      const body = {
-        event,
-        full_name: f.full_name.trim(),
-        college: f.college.trim(),
-        age: Number(f.age),
-        email: f.email.trim(),
-        phone: cleanPhone(f.phone),
-        accepted_terms: true,
-        website,
-        opened_at: openedAt.current
-      };
-      // Sent as a form (not JSON) because it carries the files
-      const form = new FormData();
-      for (const [k, v] of Object.entries(body)) form.append(k, String(v));
-      for (const d of shownDocs) form.append(d.kind, docs[d.kind]);
-      await api('/students/register', { method: 'POST', form });
-      saved.current = { full_name: body.full_name, college: body.college, age: String(body.age), email: body.email, phone: body.phone };
-      onDone({ event: find(event), name: body.full_name, email: body.email });
-    } catch (err) {
-      setMsg(err.message || 'We could not save that. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const field = (k, label, props = {}) => (
-    <label className="ev-field">
-      <span>{label}</span>
-      <input
-        value={f[k]}
-        onChange={set(k)}
-        aria-invalid={errs[k] ? 'true' : undefined}
-        aria-describedby={errs[k] ? `ev-err-${k}` : undefined}
-        {...props}
-      />
-      {errs[k] && <em id={`ev-err-${k}`} className="ev-err">{errs[k]}</em>}
-    </label>
-  );
-
-  return (
-    <form className="ev-form" onSubmit={submit} noValidate ref={formRef} data-track="events:register-form">
-      {fixedEvent ? (
-        <p className="ev-form-for">You&rsquo;re signing up for <strong>{fixedEvent.name}</strong>.</p>
-      ) : (
-        <label className="ev-field">
-          <span>Event</span>
-          <select value={event} onChange={(e) => { setEvent(e.target.value); setErrs({ ...errs, event: undefined }); }}
-            aria-invalid={errs.event ? 'true' : undefined} aria-describedby={errs.event ? 'ev-err-event' : undefined}>
-            <option value="">Choose an event</option>
-            {CATEGORY_ORDER.map((k) => (
-              <optgroup key={k} label={CATEGORIES[k].label}>
-                {byCat[k].map((g) => (
-                  <option key={g.slug} value={g.slug} disabled={!isOpenEvent(g)}>
-                    {g.name}{g.status === 'closed' ? ' (closed)' : g.status === 'coming_soon' ? ' (opens soon)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          {errs.event && <em id="ev-err-event" className="ev-err">{errs.event}</em>}
-        </label>
-      )}
-
-      <div className="ev-grid2">
-        {field('full_name', 'Your full name', { autoComplete: 'name', maxLength: 80 })}
-        {field('college', 'College name', { autoComplete: 'organization', maxLength: 150 })}
-        {field('age', 'Age', { type: 'number', inputMode: 'numeric', min: MIN_AGE, max: MAX_AGE })}
-        {field('phone', 'Mobile number', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', maxLength: 16, placeholder: '10 digits' })}
-      </div>
-      {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 254 })}
-
-      {shownDocs.length > 0 && <fieldset className="ev-docs">
-        <legend>{shownDocs.length > 1 ? 'Your documents' : 'Your document'} <small>{shownDocs.length > 1 ? 'Both are required' : 'Required'} · JPG, PNG or PDF, under {DOC_MAX_MB} MB{shownDocs.length > 1 ? ' each' : ''}</small></legend>
-        <div className={shownDocs.length > 1 ? 'ev-grid2' : ''}>
-          {shownDocs.map((d) => {
-            const file = docs[d.kind];
-            return (
-              <label key={d.kind} className={`ev-file${file ? ' has-file' : ''}${errs[d.kind] ? ' is-bad' : ''}`}>
-                <input
-                  type="file"
-                  accept={DOC_TYPES.join(',')}
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] || null;
-                    setDocs((prev) => ({ ...prev, [d.kind]: picked }));
-                    setErrs((prev) => ({ ...prev, [d.kind]: picked ? docProblem(picked, d.label) || undefined : undefined }));
-                  }}
-                  aria-invalid={errs[d.kind] ? 'true' : undefined}
-                  aria-describedby={errs[d.kind] ? `ev-err-${d.kind}` : undefined}
-                />
-                <span className="ev-file-ico" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    {file
-                      ? <path d="M20 6 9 17l-5-5" />
-                      : <><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M5 20h14" /></>}
-                  </svg>
-                </span>
-                <span className="ev-file-text">
-                  <b>{d.label}</b>
-                  <small>{file ? `${file.name} · ${sizeText(file.size)}` : d.hint}</small>
-                </span>
-                <span className="ev-file-btn">{file ? 'Change' : 'Upload'}</span>
-                {errs[d.kind] && <em id={`ev-err-${d.kind}`} className="ev-err">{errs[d.kind]}</em>}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>}
-
-      <div className="ev-hp" aria-hidden="true">
-        <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
-      </div>
-
-      <label className={`ev-terms${errs.terms ? ' is-bad' : ''}`}>
-        <input type="checkbox" checked={terms}
-          onChange={(e) => { setTerms(e.target.checked); setErrs({ ...errs, terms: undefined }); }}
-          aria-invalid={errs.terms ? 'true' : undefined} aria-describedby={errs.terms ? 'ev-err-terms' : undefined} />
-        <span>
-          I accept all the <Link to="/terms" target="_blank" rel="noopener">terms and conditions</Link> and
-          the <Link to="/privacy" target="_blank" rel="noopener">privacy policy</Link>.
-        </span>
-      </label>
-      {errs.terms && <em id="ev-err-terms" className="ev-err">{errs.terms}</em>}
-
-      {msg && <p className="ev-form-msg" role="alert">{msg}</p>}
-      <button type="submit" className="ev-cta" disabled={busy}>{busy ? 'Saving your spot…' : 'Register'}</button>
-    </form>
-  );
-}
-
-/* ---------- Pop-up: one event's rules, or the registration form ---------- */
-function EventModal({ game, onClose, saved, regOpen, needDocs }) {
+/* ---------- Pop-up: one event's rules, and the button to register ---------- */
+function EventModal({ game: current, onClose, regOpen }) {
   const box = useRef(null);
-  const body = useRef(null);
   const lastFocus = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const [view, setView] = useState(game ? 'info' : 'form');
-  const current = game; // follows the live list, so the right button shows even if it loads after the pop-up
-  const [done, setDone] = useState(null);
-  const cat = current ? CATEGORIES[current.cat] : null;
-  const color = cat ? cat.color : 'crystal';
+  const cat = CATEGORIES[current.cat];
 
   useEffect(() => {
     lastFocus.current = document.activeElement;
@@ -468,106 +249,66 @@ function EventModal({ game, onClose, saved, regOpen, needDocs }) {
     };
   }, []);
 
-  // Back to the top of the pop-up whenever its content changes
-  useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [view]);
-
-  const viaForm = !!current?.google_form; // Round 1 is online: entries go through the event's Google Form
-  const shownView = viaForm && view === 'form' ? 'info' : view;
-  const podium = current?.podium || 3;
-  const pts = current ? POINTS[current.tier] : null;
-  const firstName = done ? done.name.split(' ')[0] : '';
+  const viaForm = !!current.google_form; // Round 1 is online: entries go through the event's Google Form
+  const podium = current.podium || 3;
+  const pts = POINTS[current.tier];
 
   return (
-    <div className={`ev-modal-wrap ev-t-${color}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`ev-modal-wrap ev-t-${cat.color}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ev-modal" role="dialog" aria-modal="true" aria-labelledby="ev-modal-title" tabIndex={-1} ref={box}>
         <button type="button" className="ev-x" onClick={onClose} aria-label="Close">&times;</button>
-        <div className="ev-modal-body" ref={body}>
+        <div className="ev-modal-body">
+          <p className="ev-modal-cat"><Emblem k={current.cat} className="ev-emblem-sm" />{cat.label}</p>
+          <h2 id="ev-modal-title" className="ev-modal-title">{current.name}</h2>
+          {current.kind && <p className="ev-modal-kind">{current.kind}</p>}
+          <p className="ev-hook">{current.hook}</p>
 
-        {shownView === 'info' && current && (
-          <>
-            <p className="ev-modal-cat"><Emblem k={current.cat} className="ev-emblem-sm" />{cat.label}</p>
-            <h2 id="ev-modal-title" className="ev-modal-title">{current.name}</h2>
-            {current.kind && <p className="ev-modal-kind">{current.kind}</p>}
-            <p className="ev-hook">{current.hook}</p>
-
-            <div className="ev-chips">
-              <span className={`ev-tier ${tierClass(current.tier)}`}>{current.tier}</span>
-              {current.facts.map((c) => <span key={c} className="ev-chip">{c}</span>)}
-            </div>
-
-            <h3 className="ev-h3">How it works</h3>
-            <p className="ev-about">{current.about}</p>
-
-            <h3 className="ev-h3">Rules and Regulations</h3>
-            <ul className="ev-rules">
-              {current.rules.map((r, i) => <li key={i}>{r}</li>)}
-            </ul>
-
-            <h3 className="ev-h3">What it&rsquo;s worth</h3>
-            <div className="ev-podium">
-              {['1st', '2nd', '3rd'].slice(0, podium).map((p, i) => (
-                <div key={p} className="ev-pod"><span>{p} place</span><strong>{fmt(pts[i])}</strong></div>
-              ))}
-            </div>
-
-            <div className={`ev-modal-bar${viaForm ? ' is-note' : ''}`}>
-              {viaForm ? (
-                current.form_url ? (
-                  <div className="ev-gform">
-                    <p>Round 1 is online. Send your entry through the Google Form.</p>
-                    <a className="ev-cta" href={current.form_url} target="_blank" rel="noopener noreferrer"
-                      aria-label={`Open the Google Form for ${current.name}, in a new tab`} data-track={`events:google-form:${current.slug}`}>
-                      Open the Google Form<Go />
-                    </a>
-                  </div>
-                ) : (
-                  <p className="ev-closed">
-                    {current.status === 'closed' ? STATUS_NOTE.closed : 'Round 1 is online. The Google Form for this event opens soon.'}
-                  </p>
-                )
-              ) : regOpen && isOpenEvent(current) ? (
-                <button type="button" className="ev-cta" onClick={() => setView('form')} data-track={`events:register:${current.slug}`}>
-                  Register for {current.name}
-                </button>
-              ) : (
-                <p className="ev-closed">{regOpen ? STATUS_NOTE[current.status] : 'Registrations are closed right now. Check back soon.'}</p>
-              )}
-            </div>
-          </>
-        )}
-
-        {shownView === 'form' && (
-          <>
-            {current && game && (
-              <button type="button" className="ev-back ev-back-sm" onClick={() => setView('info')}>Back to the rules and regulations</button>
-            )}
-            <h2 id="ev-modal-title" className="ev-modal-title">Register as a student</h2>
-            <p className="ev-form-intro">Takes about a minute. We only use these details to run your event.</p>
-            {regOpen && (!game || isOpenEvent(current)) ? (
-              <RegisterForm
-                key={current ? current.slug : 'any'}
-                fixedEvent={current && game ? current : null}
-                saved={saved}
-                needDocs={needDocs}
-                onDone={(d) => { setDone(d); setView('done'); }}
-              />
-            ) : (
-              <p className="ev-closed">Registrations are closed right now. Check back soon.</p>
-            )}
-          </>
-        )}
-
-        {view === 'done' && done && (
-          <div className="ev-done" role="status">
-            <Emblem k={done.event?.cat || 'management'} className="ev-emblem-lg" />
-            <h2 id="ev-modal-title" className="ev-modal-title">You&rsquo;re in, {firstName}.</h2>
-            <p>We&rsquo;ve got your registration for <strong>{done.event?.name}</strong> under <strong>{done.email}</strong>.</p>
-            <p className="ev-note">Have a question before the day? Write to us from the <Link to="/contact">Contact</Link> page.</p>
-            <div className="ev-done-actions">
-              <button type="button" className="ev-cta" onClick={onClose}>Done</button>
-            </div>
+          <div className="ev-chips">
+            <span className={`ev-tier ${tierClass(current.tier)}`}>{current.tier}</span>
+            {current.facts.map((c) => <span key={c} className="ev-chip">{c}</span>)}
           </div>
-        )}
+
+          <h3 className="ev-h3">How it works</h3>
+          <p className="ev-about">{current.about}</p>
+
+          <h3 className="ev-h3">Rules and Regulations</h3>
+          <ul className="ev-rules">
+            {current.rules.map((r, i) => <li key={i}>{r}</li>)}
+          </ul>
+
+          <h3 className="ev-h3">What it&rsquo;s worth</h3>
+          <div className="ev-podium">
+            {['1st', '2nd', '3rd'].slice(0, podium).map((p, i) => (
+              <div key={p} className="ev-pod"><span>{p} place</span><strong>{fmt(pts[i])}</strong></div>
+            ))}
+          </div>
+
+          <div className="ev-modal-bar">
+            {viaForm ? (
+              current.form_url ? (
+                <div className="ev-gform">
+                  <p>Round 1 is online. Send your entry through the Google Form.</p>
+                  <a className="ev-cta" href={current.form_url} target="_blank" rel="noopener noreferrer"
+                    aria-label={`Open the Google Form for ${current.name}, in a new tab`} data-track={`events:google-form:${current.slug}`}>
+                    Open the Google Form<Go />
+                  </a>
+                </div>
+              ) : (
+                <p className="ev-closed">
+                  {current.status === 'closed' ? STATUS_NOTE.closed : 'Round 1 is online. The Google Form for this event opens soon.'}
+                </p>
+              )
+            ) : regOpen && isOpenEvent(current) ? (
+              <div className="ev-gform">
+                <p>Your college&rsquo;s CL or ACL registers you for this event.</p>
+                <Link className="ev-cta" to="/signin" data-track={`events:register:${current.slug}`}>
+                  Sign in to register<Go />
+                </Link>
+              </div>
+            ) : (
+              <p className="ev-closed">{regOpen ? STATUS_NOTE[current.status] : 'Registrations are closed right now. Check back soon.'}</p>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -655,7 +396,7 @@ function Hero({ regOpen }) {
         </p>
         <p className="ev-hero-lead" data-rv style={{ '--i': 3 }}>
           Three days, 3 to 5 January 2027. Find the one you&rsquo;d love to win,
-          read how it works, and sign up in about a minute.
+          read how it works, and have your college&rsquo;s CL or ACL sign in to register you.
         </p>
         {SITE.eventsPdf?.url && (
           <p className="ev-hero-pdf" data-rv style={{ '--i': 4 }}>
@@ -786,10 +527,8 @@ export default function Events() {
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
   const pushed = useRef(false);
-  const saved = useRef({}); // the student's details, so a second registration needs no retyping
   const root = useRef(null);
   const [regOpen, setRegOpen] = useState(true);
-  const [needDocs, setNeedDocs] = useState({ aadhaar: true, college_id: true }); // which uploads to ask for
   const [catalog, setCatalog] = useState(() => makeCatalog(FALLBACK));
 
   const c = CATEGORIES[sp.get('c')] ? sp.get('c') : null;
@@ -801,10 +540,7 @@ export default function Events() {
   useReveal(root, [c, catalog]);
 
   useEffect(() => {
-    api('/students/status').then((d) => {
-      setRegOpen(d.open !== false);
-      if (d.docs) setNeedDocs(d.docs);
-    }).catch(() => {});
+    api('/students/status').then((d) => setRegOpen(d.open !== false)).catch(() => {});
     api('/fest-events')
       .then((d) => { if (Array.isArray(d.events)) setCatalog(makeCatalog(d.events)); })
       .catch(() => {}); // keep the built-in list
@@ -833,7 +569,7 @@ export default function Events() {
           </>
         )}
       </div>
-      {game && <EventModal key={game.slug} game={game} onClose={closeGame} saved={saved} regOpen={regOpen} needDocs={needDocs} />}
+      {game && <EventModal key={game.slug} game={game} onClose={closeGame} regOpen={regOpen} />}
     </PageShell>
     </CatalogCtx.Provider>
   );

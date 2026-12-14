@@ -205,7 +205,7 @@ CREATE TABLE IF NOT EXISTS site_settings (
 -- Staff sessions can be ended everywhere (logout, password change). Older databases may lack it.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
--- Students who register themselves on the Events page (not through a CL / ACL).
+-- Students who registered themselves on the Events page, before that moved to the CL / ACL.
 -- One row per student per event. The same email can't register twice for the same event.
 -- CP and PR HOD see and edit these in the dashboard (Student registrations tab).
 CREATE TABLE IF NOT EXISTS student_signups (

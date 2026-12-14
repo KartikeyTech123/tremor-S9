@@ -132,10 +132,6 @@ app.use('/api/college/auth/register', limiter('college-register', 15, 15, 'Too m
 // Contact form: stops one person (or bot) flooding the team's inbox
 app.use('/api/contact', limiter('contact', 15, 5, 'You have sent several messages already. Please wait 15 minutes.',
   { skipFailedRequests: true })); // typos (400 errors) don't use up the 5
-// Student registration on the Events page: stops one person (or bot) filling the list
-app.use('/api/students/register', limiter('student-register', 15, 10,
-  'You have sent several registrations already. Please wait 15 minutes and try again.',
-  { skipFailedRequests: true })); // typos (400 errors) don't use up the 10
 // Page-view tracking: stops the activity log being flooded
 app.use('/api/track', limiter('track', 15, 300, 'Too many requests.'));
 
@@ -161,7 +157,7 @@ app.use('/api/college', collegeRoutes);                    // CL / ACL sign-in a
 app.use('/api/staff/contingent', contingentAdminRoutes);   // CP / PR HOD view of colleges
 app.use('/api/staff/students', studentStaffRoutes);         // CP / PR HOD: students who registered on the Events page
 app.use('/api/staff', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); }, staffRoutes);
-app.use('/api/students', studentPublicRoutes);              // students register themselves on the Events page
+app.use('/api/students', studentPublicRoutes);              // Events page: are registrations open?
 app.use('/api', publicRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

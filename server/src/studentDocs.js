@@ -5,7 +5,7 @@
 //   - they are saved in server/private/student-docs, which is never served as a public folder;
 //   - each file gets a random name; the database only keeps that name;
 //   - only JPG, PNG and PDF are accepted, checked by the real file signature,
-//     max 5 MB each from the CL / ACL portal, max 2 MB each from the Events page sign-up;
+//     max 5 MB each;
 //   - they can only be opened through a signed-in route: the student's own CL / ACL,
 //     or the CP / PR HOD. Every view is written to the activity log.
 
@@ -25,7 +25,6 @@ export const DOC_KINDS = {
 };
 
 const MAX_MB = 5;            // CL / ACL portal (docUpload)
-export const STUDENT_MAX_MB = 2; // Events page sign-up (studentDocUpload)
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf' };
 const TYPE = { '.jpg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
 const NAME_RE = /^[a-f0-9]{48}\.(jpg|png|pdf)$/;
@@ -67,7 +66,6 @@ function makeDocUpload(maxMb) {
 }
 
 export const docUpload = makeDocUpload(MAX_MB);                 // CL / ACL portal
-export const studentDocUpload = makeDocUpload(STUDENT_MAX_MB);  // Events page sign-up
 
 /**
  * Returns { aadhaar, college_id } stored names for the files in this request.

@@ -78,7 +78,7 @@ export default function GoogleFormsPanel({ readOnly = false }) {
   const flip = async () => {
     const next = !d.on;
     const ask = next
-      ? `Switch Google Forms on for ${d.category} events?\n\nNormal registration for these events goes off, on the Events page and in the CL / ACL portal. Students get a button to the Google Form instead. Everyone already registered is kept.`
+      ? `Switch Google Forms on for ${d.category} events?\n\nNormal registration for these events goes off in the CL / ACL portal. Students get a button to the Google Form instead. Everyone already registered is kept.`
         + (missing.length ? `\n\nNo link yet, so nobody can enter: ${missing.map((e) => e.name).join(', ')}.` : '')
       : `Switch Google Forms off?\n\nThe Google Form buttons go away and normal registration for ${d.category} events comes back (unless you closed ${d.category} in the Student registrations tab). The links stay saved.`;
     if (!window.confirm(ask)) return;
@@ -97,7 +97,7 @@ export default function GoogleFormsPanel({ readOnly = false }) {
           <h2 className="sx-title">Google Forms for Round 1</h2>
           <p className="muted small">
             {d.category} events start with an online round. While this is on, students enter through the Google Forms below,
-            not through the website. <Link to={`/events?c=${d.cat}`} target="_blank" rel="noopener">See the Events page</Link>
+            not through their CL / ACL. <Link to={`/events?c=${d.cat}`} target="_blank" rel="noopener">See the Events page</Link>
           </p>
         </div>
         <button type="button" className={`sx-switch${d.on ? ' is-on' : ''}`} onClick={flip} aria-pressed={d.on} disabled={readOnly}>
