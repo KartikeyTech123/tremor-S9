@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
+import { fullTitle } from '../lib/auth.jsx';
 import { PageLink, isLive } from '../lib/launch.jsx';
 
 // Shown after the contact form is sent. Contact.jsx passes who the message went to.
@@ -15,7 +16,7 @@ export default function ThankYou() {
         <h1 className="chrome-text fade-up">Thank you</h1>
         <p className="lead">
           {routedTo.length
-            ? <>Your message has been sent to: <strong>{routedTo.join(', ')}</strong>.</>
+            ? <>Your message has been sent to: <strong>{routedTo.map(fullTitle).join(', ')}</strong>.</>
             : 'Your message has reached the Tremor team.'}
           {' '}We usually reply by email within 2 to 3 working days.
         </p>

@@ -1,12 +1,12 @@
 // client/src/vhods.js
-// The Vice HODs, department by department: shown under the HODs on /members (components/CoreCommittee.jsx).
-// Their names are typed in the dashboard, "Vice HODs" tab (components/VhodsPanel.jsx), and saved in the database.
+// The Vice Heads of Department, team by team: shown under the HODs on /members (components/CoreCommittee.jsx).
+// Their names are typed in the dashboard, "Vice Heads of Department" tab (components/VhodsPanel.jsx), and saved in the database.
 //
 //   id     never change it: the saved name belongs to this id ("department-photo number")
 //   file   the name of the original photo, so the team can find it
 //
 // To add someone: put a square photo (about 800px, .webp) in client/public/images/team-vhods/ and add a line here.
-// The order here is the order on the page.
+// The order here is the order on the page until the team changes it in the dashboard.
 
 const v = (id, file, photo) => ({ id, file, photo });
 
@@ -59,3 +59,9 @@ export const VHODS = {
     v('guest-09137', 'DSC09137', '/images/team-vhods/guest-09137.webp')
   ]
 };
+
+/** A department's people in the order saved in the dashboard (list of ids). New photos come last. */
+export function inOrder(list, order = []) {
+  const place = (m) => { const i = order.indexOf(m.id); return i < 0 ? order.length : i; };
+  return [...list].sort((a, b) => place(a) - place(b));
+}

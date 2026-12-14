@@ -11,9 +11,12 @@ export const STAFF_ROLES = ['cp', ...DEPARTMENTS];
 
 export const DEPARTMENT_NAME = { events: 'Events', marketing: 'Marketing', finance: 'Finance', media: 'Media', pr: 'PR' };
 
-/** "Events HOD", "PR HOD", "Chairperson (CP)" */
+/** "Events Head of Department", "Chairperson (CP)" */
 export const staffTitle = (u) => (!u ? '' : u.role === 'cp' ? 'Chairperson (CP)'
-  : `${DEPARTMENT_NAME[u.role] || u.role} HOD`);
+  : `${DEPARTMENT_NAME[u.role] || u.role} Head of Department`);
+
+/** "Marketing HOD" (the name used by the server) -> "Marketing Head of Department" */
+export const fullTitle = (role) => String(role).replace(/\bHOD$/, 'Head of Department');
 
 /** The CP and every HOD can change what is in the tabs they open. */
 export const canEdit = (u) => Boolean(u);

@@ -9810,6 +9810,12 @@ body:has(.cd) .bnav {
     font-size: .72rem;
     letter-spacing: 0
   }
+
+  .cm-vh-role {
+    display: block;
+    font-size: .74rem;
+    line-height: 1.4
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -9884,6 +9890,20 @@ body:has(.cd) .bnav {
   width: 100%;
   margin: 0;
   scroll-margin: 110px 0 130px /* the box being typed in never hides behind the Save bar */
+}
+
+.vh-pos {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0
+}
+
+.vh-pos select {
+  width: auto;
+  min-width: 62px;
+  margin: 0;
+  padding: 6px 10px
 }
 
 /* Save stays in view while scrolling through the photos ("clip": a box with "hidden" would stop it sticking) */

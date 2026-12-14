@@ -42,7 +42,7 @@ export default function Privacy() {
         <h2>3. Who can see it</h2>
         <ul>
           <li>Contact messages: only the committee members responsible for that kind of query.</li>
-          <li>Student details and ID documents: only that college’s own CL / ACL and Tremor’s Chairperson and PR HOD. ID documents are kept in a private folder that is never published on the web, and every view is logged.</li>
+          <li>Student details and ID documents: only that college’s own CL / ACL and Tremor’s Chairperson and PR Head of Department. ID documents are kept in a private folder that is never published on the web, and every view is logged.</li>
           <li>Our hosting and database providers, who store the data for us.</li>
           <li>Google, for analytics (Google Tag Manager and Google Analytics).</li>
           <li>Authorities, if the law requires it.</li>

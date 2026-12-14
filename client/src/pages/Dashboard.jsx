@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
 import { api } from '../lib/api.js';
-import { useAuth, canEdit, staffTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
+import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
 import StudentSignupsPanel from '../components/StudentSignupsPanel.jsx';
@@ -20,7 +20,7 @@ const TABS = [
   { id: 'colleges', label: 'Colleges & contingents', roles: ['cp', 'pr'] },
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'forms', label: 'Google Forms', roles: ['cp', 'pr'] },
-  { id: 'vhods', label: 'Vice HODs', roles: ['cp'] },
+  { id: 'vhods', label: 'Vice Heads of Department', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
@@ -32,7 +32,7 @@ const TABS = [
 const ROLE_NAME = {
   cp: 'Chairperson (CP)', events: 'Events team', marketing: 'Marketing team', finance: 'Finance team',
   media: 'Media team', pr: 'PR team',
-  event_hod: 'Events HOD', marketing_hod: 'Marketing HOD', finance_hod: 'Finance HOD',
+  event_hod: 'Events Head of Department', marketing_hod: 'Marketing Head of Department', finance_hod: 'Finance Head of Department',
   college_cl: 'College CL', college_acl: 'College ACL', guest: 'Guest'
 };
 
@@ -108,7 +108,7 @@ function QueriesTab({ isCp, readOnly }) {
           </div>
           <p>{r.message}</p>
           <small>From {r.name} · {r.email}{r.phone ? ` · ${r.phone}` : ''}{r.org ? ` · ${r.org}` : ''} · {when(r.created_at)}</small>
-          <small>Routed to: {JSON.parse(r.routed_to).join(', ')}</small>
+          <small>Routed to: {JSON.parse(r.routed_to).map(fullTitle).join(', ')}</small>
           <div className="row">
             <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} disabled={readOnly} aria-label="Status">
               <option value="new">New</option>
@@ -645,7 +645,7 @@ function TeamTab() {
     e.preventDefault();
     try {
       await api('/staff/accounts', { method: 'POST', body: f });
-      setMsg(`${staffTitle(f)} login created for ${f.name}. Share the password privately.`);
+      setMsg(`Login created for ${f.name} (${staffTitle(f)}). Share the password privately.`);
       setF({ ...BLANK_LOGIN, role: f.role });
       load();
     } catch (err) {
@@ -1122,7 +1122,7 @@ export default function Dashboard() {
       </div>
       {readOnly && (
         <p className="dash-ro-note" role="note">
-          You&rsquo;re signed in as a <b>Member</b>: you can view everything here, but only your HOD or Manager can make changes.
+          You&rsquo;re signed in as a <b>Member</b>: you can view everything here, but only your Head of Department or Manager can make changes.
         </p>
       )}
       <div className="glass panel">{views[current]}</div>

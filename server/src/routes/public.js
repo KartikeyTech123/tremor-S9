@@ -5,6 +5,7 @@ import { clean, isEmail } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { listFestEvents } from '../festEvents.js';
 import { closedCategories } from '../signupMode.js';
+import { getVhods } from '../vhods.js';
 import { adminQuery } from '../mailer.js';
 
 const router = Router();
@@ -43,11 +44,10 @@ router.get('/members', wrap(async (req, res) => {
   res.json(await many('SELECT id, team, name, role, email, parent_id FROM members ORDER BY sort, id'));
 }));
 
-// Names of the Vice HODs, by photo: { "events-09312": "Full name" }. No name yet = not in the list.
+// Vice Heads of Department: names by photo, and the order of the photos (see vhods.js)
 router.get('/vhods', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const rows = await many('SELECT photo, name FROM vhods');
-  res.json(Object.fromEntries(rows.map((r) => [r.photo, r.name])));
+  res.json(await getVhods());
 }));
 
 router.get('/media', wrap(async (req, res) => {

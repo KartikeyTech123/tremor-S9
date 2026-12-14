@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
 import TiltCard from '../components/TiltCard.jsx';
 import { api } from '../lib/api.js';
+import { fullTitle } from '../lib/auth.jsx';
 import { SITE } from '../config.js';
 
 const ROUTE_TEXT = {
@@ -27,7 +28,7 @@ export default function Contact() {
 
   // Phone shown on the "Routed to" card for the selected kind of query
   const phone = kind === 'event'
-    ? { label:'PR HOD', number: SITE.eventsPhone }
+    ? { label: 'PR Head of Department', number: SITE.eventsPhone }
     : { label: 'Sponsorships', number: SITE.sponsorPhone };
 
   const contacts = members.filter((m) => m.team === 'core' && m.email && ROUTE_TEXT[kind].includes(m.role));
@@ -71,7 +72,7 @@ export default function Contact() {
           <TiltCard className="glass">
             <span className="tag">Routed to</span>
             <h3>{kind === 'event' ? 'Event & CL And ACL' : 'Sponsorship enquiries'}</h3>
-            <p className="muted">{ROUTE_TEXT[kind].join(' · ')}</p>
+            <p className="muted">{ROUTE_TEXT[kind].map(fullTitle).join(' · ')}</p>
             {phone.number && (
               <p className="muted">
                 {phone.label}: <a href={`tel:${phone.number.replace(/[^\d+]/g, '')}`}>{phone.number}</a>
@@ -79,7 +80,7 @@ export default function Contact() {
             )}
             {contacts.length > 0 && (
               <div className="contacts">
-                {contacts.map((c) => <a key={c.id} href={`mailto:${c.email}`}><b>{c.role}</b> {c.email}</a>)}
+                {contacts.map((c) => <a key={c.id} href={`mailto:${c.email}`}><b>{fullTitle(c.role)}</b> {c.email}</a>)}
               </div>
             )}
           </TiltCard>

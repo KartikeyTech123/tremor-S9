@@ -10,6 +10,7 @@ import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
+import { getVhods, saveVhodOrder } from '../vhods.js';
 import { cleanIp, plainIp, loadBlocked } from '../ipBlock.js';
 import {
   listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
@@ -309,21 +310,27 @@ router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, 
   res.json({ ok: true });
 }));
 
-// Vice HODs on /members: names by photo id, { names: { "events-09312": "Full name" } }. An empty name removes it.
-// The photos themselves are listed in client/src/vhods.js.
+// Vice HODs on /members: { names: { "events-09312": "Full name" }, order: ["events-09363", "events-09312", ...] }.
+// Send either or both. An empty name removes it. The photos themselves are listed in client/src/vhods.js.
+const PHOTO_ID = /^[a-z]{2,20}-[0-9]{1,6}$/;
 router.put('/vhods', requireRole('cp'), wrap(async (req, res) => {
-  const names = req.body?.names;
+  const { names = {}, order } = req.body || {};
   if (!names || typeof names !== 'object' || Array.isArray(names)) return res.status(400).json({ error: 'Nothing to save.' });
   const list = Object.entries(names).map(([photo, name]) => [photo, clean(name, 60).replace(/\s+/g, ' ')]);
-  if (!list.length || list.length > 100) return res.status(400).json({ error: 'Nothing to save.' });
-  if (list.some(([photo]) => !/^[a-z]{2,20}-[0-9]{1,6}$/.test(photo))) return res.status(400).json({ error: 'Unknown photo.' });
+  if (order !== undefined && !Array.isArray(order)) return res.status(400).json({ error: 'Nothing to save.' });
+  const ids = order ? [...new Set(order)] : [];
+  if ((!list.length && !ids.length) || list.length > 100 || ids.length > 100) return res.status(400).json({ error: 'Nothing to save.' });
+  if ([...list.map(([photo]) => photo), ...ids].some((photo) => typeof photo !== 'string' || !PHOTO_ID.test(photo))) {
+    return res.status(400).json({ error: 'Unknown photo.' });
+  }
   for (const [photo, name] of list) {
     if (name) await exec('INSERT INTO vhods (photo, name) VALUES ($1, $2) ON CONFLICT (photo) DO UPDATE SET name = EXCLUDED.name', [photo, name]);
     else await exec('DELETE FROM vhods WHERE photo = $1', [photo]);
   }
-  write({ req, event: 'staff_action', target: `Vice HOD names: ${list.map(([photo, name]) => `${photo} = ${name || 'removed'}`).join(', ')}`.slice(0, 300) });
-  const rows = await many('SELECT photo, name FROM vhods');
-  res.json(Object.fromEntries(rows.map((r) => [r.photo, r.name])));
+  if (ids.length) await saveVhodOrder(ids);
+  const did = [list.map(([photo, name]) => `${photo} = ${name || 'removed'}`).join(', '), ids.length ? 'order changed' : ''].filter(Boolean).join('; ');
+  write({ req, event: 'staff_action', target: `Vice Heads of Department: ${did}`.slice(0, 300) });
+  res.json(await getVhods());
 }));
 
 // Members: delete (members who reported to this person move to the top of the chart)

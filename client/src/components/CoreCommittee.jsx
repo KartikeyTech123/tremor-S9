@@ -2,7 +2,7 @@
 // The committee roster on /members: two wings (Leadership, The Architects), a tab per team, and the people.
 //   - Faculty, CP and Co-CP get a big profile card: photo, name, role and a short bio.
 //   - Every other department shows its HODs as a "duo spread" (photo and name), then its Vice HODs
-//     (photos in src/vhods.js, names from the dashboard's "Vice HODs" tab).
+//     (photos in src/vhods.js, names and order from the dashboard's "Vice Heads of Department" tab).
 // The people are in the block below. The styles are in core-command.css (classes start with "cm-").
 // The open department is kept in the address (/members#marketing), so links and the Back button work.
 // The left / right arrow keys switch department.
@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
-import { VHODS } from '../vhods.js';
+import { VHODS, inOrder } from '../vhods.js';
 
 // ============================================================================
 // YOUR PEOPLE: edit this block to change names, photos, bios or emails.
@@ -40,7 +40,7 @@ const WINGS = [
 const twoHods = () => [person('HOD'), person('HOD')];
 
 // HOD photos live in client/public/images/team-hods/ (dept-first-last.webp, about 1100px, light studio background)
-// dept (optional): what the "HOD · ..." tag says for this person, when it is not the whole department title
+// dept (optional): what the tag beside the photo says for this person, when it is not the whole department title
 const hod = (name, file, dept = '') => ({ ...person('HOD', name, '', `/images/team-hods/${file}.webp`), dept });
 // A head who is not a department's HOD (e.g. Head of Operations): the tag and the line under the name say the title
 const head = (title, name, file) => ({ ...person(title, name, '', `/images/team-hods/${file}.webp`), tag: title, title });
@@ -177,7 +177,7 @@ function legacyCopy(text) {
 function Face({ m, open }) {
   const [broken, setBroken] = useState(false);
   if (m.photo && !open && !broken) {
-    return <img src={m.photo} alt={`${m.name}, ${m.role}`} loading="lazy" onError={() => setBroken(true)} />;
+    return <img src={m.photo} alt={`${m.name}, ${m.role === 'HOD' ? 'Head of Department' : m.role}`} loading="lazy" onError={() => setBroken(true)} />;
   }
   return (
     <span className="cm-mono" aria-hidden="true">
@@ -230,7 +230,7 @@ function DuoCard({ m, deptTitle }) {
   const last = parts.slice(1).join(' ');
   return (
     <article className={`cm-duo-card${open ? ' is-open' : ''}`}>
-      <span className="cm-duo-tag" aria-hidden="true">{m.tag || `HOD · ${m.dept || deptTitle}`}</span>
+      <span className="cm-duo-tag" aria-hidden="true">{m.tag || m.dept || deptTitle}</span>
       <div className="cm-duo-frame">
         <div className="cm-duo-photo"><Face m={m} open={open} /></div>
       </div>
@@ -246,16 +246,16 @@ function DuoCard({ m, deptTitle }) {
 // The Vice HODs of a department: smaller photos under the HODs. A photo without a name yet shows only the role.
 function ViceHods({ list, names }) {
   return (
-    <section className="cm-vh" aria-label="Vice HODs">
-      <h3 className="cm-vh-title">Vice HODs</h3>
+    <section className="cm-vh" aria-label="Vice Heads of Department">
+      <h3 className="cm-vh-title">Vice Heads of Department</h3>
       <ul className="cm-vh-list">
         {list.map((m) => (
           <li className="cm-vh-card" key={m.id}>
             <div className="cm-vh-photo">
-              <img src={m.photo} alt={names[m.id] ? `${names[m.id]}, Vice HOD` : 'Vice HOD'} width="800" height="800" loading="lazy" />
+              <img src={m.photo} alt={names[m.id] ? `${names[m.id]}, Vice Head of Department` : 'Vice Head of Department'} width="800" height="800" loading="lazy" />
             </div>
             {names[m.id] && <strong className="cm-vh-name">{names[m.id]}</strong>}
-            <span className="cm-vh-role">Vice HOD</span>
+            <span className="cm-vh-role">Vice Head of Department</span>
           </li>
         ))}
       </ul>
@@ -281,8 +281,8 @@ export default function CoreCommittee() {
   const dept = DEPARTMENTS[cur];
   const wing = WINGS.find((w) => w.id === dept.wing);
 
-  const [vhodNames, setVhodNames] = useState({});
-  useEffect(() => { api('/vhods').then(setVhodNames).catch(() => {}); }, []);
+  const [vhods, setVhods] = useState({ names: {}, order: [] }); // set in the dashboard
+  useEffect(() => { api('/vhods').then(setVhods).catch(() => {}); }, []);
 
   const [copied, setCopied] = useState('');
   const [toast, setToast] = useState({ text: '', show: false });
@@ -398,7 +398,7 @@ export default function CoreCommittee() {
                 {dept.people.map((m, i) => <DuoCard key={`${i}-${m.name}`} m={m} deptTitle={dept.title} />)}
               </div>
             )}
-            {VHODS[dept.id] ? <ViceHods list={VHODS[dept.id]} names={vhodNames} /> : !dept.complete && <ComingSoon />}
+            {VHODS[dept.id] ? <ViceHods list={inOrder(VHODS[dept.id], vhods.order)} names={vhods.names} /> : !dept.complete && <ComingSoon />}
           </>
         )}
       </section>
