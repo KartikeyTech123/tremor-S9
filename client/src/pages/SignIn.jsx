@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collegeApi } from '../lib/api.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { useBackground } from '../lib/background.jsx';
 import { MEDIA } from '../config.js';
 
@@ -180,8 +181,7 @@ export default function SignIn({ mode = 'login' }) {
           )}
           <label>
             Password{isRegister ? ' (at least 8 characters)' : ''}
-            <input
-              type="password"
+            <PasswordInput
               autoComplete={isRegister ? 'new-password' : 'current-password'}
               value={form.password}
               onChange={set('password')}
@@ -192,7 +192,7 @@ export default function SignIn({ mode = 'login' }) {
           {isRegister && (
             <label>
               Confirm password
-              <input type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} maxLength={128} required />
+              <PasswordInput label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} maxLength={128} required />
             </label>
           )}
 

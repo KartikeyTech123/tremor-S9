@@ -9992,3 +9992,189 @@ body:has(.cd) .bnav {
 .vh-save .btn {
   margin: 0
 }
+
+/* =====================================================================
+   TEAMS page of the contingent dashboard (components/TeamsView.jsx)
+   ===================================================================== */
+.cd-tm-form {
+  display: grid;
+  gap: 14px;
+  scroll-margin-top: 90px
+}
+
+.cd-tm-form select {
+  min-height: 44px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border: 1px solid var(--cd-line);
+  border-radius: 11px;
+  background: #0d0918;
+  color: var(--cd-text);
+  font-family: inherit;
+  font-size: .9rem
+}
+
+.cd-tm-form input[type="search"] {
+  max-width: 420px
+}
+
+.cd .cd-tm-size {
+  margin: 0;
+  color: var(--cd-ice);
+  font-weight: 500
+}
+
+.cd-tm-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto
+}
+
+.cd .cd-tm-pick .cd-evpick {
+  min-height: 52px;
+  padding: 7px 14px
+}
+
+.cd-tm-pick .cd-evpick span {
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+
+.cd-tm-pick .cd-evpick small {
+  display: block;
+  margin: 0;
+  color: var(--cd-soft);
+  font-size: .76rem
+}
+
+.cd-tm-none {
+  display: grid;
+  justify-items: start;
+  gap: 12px
+}
+
+.cd-tm-events {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px
+}
+
+.cd-tm-events h2 {
+  color: var(--cc)
+}
+
+.cd-tm-team {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 0
+}
+
+.cd-tm-team+.cd-tm-team {
+  border-top: 1px solid var(--cd-line)
+}
+
+.cd-tm-team>div:first-child {
+  min-width: 0
+}
+
+.cd-tm-team b+.cd-hint {
+  margin-left: 10px
+}
+
+.cd .cd-tm-team p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere
+}
+
+.cd-tm-team .cd-actions {
+  flex: none
+}
+
+.cd-tm-team .cd-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: .82rem
+}
+
+.cd .cd-tm-team.is-loose b {
+  color: #ffe6ae
+}
+
+@media (max-width: 1100px) {
+  .cd-tm-events {
+    grid-template-columns: minmax(0, 1fr)
+  }
+}
+
+@media (max-width: 720px) {
+  .cd-tm-form {
+    scroll-margin-top: 136px /* below the two-row top bar */
+  }
+
+  .cd-tm-team {
+    flex-direction: column;
+    align-items: stretch
+  }
+
+  .cd-tm-form select,
+  .cd-tm-form input[type="search"] {
+    max-width: none;
+    font-size: 16px
+  }
+}
+
+/* =====================================================================
+   Password box with an eye button (components/PasswordInput.jsx)
+   ===================================================================== */
+.pw-box {
+  position: relative;
+  display: block
+}
+
+.pw-box input:not([type="radio"]) {
+  width: 100%;
+  margin: 0;
+  padding-right: 50px
+}
+
+/* Edge draws its own eye: one is enough */
+.pw-box input::-ms-reveal {
+  display: none
+}
+
+.pw-eye {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #a9c6d8;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color .2s ease
+}
+
+.pw-eye:hover {
+  color: #fff
+}
+
+.pw-eye:focus-visible {
+  outline: 2px solid #9fe9ff;
+  outline-offset: -4px
+}
+
+.pw-eye svg {
+  width: 21px;
+  height: 21px
+}

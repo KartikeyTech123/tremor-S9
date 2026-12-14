@@ -19,6 +19,7 @@ const REG_COLUMNS = [
   { header: 'College', key: 'college', width: 32 },
   { header: 'Event', key: 'event', width: 26 },
   { header: 'Category', key: 'category', width: 14 },
+  { header: 'Team', key: 'team', width: 9 },
   { header: 'Event Date', key: 'eventDate', width: 13 },
   { header: 'Student Name', key: 'name', width: 26 },
   { header: 'Department', key: 'department', width: 15 },
@@ -51,7 +52,7 @@ const STRIPE_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF
 
 export function fetchRegistrationRows(collegeId = null) {
   return many(
-    `SELECT e.category, e.name AS event_name, e.event_date,
+    `SELECT e.category, e.name AS event_name, e.event_date, r.team, p.college_id,
             r.created_at AS registered_at,
             CASE WHEN c.cc_code IS NULL THEN c.name ELSE c.cc_code || ' – ' || c.name END AS college,
             p.full_name, p.department, p.year, p.phone, p.email, p.age,
@@ -62,7 +63,7 @@ export function fetchRegistrationRows(collegeId = null) {
        JOIN events       e ON e.id = r.event_id
        LEFT JOIN college_accounts a ON a.id = r.added_by
       WHERE ($1::int IS NULL OR p.college_id = $1::int)
-      ORDER BY e.category NULLS LAST, e.name, c.name, p.full_name`,
+      ORDER BY e.category NULLS LAST, e.name, c.name, p.college_id, r.team NULLS LAST, p.full_name`,
     [collegeId]
   );
 }
@@ -134,6 +135,7 @@ function addRegistrationSheet(wb, name, rows) {
       college: r.college,
       event: r.event_name,
       category: r.category || '',
+      team: r.team ? `Team ${r.team}` : '',
       eventDate: eventDateCell(r.event_date),
       name: r.full_name,
       department: r.department || '',
@@ -169,15 +171,21 @@ export function buildWorkbook(registrations, students) {
   summary.columns = [
     { header: 'Category', key: 'category', width: 20 },
     { header: 'Event', key: 'event', width: 32 },
-    { header: 'Students Registered', key: 'count', width: 20 }
+    { header: 'Students Registered', key: 'count', width: 20 },
+    { header: 'Teams', key: 'teams', width: 10 }
   ];
   for (const [cat, list] of byCategory) {
     const perEvent = new Map();
-    for (const r of list) perEvent.set(r.event_name, (perEvent.get(r.event_name) || 0) + 1);
-    for (const [event, count] of perEvent) summary.addRow({ category: cat, event, count });
+    for (const r of list) {
+      if (!perEvent.has(r.event_name)) perEvent.set(r.event_name, { count: 0, teams: new Set() });
+      const e = perEvent.get(r.event_name);
+      e.count += 1;
+      if (r.team) e.teams.add(`${r.college_id}/${r.team}`);
+    }
+    for (const [event, e] of perEvent) summary.addRow({ category: cat, event, count: e.count, teams: e.teams.size || '' });
   }
   summary.addRow({ category: 'TOTAL', event: '', count: registrations.length }).font = { bold: true };
-  finishSheet(summary, 3);
+  finishSheet(summary, 4);
 
   // Colleges
   const perCollege = new Map();

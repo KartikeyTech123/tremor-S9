@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
@@ -660,7 +661,7 @@ function TeamTab() {
           <label>Name<input required value={f.name} onChange={set('name')} /></label>
           <label>Email<input required type="email" value={f.email} onChange={set('email')} /></label>
           <label>Department<DeptSelect value={f.role} onChange={set('role')} /></label>
-          <label>Temporary password (10+ characters)<input required minLength={10} type="password" value={f.password} onChange={set('password')} /></label>
+          <label>Temporary password (10+ characters)<PasswordInput label="Temporary password" autoComplete="new-password" required minLength={10} value={f.password} onChange={set('password')} /></label>
         </div>
         <button className="btn primary">Create login</button>
         {msg && <p className="status">{msg}</p>}
@@ -689,7 +690,7 @@ function TeamRow({ row, reload }) {
       <input defaultValue={row.email} aria-label="Email" onBlur={(e) => e.target.value !== row.email && save({ email: e.target.value })} />
       <DeptSelect value={DEPARTMENTS.includes(row.role) ? row.role : 'events'} onChange={(e) => save({ role: e.target.value })} />
       <div className="row">
-        <input type="password" placeholder="New password (10+)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New password" />
+        <PasswordInput label="New password" autoComplete="new-password" placeholder="New password (10+)" value={pw} onChange={(e) => setPw(e.target.value)} />
         <button className="btn" onClick={() => { if (pw) save({ password: pw }); setPw(''); }}>Set password</button>
         <button className="btn" onClick={() => removeItem(`/staff/accounts/${row.id}`, `Delete the login for ${row.name}?`, reload)}>Delete</button>
       </div>

@@ -37,6 +37,7 @@ import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
 import { labelOf, CATEGORY_ORDER, EVENT_ORDER } from '../festEvents.js';
+import { teamSize } from '../teamSize.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -365,7 +366,7 @@ router.get(
     );
     // Only the events on the Events page. An older event (taken off it) still shows on a student who is in it.
     const events = await many(
-      `SELECT events.id, events.name, events.category, events.tier, events.event_date, events.status, events.form_url,
+      `SELECT events.id, events.name, events.category, events.tier, events.event_date, events.status, events.form_url, events.facts_json,
               count(p.id)::int AS registered
          FROM events
          LEFT JOIN participant_registrations r ON r.event_id = events.id
@@ -381,6 +382,10 @@ router.get(
     // The forms follow their own switch, so they stay when the category is closed above.
     const formsOn = await googleFormsOn();
     for (const e of events) {
+      let facts = [];
+      try { facts = JSON.parse(e.facts_json || '[]'); } catch { /* no facts */ }
+      e.size = teamSize(Array.isArray(facts) ? facts.map(String) : []);
+      delete e.facts_json;
       if (!(formsOn && e.category === FORM_CATEGORY && e.status === 'open')) e.form_url = null;
       if (closed.has(e.category)) e.status = 'closed';
     }
@@ -406,7 +411,7 @@ router.get(
               ${DOC_COLUMNS_SQL},
               COALESCE(
                 json_agg(
-                  json_build_object('event_id', r.event_id, 'event_name', e.name)
+                  json_build_object('event_id', r.event_id, 'event_name', e.name, 'team', r.team)
                   ORDER BY e.name
                 ) FILTER (WHERE r.id IS NOT NULL),
                 '[]'
@@ -559,6 +564,77 @@ router.delete(
       `DELETE FROM participant_registrations WHERE participant_id = $1 AND event_id = $2`,
       [student.id, eventId]
     );
+    res.json({ ok: true });
+  })
+);
+
+// ---------------- teams ----------------
+// A team is the students of this college with the same team number in one event. Any size, as many teams as
+// they like: the size in the rules is shown in the portal as a guide only.
+// Saving a team sets exactly who is in it: new students are registered for the event, and anyone left out is
+// taken out of the event. A student is in one team per event, so picking them here moves them.
+router.put(
+  '/teams',
+  wrap(async (req, res) => {
+    const raw = Array.isArray(req.body?.student_ids) ? req.body.student_ids : [];
+    const ids = [...new Set(raw.map((v) => intId(v, 'student')))];
+    if (!ids.length) throw httpError(400, 'Pick at least one student for the team.');
+    if (ids.length > 500) throw httpError(400, 'Pick at most 500 students at a time.');
+    const wanted = req.body?.team ? intId(req.body.team, 'team') : null; // empty = a new team
+    const event = await openEvent(req.body?.event_id);
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // One change at a time per college, so CL and ACL never get the same new team number
+      await client.query('SELECT id FROM colleges WHERE id = $1 FOR UPDATE', [req.college.id]);
+      const owned = (await client.query(
+        'SELECT count(*)::int AS n FROM participants WHERE college_id = $1 AND id = ANY($2::int[])', [req.college.id, ids]
+      )).rows[0].n;
+      if (owned !== ids.length) throw httpError(404, 'Some of these students are not in your list any more. Reload the page.');
+      const { last, found } = (await client.query(
+        `SELECT COALESCE(max(r.team), 0)::int AS last, COALESCE(bool_or(r.team = $3), false) AS found
+           FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
+          WHERE p.college_id = $1 AND r.event_id = $2`,
+        [req.college.id, event.id, wanted]
+      )).rows[0];
+      if (wanted && !found) throw httpError(404, 'That team is not there any more. Reload the page.');
+      const team = wanted || last + 1;
+      await client.query(
+        `DELETE FROM participant_registrations r USING participants p
+          WHERE p.id = r.participant_id AND p.college_id = $1 AND r.event_id = $2 AND r.team = $3
+            AND NOT (r.participant_id = ANY($4::int[]))`,
+        [req.college.id, event.id, team, ids]
+      );
+      await client.query(
+        `INSERT INTO participant_registrations (participant_id, event_id, added_by, team)
+         SELECT pid, $2, $3, $4 FROM unnest($1::int[]) AS pid
+         ON CONFLICT (participant_id, event_id) DO UPDATE SET team = EXCLUDED.team`,
+        [ids, event.id, req.account.id, team]
+      );
+      await client.query('COMMIT');
+      res.json({ event: event.name, team, students: ids.length });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  })
+);
+
+// Takes the whole team out of the event. The students stay in the college's list.
+router.delete(
+  '/teams/:eventId/:team',
+  wrap(async (req, res) => {
+    const event = await openEvent(req.params.eventId);
+    const team = intId(req.params.team, 'team');
+    const r = await exec(
+      `DELETE FROM participant_registrations r USING participants p
+        WHERE p.id = r.participant_id AND p.college_id = $1 AND r.event_id = $2 AND r.team = $3`,
+      [req.college.id, event.id, team]
+    );
+    if (!r.rowCount) throw httpError(404, 'That team is not there any more. Reload the page.');
     res.json({ ok: true });
   })
 );

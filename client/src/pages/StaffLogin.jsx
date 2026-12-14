@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useAuth, STAFF_ROLES as STAFF } from '../lib/auth.jsx';
 
@@ -41,7 +42,7 @@ export default function StaffLogin() {
       </section>
       <form className="glass form narrow" onSubmit={submit}>
         <label>Team email<input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-        <label>Password<input required type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+        <label>Password<PasswordInput required autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         <button className="btn primary" disabled={busy}>{busy ? 'Checking…' : 'Enter dashboard'}</button>
         {msg && <p className="error">{msg}</p>}
       </form>

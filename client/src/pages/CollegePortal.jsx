@@ -4,6 +4,7 @@
 //   Dashboard          totals, latest students, how many are in an event, quick buttons
 //   Register a student one form: their details, documents and events. Also used to edit a student.
 //   Students           the 10 added most recently, or all; search, edit, delete, take off an event
+//   Teams              put a whole team into an event at once (components/TeamsView.jsx)
 //   Events             every event with its status and how many of this college's students are in it
 //   Google Forms       the online round's forms, while staff have them switched on
 // The frame (side menu, top bar, phone menu) is components/PortalShell.jsx.
@@ -15,6 +16,7 @@ import { collegeApi, formatDate, STATUS_LABEL } from '../lib/api.js';
 import { SITE } from '../config.js';
 import { CATEGORIES, CATEGORY_ORDER } from '../eventsData.js';
 import StudentDocs from '../components/StudentDocs.jsx';
+import TeamsView from '../components/TeamsView.jsx';
 import PortalShell, { Eclipse, Icon } from '../components/PortalShell.jsx';
 
 const EMPTY = { full_name: '', phone: '', email: '', department: '', year: '', age: '' };
@@ -314,6 +316,20 @@ export default function CollegePortal() {
     );
   }
 
+  async function saveTeam(ev, team, ids) {
+    const ok = await act(
+      () => collegeApi('/teams', { method: 'PUT', body: { event_id: ev.id, team: team || null, student_ids: ids } }),
+      (r) => `Done! Team ${r.team} is in ${r.event} with ${r.students} ${r.students === 1 ? 'student' : 'students'}.`
+    );
+    if (ok && ev.form_url) setNextForms([ev]);
+    return ok;
+  }
+
+  function removeTeam(ev, team, n) {
+    if (!window.confirm(`Take Team ${team} out of ${ev.name}?\n\n${n === 1 ? 'The student leaves' : `All ${n} students leave`} this event. They stay in your student list.`)) return false;
+    return act(() => collegeApi(`/teams/${ev.id}/${team}`, { method: 'DELETE' }), `Team ${team} is out of ${ev.name}.`);
+  }
+
   // Name, department and year are written in capitals (email and phone stay exactly as typed)
   const CAPS = ['full_name', 'department', 'year'];
   const setField = (key) => (e) =>
@@ -366,10 +382,14 @@ export default function CollegePortal() {
   // Events this student is in that can't be changed here right now (closed, or registrations off)
   const fixedRegs = editing ? editing.registrations.filter((r) => !openIds.has(String(r.event_id))) : [];
 
+  const teamCount = new Set(students.flatMap((s) => s.registrations.filter((r) => r.team).map((r) => `${r.event_id}/${r.team}`))).size;
+  const teamEvents = events.map((e) => ({ ...e, categoryLabel: catLabel(e.category), color: CATEGORIES[e.category]?.color || 'crystal' }));
+
   const items = [
     { id: 'overview', label: 'Dashboard', short: 'Home', icon: 'home' },
     { id: 'register', label: 'Register a student', short: 'Register', icon: 'add' },
     { id: 'students', label: 'Students', icon: 'students', count: totals.students },
+    { id: 'teams', label: 'Teams', icon: 'teams', count: teamCount },
     { id: 'events', label: 'Events', icon: 'events', count: events.length },
     ...(formEvents.length ? [{ id: 'forms', label: 'Google Forms', icon: 'forms', count: formEvents.length }] : [])
   ];
@@ -436,7 +456,7 @@ export default function CollegePortal() {
   return (
     <PortalShell items={items} view={view} go={openPage} me={me} excelUrl={EXCEL_URL} onSignOut={signOut}
       search={q} onSearch={search} regsOpen={regsOpen}>
-      {view !== 'register' && message}
+      {view !== 'register' && view !== 'teams' && message}
 
       {view === 'overview' && (
         <>
@@ -532,7 +552,7 @@ export default function CollegePortal() {
               <div className="cd-quick">
                 <button type="button" onClick={registerNew}><Icon name="add" />Register a student</button>
                 <button type="button" onClick={() => go('students')}><Icon name="students" />Change a student’s details</button>
-                <button type="button" onClick={() => go('events')}><Icon name="events" />Check the events</button>
+                <button type="button" onClick={() => go('teams')}><Icon name="teams" />Make a team</button>
                 <a href={EXCEL_URL}><Icon name="excel" />Get the full list in Excel</a>
                 <Link to="/events"><Icon name="rules" />Read the event rules</Link>
                 <Link to="/contact"><Icon name="help" />Ask Team Tremor</Link>
@@ -610,7 +630,7 @@ export default function CollegePortal() {
               </p>
             ) : (
               <>
-                <p className="cd-hint">Which events are they joining? {picks.size ? `${picks.size} ticked so far.` : 'Tick as many as you like.'}</p>
+                <p className="cd-hint">Which events are they joining? {picks.size ? `${picks.size} ticked so far.` : 'Tick as many as you like.'} For a team event, you can also add the whole team at once on the <button type="button" className="cd-link" onClick={() => go('teams')}>Teams page</button>.</p>
                 {openByCat.map(([cat, list]) => (
                   <div className="cd-evgroup" key={cat}>
                     <span className="cd-evgroup-name">{cat}</span>
@@ -706,7 +726,7 @@ export default function CollegePortal() {
                   <div className="cd-st-events">
                     {s.registrations.length === 0 ? <span className="cd-hint">Not in an event yet</span> : s.registrations.map((r) => (
                       <span key={r.event_id} className="cd-tag">
-                        {r.event_name}
+                        {r.event_name}{r.team ? `, Team ${r.team}` : ''}
                         {openIds.has(String(r.event_id)) && (
                           <button type="button" aria-label={`Remove ${s.full_name} from ${r.event_name}`} onClick={() => unregister(s, r)}>×</button>
                         )}
@@ -726,6 +746,11 @@ export default function CollegePortal() {
             <button type="button" className="cd-btn cd-more" onClick={() => setShowAll(true)}>Show all {found.length} students</button>
           )}
         </>
+      )}
+
+      {view === 'teams' && (
+        <TeamsView events={teamEvents} students={students} openIds={openIds} regsOpen={regsOpen} message={message}
+          onStart={() => { setError(''); setNotice(''); }} onSave={saveTeam} onRemove={removeTeam} onAddStudent={registerNew} />
       )}
 
       {view === 'events' && (

@@ -173,6 +173,8 @@ CREATE TABLE IF NOT EXISTS participant_registrations (
   UNIQUE (participant_id, event_id)
 );
 CREATE INDEX IF NOT EXISTS preg_event_idx ON participant_registrations (event_id);
+-- Team number inside the college's entries for that event (1, 2, 3 ...). Empty = not put in a team.
+ALTER TABLE participant_registrations ADD COLUMN IF NOT EXISTS team INTEGER;
 
 -- Passes were removed: drop the old pass columns if this database still has them
 ALTER TABLE events DROP COLUMN IF EXISTS passes_json;

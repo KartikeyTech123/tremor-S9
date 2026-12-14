@@ -512,6 +512,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                 <th>Date</th>
                 <th>Registration</th>
                 <th>Students</th>
+                <th>Teams</th>
                 <th>Colleges</th>
                 <th />
               </tr>
@@ -526,6 +527,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                     <span className="pill">{STATUS_LABEL[ev.status] || ev.status}</span>
                   </td>
                   <td>{ev.registered}</td>
+                  <td>{ev.teams || '—'}</td>
                   <td>{ev.colleges}</td>
                   <td>
                     {ev.registered > 0 && (
@@ -684,6 +686,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                   <th>CC code</th>
                   <th>College</th>
                   <th>Event</th>
+                  <th>Team</th>
                   <th>Student</th>
                   <th>Documents</th>
                   <th>Phone</th>
@@ -701,6 +704,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
                     <td><b>{r.cc_code || '—'}</b></td>
                     <td>{r.college}</td>
                     <td>{r.event}</td>
+                    <td>{r.team ? `Team ${r.team}` : '—'}</td>
                     <td>{r.full_name}</td>
                     <td>
                       <StudentDocs baseUrl={`/api/staff/contingent/students/${r.student_id}/docs`} student={r} />

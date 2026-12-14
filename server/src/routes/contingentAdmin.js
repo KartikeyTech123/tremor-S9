@@ -188,7 +188,8 @@ router.get(
     const events = await many(
       `SELECT events.id, events.name, events.category, events.event_date, events.status,
               count(r.id)::int                   AS registered,
-              count(DISTINCT p.college_id)::int  AS colleges
+              count(DISTINCT p.college_id)::int  AS colleges,
+              count(DISTINCT (p.college_id, r.team)) FILTER (WHERE r.team IS NOT NULL)::int AS teams
          FROM events
          LEFT JOIN participant_registrations r ON r.event_id = events.id
          LEFT JOIN participants p ON p.id = r.participant_id
@@ -247,10 +248,10 @@ router.get(
       `SELECT r.id, c.id AS college_id, c.cc_code, c.name AS college, p.id AS student_id,
               ${DOC_COLUMNS_SQL},
               e.id AS event_id, e.name AS event,
-              e.category, p.full_name, p.phone, p.email, p.department, p.year, p.age,
+              e.category, r.team, p.full_name, p.phone, p.email, p.department, p.year, p.age,
               a.name AS added_by_name, a.role AS added_by_role, r.created_at
          ${from} ${where}
-        ORDER BY c.cc_code NULLS LAST, c.name, e.name, p.full_name
+        ORDER BY c.cc_code NULLS LAST, c.name, e.name, r.team NULLS LAST, p.full_name
         LIMIT ${pageSize} OFFSET $4`,
       [...params, (page - 1) * pageSize]
     );
