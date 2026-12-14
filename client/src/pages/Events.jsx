@@ -285,7 +285,10 @@ function EventModal({ game: current, onClose, regOpen }) {
           <div className="ev-modal-bar">
             {regOpen && isOpenEvent(current) ? (
               <div className="ev-signin">
-                <p>Your college&rsquo;s CL or ACL registers you for this event.</p>
+                <p>
+                  Your college&rsquo;s CL or ACL registers you for this event.
+                  {current.google_form && <b>Round 1: go to the Google Form, which is in the CL / ACL dashboard.</b>}
+                </p>
                 <Link className="ev-cta" to="/signin" data-track={`events:register:${current.slug}`}>
                   Sign in to register<Go />
                 </Link>

@@ -378,8 +378,8 @@ export default function CollegePortal() {
         <li key={ev.id}>
           <b>{ev.name}</b>
           <a className="cd-btn" href={ev.form_url} target="_blank" rel="noopener noreferrer"
-            aria-label={`Open the Google Form for ${ev.name}, in a new tab`}>
-            Open form
+            aria-label={`Go to Google Form for ${ev.name}, in a new tab`}>
+            Go to Google Form
           </a>
         </li>
       ))}

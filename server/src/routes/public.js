@@ -4,7 +4,7 @@ import { write } from '../tracking.js';
 import { clean, isEmail } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { listFestEvents } from '../festEvents.js';
-import { closedCategories } from '../signupMode.js';
+import { closedCategories, googleFormsOn, FORM_CATEGORY } from '../signupMode.js';
 import { getVhods } from '../vhods.js';
 import { adminQuery } from '../mailer.js';
 
@@ -25,8 +25,13 @@ router.get('/fest-events', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   // A category staff have closed (Student registrations tab) shows all its events as closed
   const closed = await closedCategories();
-  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status }) =>
-    ({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status: closed.has(cat) ? 'closed' : status }));
+  // google_form: CL / ACL have a Google Form for this event in the college portal. The link itself is never sent here.
+  const formsOn = await googleFormsOn();
+  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url }) =>
+    ({
+      slug, cat, name, kind, tier, hook, facts, about, rules, podium, status: closed.has(cat) ? 'closed' : status,
+      google_form: Boolean(formsOn && cat === FORM_CATEGORY && form_url)
+    }));
   res.json({ events });
 }));
 
