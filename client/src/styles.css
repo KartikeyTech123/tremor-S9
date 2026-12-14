@@ -9348,6 +9348,39 @@ body:has(.cd) .bnav {
   accent-color: #8b5cf6
 }
 
+/* Round 1 of the Cultural events is online: shown when one of them is ticked, and after saving */
+.cd-r1 {
+  grid-column: 2
+}
+
+.cd-r1-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(159, 233, 255, .4);
+  border-radius: 12px;
+  background: rgba(159, 233, 255, .08)
+}
+
+.cd-r1-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.cd .cd-r1-next {
+  margin: 8px 0
+}
+
+.cd .cd-evform {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--cd-ice);
+  font-size: .82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px
+}
+
 /* ---------- students ---------- */
 .cd-filter {
   display: flex;
@@ -9680,6 +9713,10 @@ body:has(.cd) .bnav {
   .cd-students>li,
   .cd-evgroup {
     grid-template-columns: minmax(0, 1fr)
+  }
+
+  .cd-r1 {
+    grid-column: auto
   }
 
   .cd-quick {

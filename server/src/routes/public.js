@@ -37,7 +37,7 @@ router.get('/fest-events', wrap(async (req, res) => {
 
 // Older list used by the college portal. Registering there is done only by a college's CL / ACL (routes/college.js).
 router.get('/events', wrap(async (req, res) => {
-  const rows = await many('SELECT id, name, category, event_date, status, rules_json, updated_at FROM events ORDER BY id');
+  const rows = await many('SELECT id, name, category, event_date, status, rules_json, updated_at FROM events WHERE slug IS NOT NULL ORDER BY id');
   res.json(rows.map(({ rules_json, ...e }) => ({ ...e, rules: parseRules(rules_json) })));
 }));
 

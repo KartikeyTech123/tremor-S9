@@ -41,6 +41,7 @@ export default function CollegePortal() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [nextForms, setNextForms] = useState([]); // after saving: the events whose Google Form comes next
   const [form, setForm] = useState(EMPTY);
   const [picks, setPicks] = useState(() => new Set()); // event ids ticked in the Events box
   const [editingId, setEditingId] = useState(null);
@@ -166,6 +167,7 @@ export default function CollegePortal() {
   async function act(task, success) {
     setError('');
     setNotice('');
+    setNextForms([]);
     try {
       const result = await task();
       setNotice(typeof success === 'function' ? success(result) : success);
@@ -238,11 +240,13 @@ export default function CollegePortal() {
     if (files.college_id) fd.append('college_id', files.college_id);
 
     let ok;
+    let joined = [...picks]; // events the student is newly in
     if (editingId) {
       // Details first, then the events that were ticked or unticked (only open events can change)
       const before = new Set((editing?.registrations || []).map((r) => String(r.event_id)));
       const added = [...picks].filter((id) => !before.has(id));
       const removed = [...before].filter((id) => openIds.has(id) && !picks.has(id));
+      joined = added;
       ok = await act(async () => {
         await collegeApi(`/students/${editingId}`, { method: 'PUT', form: fd });
         for (const id of added) await collegeApi(`/students/${editingId}/registrations`, { method: 'POST', body: { event_id: id } });
@@ -258,6 +262,7 @@ export default function CollegePortal() {
     }
     setSaving(false);
     if (!ok) return;
+    setNextForms(events.filter((ev) => ev.form_url && joined.includes(String(ev.id))));
     if (editingId) navigate({ hash: 'students' }); // back to the list; its message says what was saved
     resetForm();
   }
@@ -352,8 +357,27 @@ export default function CollegePortal() {
     ...(formEvents.length ? [{ id: 'forms', label: 'Google Forms', icon: 'forms', count: formEvents.length }] : [])
   ];
   const view = items.some((it) => it.id === hash.slice(1)) ? hash.slice(1) : 'overview';
+  // Buttons to the Google Forms of these events (Round 1 of the Cultural events is online)
+  const formButtons = (list) => (
+    <div className="cd-r1-forms">
+      {list.map((ev) => (
+        <a key={ev.id} className="cd-btn" href={ev.form_url} target="_blank" rel="noopener noreferrer"
+          aria-label={`${ev.name}: go to Google Form for Round 1, in a new tab`}>
+          {ev.name}: Go to Google Form
+        </a>
+      ))}
+    </div>
+  );
   const message = (error || notice) && (
-    <p className={`cd-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}</p>
+    <div className={`cd-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'}>
+      {error || notice}
+      {!error && nextForms.length > 0 && (
+        <>
+          <p className="cd-r1-next"><b>Next: go to the Google Form for Round 1.</b></p>
+          {formButtons(nextForms)}
+        </>
+      )}
+    </div>
   );
   const without = totals.students - totals.students_in_events;
   const percent = totals.students ? Math.round((totals.students_in_events / totals.students) * 100) : 0;
@@ -578,6 +602,16 @@ export default function CollegePortal() {
                         );
                       })}
                     </div>
+                    {list.some((ev) => ev.form_url) && (
+                      <div className="cd-r1" role="status">
+                        {list.some((ev) => ev.form_url && picks.has(String(ev.id))) && (
+                          <div className="cd-r1-box">
+                            <p><b>Round 1 is online: go to the Google Form for Round 1.</b> Register the student here as well.</p>
+                            {formButtons(list.filter((ev) => ev.form_url && picks.has(String(ev.id))))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </>
@@ -689,6 +723,12 @@ export default function CollegePortal() {
                       <div>
                         <b>{ev.name}</b>
                         {ev.event_date && <span>{formatDate(ev.event_date)}</span>}
+                        {ev.form_url && (
+                          <a className="cd-evform" href={ev.form_url} target="_blank" rel="noopener noreferrer"
+                            aria-label={`${ev.name}: go to Google Form for Round 1, in a new tab`}>
+                            Go to Google Form for Round 1
+                          </a>
+                        )}
                       </div>
                       <span className={`cd-pill is-${ev.status}`}>{STATUS_LABEL[ev.status] || ev.status}</span>
                       <strong aria-label={`${ev.registered} of your students`}>{ev.registered}</strong>

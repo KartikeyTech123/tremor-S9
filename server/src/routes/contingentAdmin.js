@@ -192,6 +192,7 @@ router.get(
          LEFT JOIN participant_registrations r ON r.event_id = e.id
          LEFT JOIN participants p ON p.id = r.participant_id
         GROUP BY e.id
+       HAVING e.slug IS NOT NULL OR count(r.id) > 0 -- an event taken off the Events page shows only while students are in it
         ORDER BY e.event_date NULLS LAST, e.name`
     );
     const showAccounts = req.user.role === 'cp';

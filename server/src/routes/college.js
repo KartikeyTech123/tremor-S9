@@ -36,7 +36,7 @@ import { write, alert } from '../tracking.js';
 import { collegeRegistered } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
-import { labelOf } from '../festEvents.js';
+import { labelOf, CATEGORY_ORDER } from '../festEvents.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -325,8 +325,9 @@ async function assertRegsOpen() {
 async function openEvent(eventIdRaw) {
   await assertRegsOpen();
   const eventId = refId(eventIdRaw, 'event');
-  const event = await one(`SELECT id, name, status, category FROM events WHERE id = $1`, [eventId]);
+  const event = await one(`SELECT id, name, status, category, slug FROM events WHERE id = $1`, [eventId]);
   if (!event) throw httpError(404, 'Event not found.');
+  if (!event.slug) throw httpError(409, `${event.name} is no longer part of the fest.`); // taken off the Events page
   if (event.status !== 'open') throw httpError(409, `Registrations for ${event.name} are not open.`);
   if ((await closedCategories()).has(event.category)) {
     throw httpError(409, `Registrations for ${labelOf(event.category)} events are closed right now.`);
@@ -358,18 +359,21 @@ router.get(
            WHERE p.college_id = $1) AS students_in_events,
          (SELECT count(DISTINCT r.event_id)::int
             FROM participant_registrations r JOIN participants p ON p.id = r.participant_id
+            JOIN events e ON e.id = r.event_id AND e.slug IS NOT NULL
            WHERE p.college_id = $1) AS events_entered`,
       [req.college.id]
     );
+    // Only the events on the Events page. An older event (taken off it) still shows on a student who is in it.
     const events = await many(
       `SELECT e.id, e.name, e.category, e.event_date, e.status, e.form_url,
               count(p.id)::int AS registered
          FROM events e
          LEFT JOIN participant_registrations r ON r.event_id = e.id
          LEFT JOIN participants p ON p.id = r.participant_id AND p.college_id = $1
+        WHERE e.slug IS NOT NULL AND e.category = ANY($2::text[])
         GROUP BY e.id
         ORDER BY e.event_date NULLS LAST, e.name`,
-      [req.college.id]
+      [req.college.id, CATEGORY_ORDER]
     );
     // A category staff have closed (e.g. only Cultural) shows its events as closed here too
     const closed = await closedCategories();
