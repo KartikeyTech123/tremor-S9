@@ -14,7 +14,7 @@
 //   PUT    /open             { open: true | false }  show registrations as open or closed on the Events page
 //   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
 //   GET    /google-forms     the Google Forms tab: the switch, and each Cultural event with its form link
-//   PUT    /google-forms     { on: true | false }  Google Forms on (normal Cultural registration off) or back
+//   PUT    /google-forms     { on: true | false }  show the forms to CL / ACL in the college portal, or hide them
 //   PUT    /google-forms/:id { form_url }  save (or clear, with "") one event's Google Form link
 //
 // The list of events comes from the database (festEvents.js), the same list the Events page shows.
@@ -167,7 +167,6 @@ studentStaffRoutes.get('/', wrap(async (req, res) => {
     byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])),
     open: await isOpen(),
     categoryOpen: await categoryOpenMap(),
-    googleForms: (await googleFormsOn()) ? labelOf(FORM_CATEGORY) : null, // the category on Google Forms, if any
     events: await eventList(),
     categories: CATEGORY_LABELS
   });
@@ -270,7 +269,6 @@ studentStaffRoutes.put('/category-open', wrap(async (req, res) => {
 const formsView = async () => ({
   on: await googleFormsOn(),
   category: labelOf(FORM_CATEGORY),
-  cat: FORM_CATEGORY,
   events: (await listFestEvents()).filter((e) => e.cat === FORM_CATEGORY)
     .map(({ id, slug, name, kind, status, form_url }) => ({ id, slug, name, kind, status, form_url }))
 });

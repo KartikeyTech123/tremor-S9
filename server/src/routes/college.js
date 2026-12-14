@@ -328,9 +328,6 @@ async function openEvent(eventIdRaw) {
   const event = await one(`SELECT id, name, status, category FROM events WHERE id = $1`, [eventId]);
   if (!event) throw httpError(404, 'Event not found.');
   if (event.status !== 'open') throw httpError(409, `Registrations for ${event.name} are not open.`);
-  if (event.category === FORM_CATEGORY && (await googleFormsOn())) {
-    throw httpError(409, `Round 1 of ${event.name} is online. Enter through its Google Form on the Events page.`);
-  }
   if ((await closedCategories()).has(event.category)) {
     throw httpError(409, `Registrations for ${labelOf(event.category)} events are closed right now.`);
   }
@@ -365,7 +362,7 @@ router.get(
       [req.college.id]
     );
     const events = await many(
-      `SELECT e.id, e.name, e.category, e.event_date, e.status,
+      `SELECT e.id, e.name, e.category, e.event_date, e.status, e.form_url,
               count(p.id)::int AS registered
          FROM events e
          LEFT JOIN participant_registrations r ON r.event_id = e.id
@@ -376,9 +373,13 @@ router.get(
     );
     // A category staff have closed (e.g. only Cultural) shows its events as closed here too
     const closed = await closedCategories();
-    for (const e of events) if (closed.has(e.category)) e.status = 'closed';
-    // Online round: these events take entries through their Google Form on the Events page
-    if (await googleFormsOn()) for (const e of events) if (e.category === FORM_CATEGORY) e.status = 'google_form';
+    // Online round: while Google Forms are on, the open Cultural events come with the link to their form.
+    // The forms follow their own switch, so they stay when the category is closed above.
+    const formsOn = await googleFormsOn();
+    for (const e of events) {
+      if (!(formsOn && e.category === FORM_CATEGORY && e.status === 'open')) e.form_url = null;
+      if (closed.has(e.category)) e.status = 'closed';
+    }
     res.json({
       ...publicAccountFromReq(req),
       totals,

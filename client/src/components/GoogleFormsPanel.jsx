@@ -1,13 +1,12 @@
 // client/src/components/GoogleFormsPanel.jsx
 // Staff dashboard tab "Google Forms" for the CP and the PR HOD.
-// Round 1 of the Cultural events is online: one switch turns the website's own registration off for
-// those events and shows a button to each event's Google Form instead. The links are saved here.
+// Round 1 of the Cultural events is online: one switch shows CL / ACL a button to each event's Google
+// Form in the college portal. Registering students there works as usual. The links are saved here.
 // Server side: "/google-forms" in server/src/routes/Students.js.
 //
 // In Dashboard.jsx:  <GoogleFormsPanel />  (tab shown to 'cp' and 'pr')
 
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 
 const BASE = '/staff/students/google-forms';
@@ -34,7 +33,7 @@ function FormRow({ ev, on, readOnly, onSaved }) {
   };
 
   const remove = () => {
-    if (on && !window.confirm(`Remove the Google Form link for ${ev.name}?\n\nStudents can't enter this event until you add a new link.`)) return;
+    if (on && !window.confirm(`Remove the Google Form link for ${ev.name}?\n\nCL / ACL won't see a form for this event until you add a new link.`)) return;
     save('');
   };
 
@@ -78,9 +77,9 @@ export default function GoogleFormsPanel({ readOnly = false }) {
   const flip = async () => {
     const next = !d.on;
     const ask = next
-      ? `Switch Google Forms on for ${d.category} events?\n\nNormal registration for these events goes off in the CL / ACL portal. Students get a button to the Google Form instead. Everyone already registered is kept.`
-        + (missing.length ? `\n\nNo link yet, so nobody can enter: ${missing.map((e) => e.name).join(', ')}.` : '')
-      : `Switch Google Forms off?\n\nThe Google Form buttons go away and normal registration for ${d.category} events comes back (unless you closed ${d.category} in the Student registrations tab). The links stay saved.`;
+      ? `Switch Google Forms on for ${d.category} events?\n\nCL / ACL see a button to each form in the college portal after they sign in. They can still register students for these events as usual.`
+        + (missing.length ? `\n\nNo link yet, so these won't show: ${missing.map((e) => e.name).join(', ')}.` : '')
+      : `Switch Google Forms off?\n\nThe Google Form buttons go away from the college portal. Registering students there carries on as usual. The links stay saved.`;
     if (!window.confirm(ask)) return;
     try {
       setD(await api(BASE, { method: 'PUT', body: { on: next } }));
@@ -96,8 +95,8 @@ export default function GoogleFormsPanel({ readOnly = false }) {
         <div>
           <h2 className="sx-title">Google Forms for Round 1</h2>
           <p className="muted small">
-            {d.category} events start with an online round. While this is on, students enter through the Google Forms below,
-            not through their CL / ACL. <Link to={`/events?c=${d.cat}`} target="_blank" rel="noopener">See the Events page</Link>
+            {d.category} events start with an online round. While this is on, CL / ACL see these Google Forms in the college
+            portal after they sign in. They register students for these events like any other.
           </p>
         </div>
         <button type="button" className={`sx-switch${d.on ? ' is-on' : ''}`} onClick={flip} aria-pressed={d.on} disabled={readOnly}>
@@ -108,11 +107,11 @@ export default function GoogleFormsPanel({ readOnly = false }) {
 
       <p className="gf-state">
         {d.on
-          ? `Students see a Google Form button on ${d.category} events. Normal registration for them is off.`
-          : `${d.category} events use the website’s normal registration. Add the links first, then switch Google Forms on.`}
+          ? 'CL / ACL can open the forms in the college portal.'
+          : 'The forms are hidden. Add the links first, then switch Google Forms on.'}
       </p>
       {d.on && missing.length > 0 && (
-        <p className="alert">No link yet, so students see “opens soon”: {missing.map((e) => e.name).join(', ')}.</p>
+        <p className="alert">No link yet, so CL / ACL don’t see a form for: {missing.map((e) => e.name).join(', ')}.</p>
       )}
       {err && <p className="error" role="alert">{err}</p>}
 
@@ -120,8 +119,8 @@ export default function GoogleFormsPanel({ readOnly = false }) {
         {d.events.map((ev) => <FormRow key={ev.id} ev={ev} on={d.on} readOnly={readOnly} onSaved={setD} />)}
       </div>
       <p className="muted small">
-        Copy the link students use (Send or Share in Google Forms), not the address of the page where you edit the form.
-        Answers are saved in Google, so they don&rsquo;t show in the Student registrations tab.
+        Copy the link people use to fill in the form (Send or Share in Google Forms), not the address of the page where you edit the form.
+        Answers are saved in Google, so they don&rsquo;t show in this dashboard.
       </p>
     </div>
   );

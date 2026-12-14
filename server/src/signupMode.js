@@ -76,9 +76,9 @@ export async function setCategoryOpen(cat, open) {
 }
 
 // ---------- Round 1 through Google Forms (CP + PR HOD, Google Forms tab) ----------
-// On = the Cultural events take entries through each event's own Google Form (events.form_url):
-// the Events page shows a button to the form, and CL / ACL can't register students for those
-// events in the college portal. Off (the default) = normal registration again.
+// On = the college portal shows CL / ACL a button to each Cultural event's own Google Form
+// (events.form_url). Off (the default) = the buttons are hidden. Registering students for these
+// events in the portal works like any other event and has its own switch (category-open).
 export const FORM_CATEGORY = 'cultural';
 const FORMS_KEY = 'google_forms_on';
 

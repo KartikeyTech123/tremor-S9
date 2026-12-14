@@ -4,7 +4,7 @@
 //   /events?c=sports            one category and its events
 //   /events?c=sports&g=six-mania  that event's pop-up (rules, points, "Sign in to register")
 // Registration is done by a college's CL / ACL, in the college portal: the button goes to /signin.
-// The Cultural online round uses Google Forms instead while staff have them switched on.
+// The Google Forms for the Cultural online round are in the college portal (pages/CollegePortal.jsx).
 // Text and rules live in ../eventsData.js. Styles are at the end of ../styles.css (classes start with "ev-").
 //
 // Motion: cards fade up as they scroll into view (data-rv), tilt and light up under the pointer,
@@ -249,7 +249,6 @@ function EventModal({ game: current, onClose, regOpen }) {
     };
   }, []);
 
-  const viaForm = !!current.google_form; // Round 1 is online: entries go through the event's Google Form
   const podium = current.podium || 3;
   const pts = POINTS[current.tier];
 
@@ -284,22 +283,8 @@ function EventModal({ game: current, onClose, regOpen }) {
           </div>
 
           <div className="ev-modal-bar">
-            {viaForm ? (
-              current.form_url ? (
-                <div className="ev-gform">
-                  <p>Round 1 is online. Send your entry through the Google Form.</p>
-                  <a className="ev-cta" href={current.form_url} target="_blank" rel="noopener noreferrer"
-                    aria-label={`Open the Google Form for ${current.name}, in a new tab`} data-track={`events:google-form:${current.slug}`}>
-                    Open the Google Form<Go />
-                  </a>
-                </div>
-              ) : (
-                <p className="ev-closed">
-                  {current.status === 'closed' ? STATUS_NOTE.closed : 'Round 1 is online. The Google Form for this event opens soon.'}
-                </p>
-              )
-            ) : regOpen && isOpenEvent(current) ? (
-              <div className="ev-gform">
+            {regOpen && isOpenEvent(current) ? (
+              <div className="ev-signin">
                 <p>Your college&rsquo;s CL or ACL registers you for this event.</p>
                 <Link className="ev-cta" to="/signin" data-track={`events:register:${current.slug}`}>
                   Sign in to register<Go />
@@ -378,13 +363,12 @@ function Points() {
 /* ---------- Top of the page ---------- */
 function Hero({ regOpen }) {
   const { all } = useCatalog();
-  const formsOpen = !regOpen && all.some((e) => e.form_url); // website closed, online round still running
   return (
     <section className="ev-hero" aria-labelledby="ev-h-title">
       <div className="ev-hero-copy">
-        <p className={`ev-live${regOpen || formsOpen ? '' : ' is-off'}`} data-rv style={{ '--i': 0 }}>
+        <p className={`ev-live${regOpen ? '' : ' is-off'}`} data-rv style={{ '--i': 0 }}>
           <span className="ev-live-dot" aria-hidden="true" />
-          {regOpen ? 'Registrations are open' : formsOpen ? 'Cultural online round is open' : 'Registrations are closed for now'}
+          {regOpen ? 'Registrations are open' : 'Registrations are closed for now'}
           <span className="ev-live-sep" aria-hidden="true">·</span>
           Season 9 &middot; Eclipse
         </p>
@@ -515,7 +499,7 @@ function CategoryView({ k, back, openGame }) {
             <span className="ev-game-name">{g.name}</span>
             <span className="ev-game-hook">{g.hook}</span>
             <span className="ev-game-meta">{g.facts[0]}</span>
-            <span className="ev-game-go">{g.google_form ? 'Rules and Google Form' : 'Rules and Registration'}<Go /></span>
+            <span className="ev-game-go">Rules and Registration<Go /></span>
           </button>
         ))}
       </div>

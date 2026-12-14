@@ -8560,16 +8560,16 @@ body.ev-on .bg-fallback {
 }
 
 /* =====================================================================
-   GOOGLE FORMS for the online round: the button in an event's pop-up (pages/Events.jsx, "ev-")
-   and the staff dashboard tab (components/GoogleFormsPanel.jsx, "gf-")
+   "Sign in to register" in an event's pop-up (pages/Events.jsx, "ev-"), and GOOGLE FORMS for the
+   online round: the dashboard tab (components/GoogleFormsPanel.jsx) and the college portal, "gf-"
    ===================================================================== */
-.ev-gform {
+.ev-signin {
   flex: 1;
   display: grid;
   gap: 12px
 }
 
-.ev-gform p {
+.ev-signin p {
   margin: 0;
   color: var(--ev-a2);
   text-align: center
@@ -8613,7 +8613,8 @@ body.ev-on .bg-fallback {
   gap: 10px
 }
 
-.gf-actions a.btn {
+.gf-actions a.btn,
+.gf-links a.btn {
   margin-top: 0
 }
 
@@ -8642,4 +8643,19 @@ body.ev-on .bg-fallback {
   body:has(.ev-modal-wrap) .bnav-right {
     visibility: hidden
   }
+}
+
+/* College portal: one button per Google Form */
+.gf-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 14px
+}
+
+.gf-links .item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px
 }

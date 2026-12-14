@@ -308,6 +308,7 @@ export default function CollegePortal() {
     );
   }
 
+  const formEvents = events.filter((e) => e.form_url); // Google Forms for the online round, while staff have them on
   // Events this student is in that can't be changed here right now (closed, or registrations off)
   const fixedRegs = editing ? editing.registrations.filter((r) => !openIds.has(String(r.event_id))) : [];
 
@@ -350,6 +351,26 @@ export default function CollegePortal() {
             <span>Events entered</span>
           </div>
         </div>
+
+        {formEvents.length > 0 && (
+          <div className="glass panel">
+            <h3>Round 1: Google Forms</h3>
+            <p className="muted small">
+              These events start with an online round. Register your students below, and send each team&rsquo;s entry through its form.
+            </p>
+            <div className="gf-links">
+              {formEvents.map((ev) => (
+                <div className="item" key={ev.id}>
+                  <h4 className="gf-name">{ev.name}</h4>
+                  <a className="btn" href={ev.form_url} target="_blank" rel="noopener noreferrer"
+                    aria-label={`Open the Google Form for ${ev.name}, in a new tab`}>
+                    Open the Google Form
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="glass panel">
           <h3>Students per event</h3>
