@@ -43,6 +43,13 @@ router.get('/members', wrap(async (req, res) => {
   res.json(await many('SELECT id, team, name, role, email, parent_id FROM members ORDER BY sort, id'));
 }));
 
+// Names of the Vice HODs, by photo: { "events-09312": "Full name" }. No name yet = not in the list.
+router.get('/vhods', wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const rows = await many('SELECT photo, name FROM vhods');
+  res.json(Object.fromEntries(rows.map((r) => [r.photo, r.name])));
+}));
+
 router.get('/media', wrap(async (req, res) => {
   // Past Sessions page: grouped by season on the page; featured = shown in Highlights
   res.json(await many(

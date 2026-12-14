@@ -309,6 +309,23 @@ router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, 
   res.json({ ok: true });
 }));
 
+// Vice HODs on /members: names by photo id, { names: { "events-09312": "Full name" } }. An empty name removes it.
+// The photos themselves are listed in client/src/vhods.js.
+router.put('/vhods', requireRole('cp'), wrap(async (req, res) => {
+  const names = req.body?.names;
+  if (!names || typeof names !== 'object' || Array.isArray(names)) return res.status(400).json({ error: 'Nothing to save.' });
+  const list = Object.entries(names).map(([photo, name]) => [photo, clean(name, 60).replace(/\s+/g, ' ')]);
+  if (!list.length || list.length > 100) return res.status(400).json({ error: 'Nothing to save.' });
+  if (list.some(([photo]) => !/^[a-z]{2,20}-[0-9]{1,6}$/.test(photo))) return res.status(400).json({ error: 'Unknown photo.' });
+  for (const [photo, name] of list) {
+    if (name) await exec('INSERT INTO vhods (photo, name) VALUES ($1, $2) ON CONFLICT (photo) DO UPDATE SET name = EXCLUDED.name', [photo, name]);
+    else await exec('DELETE FROM vhods WHERE photo = $1', [photo]);
+  }
+  write({ req, event: 'staff_action', target: `Vice HOD names: ${list.map(([photo, name]) => `${photo} = ${name || 'removed'}`).join(', ')}`.slice(0, 300) });
+  const rows = await many('SELECT photo, name FROM vhods');
+  res.json(Object.fromEntries(rows.map((r) => [r.photo, r.name])));
+}));
+
 // Members: delete (members who reported to this person move to the top of the chart)
 router.delete('/members/:id', requireRole('cp'), wrap(async (req, res) => {
   const r = await exec('DELETE FROM members WHERE id = $1', [Number(req.params.id)]);

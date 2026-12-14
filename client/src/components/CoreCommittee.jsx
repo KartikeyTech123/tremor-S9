@@ -1,13 +1,16 @@
 // client/src/components/CoreCommittee.jsx
 // The committee roster on /members: two wings (Leadership, The Architects), a tab per team, and the people.
 //   - Faculty, CP and Co-CP get a big profile card: photo, name, role and a short bio.
-//   - Every other department shows its HODs as a "duo spread" (photo and name), then a "coming soon" panel.
+//   - Every other department shows its HODs as a "duo spread" (photo and name), then its Vice HODs
+//     (photos in src/vhods.js, names from the dashboard's "Vice HODs" tab).
 // The people are in the block below. The styles are in core-command.css (classes start with "cm-").
 // The open department is kept in the address (/members#marketing), so links and the Back button work.
 // The left / right arrow keys switch department.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../lib/api.js';
+import { VHODS } from '../vhods.js';
 
 // ============================================================================
 // YOUR PEOPLE: edit this block to change names, photos, bios or emails.
@@ -23,7 +26,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 // A department is written: { wing, id, tab, title, lead, desc, kind, people }
 //   - wing  'lead' (Faculty, CP & Co-CP) or 'dept' (every department)
 //   - id    used in the web address, e.g. /members#marketing (short, lowercase, no spaces)
-//   - kind  'profile' = big photo + bio cards.   'team' (the default) = HOD cards + "coming soon".
+//   - kind  'profile' = big photo + bio cards.   'team' (the default) = HOD cards + Vice HODs (or "coming soon").
 //   - people  omit it on a 'team' department to get 2 open HOD slots.
 
 // bio can be one string or a list of paragraphs. quote (optional) is shown big above the bio.
@@ -141,7 +144,7 @@ const DEPARTMENT_LIST = [
     people: [hod('Disha Bhatada', 'guest-disha-bhatada'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
 ];
 
-const DEPARTMENTS = DEPARTMENT_LIST.map((d) => ({ kind: 'team', ...d, people: d.people || twoHods() }));
+export const DEPARTMENTS = DEPARTMENT_LIST.map((d) => ({ kind: 'team', ...d, people: d.people || twoHods() }));
 
 // A card is an open slot until a real name is entered
 const isOpenSlot = (m) => !m.name || m.name.trim().toLowerCase() === 'name';
@@ -240,6 +243,26 @@ function DuoCard({ m, deptTitle }) {
   );
 }
 
+// The Vice HODs of a department: smaller photos under the HODs. A photo without a name yet shows only the role.
+function ViceHods({ list, names }) {
+  return (
+    <section className="cm-vh" aria-label="Vice HODs">
+      <h3 className="cm-vh-title">Vice HODs</h3>
+      <ul className="cm-vh-list">
+        {list.map((m) => (
+          <li className="cm-vh-card" key={m.id}>
+            <div className="cm-vh-photo">
+              <img src={m.photo} alt={names[m.id] ? `${names[m.id]}, Vice HOD` : 'Vice HOD'} width="800" height="800" loading="lazy" />
+            </div>
+            {names[m.id] && <strong className="cm-vh-name">{names[m.id]}</strong>}
+            <span className="cm-vh-role">Vice HOD</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ComingSoon() {
   return (
     <div className="cm-soon">
@@ -257,6 +280,9 @@ export default function CoreCommittee() {
   const cur = Math.max(0, DEPARTMENTS.findIndex((d) => `#${d.id}` === hash));
   const dept = DEPARTMENTS[cur];
   const wing = WINGS.find((w) => w.id === dept.wing);
+
+  const [vhodNames, setVhodNames] = useState({});
+  useEffect(() => { api('/vhods').then(setVhodNames).catch(() => {}); }, []);
 
   const [copied, setCopied] = useState('');
   const [toast, setToast] = useState({ text: '', show: false });
@@ -291,7 +317,7 @@ export default function CoreCommittee() {
   useLayoutEffect(() => {
     const root = deptRef.current;
     if (!root || reducedMotion() || !('IntersectionObserver' in window)) return undefined;
-    const items = [...root.querySelectorAll('.cm-profile, .cm-hod, .cm-duo-card, .cm-soon')];
+    const items = [...root.querySelectorAll('.cm-profile, .cm-hod, .cm-duo-card, .cm-vh-card, .cm-soon')];
     items.forEach((el, i) => { el.classList.add('cm-rv'); el.style.setProperty('--i', String(i % 4)); });
     const io = new IntersectionObserver(
       (entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }),
@@ -372,7 +398,7 @@ export default function CoreCommittee() {
                 {dept.people.map((m, i) => <DuoCard key={`${i}-${m.name}`} m={m} deptTitle={dept.title} />)}
               </div>
             )}
-            {!dept.complete && <ComingSoon />}
+            {VHODS[dept.id] ? <ViceHods list={VHODS[dept.id]} names={vhodNames} /> : !dept.complete && <ComingSoon />}
           </>
         )}
       </section>

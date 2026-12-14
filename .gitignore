@@ -5,3 +5,5 @@ server/private/
 server/uploads/
 server/.env
 client/.env
+# Full-size Vice HOD photos (40 MB). The website uses the light copies in images/team-vhods/
+client/public/images/VHOD/

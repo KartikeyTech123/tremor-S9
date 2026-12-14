@@ -1,31 +1,38 @@
 // client/src/pages/CollegePortal.jsx
 // Contingent dashboard for a signed-in CL / ACL (route: /college).
-// Shows totals and students per event, and one form to register a student: their details,
-// documents and the events they take part in (the "Events" box). Below it, the 10 students
-// added most recently (edit, delete, take off an event); every student is in the Excel file.
+// Pages, picked in the side menu (the address shows which: /college#students):
+//   Dashboard          totals, latest students, how many are in an event, quick buttons
+//   Register a student one form: their details, documents and events. Also used to edit a student.
+//   Students           the 10 added most recently, or all; search, edit, delete, take off an event
+//   Events             every event with its status and how many of this college's students are in it
+//   Google Forms       the online round's forms, while staff have them switched on
+// The frame (side menu, top bar, phone menu) is components/PortalShell.jsx.
 // Uses only the college login, never staff.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { collegeApi, formatDate, STATUS_LABEL } from '../lib/api.js';
 import { SITE } from '../config.js';
-import { CATEGORIES } from '../eventsData.js';
+import { CATEGORIES, CATEGORY_ORDER } from '../eventsData.js';
 import StudentDocs from '../components/StudentDocs.jsx';
+import PortalShell, { Eclipse, Icon } from '../components/PortalShell.jsx';
 
 const EMPTY = { full_name: '', phone: '', email: '', department: '', year: '', age: '' };
 const NO_FILES = { aadhaar: null, college_id: null };
 const MAX_FILE_MB = 5;
 const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const DOC_LABEL = { aadhaar: 'Aadhaar card', college_id: 'College ID card' };
-const RECENT = 10; // students shown on the page; the rest are in the Excel file
+const RECENT = 10; // students listed at first; "Show all" or a search shows the rest
 const EXCEL_URL = '/api/college/export.xlsx';
-const chip = { display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 6px 4px 0' };
-const chipX = { background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0, fontSize: '1rem' };
-const cellRow = { display: 'flex', gap: 6, alignItems: 'center' };
 const catLabel = (cat) => CATEGORIES[cat]?.label || cat || 'Other';
+
+const initials = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const matches = (s, q) => [s.full_name, s.phone, s.email, s.department, s.year, ...s.registrations.map((r) => r.event_name)]
+  .filter(Boolean).join(' ').toLowerCase().includes(q);
 
 export default function CollegePortal() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const [me, setMe] = useState(null);
   const [paused, setPaused] = useState(false); // temporary sign-up mode: only the CC code is shown
   const [totals, setTotals] = useState(null);
@@ -40,7 +47,9 @@ export default function CollegePortal() {
   const [files, setFiles] = useState(NO_FILES);
   const [fileKey, setFileKey] = useState(0); // changing it clears the file boxes
   const [saving, setSaving] = useState(false);
-  const formRef = useRef(null);
+  const [q, setQ] = useState('');            // search over the students
+  const [only, setOnly] = useState('all');   // 'all' or 'none' (not in any event yet)
+  const [showAll, setShowAll] = useState(false);
 
   const [regsOpen, setRegsOpen] = useState(true); // staff can turn all event registrations off
   const [needDocs, setNeedDocs] = useState({ aadhaar: true, college_id: true }); // which uploads staff ask for
@@ -54,14 +63,35 @@ export default function CollegePortal() {
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(ev);
     }
-    return [...groups.entries()];
+    const order = CATEGORY_ORDER.map(catLabel);
+    return [...groups.entries()].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
   }, [openEvents]);
   const editing = useMemo(() => students.find((s) => s.id === editingId) || null, [students, editingId]);
-  // Newest first; only the latest few are shown here
-  const recent = useMemo(
-    () => [...students].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id).slice(0, RECENT),
+  const newest = useMemo(
+    () => [...students].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id),
     [students]
   );
+  const needle = q.trim().toLowerCase();
+  const found = useMemo(
+    () => newest.filter((s) => (only === 'all' || !s.registrations.length) && (!needle || matches(s, needle))),
+    [newest, only, needle]
+  );
+  const listed = needle || only !== 'all' || showAll ? found : found.slice(0, RECENT);
+  // Events and this college's entries in each category, in the fest's order
+  const byCat = useMemo(() => {
+    const keys = [...new Set([...CATEGORY_ORDER, ...events.map((e) => e.category)])];
+    return keys.map((k) => {
+      const list = events.filter((e) => e.category === k);
+      return { key: k, label: catLabel(k), color: CATEGORIES[k]?.color || 'crystal', list, entries: list.reduce((n, e) => n + Number(e.registered), 0) };
+    }).filter((c) => c.list.length);
+  }, [events]);
+
+  // Open a page of the dashboard. It goes in the address, so the browser's Back button works.
+  const go = useCallback((id) => {
+    setError('');
+    setNotice('');
+    navigate({ hash: id === 'overview' ? '' : id });
+  }, [navigate]);
 
   const handleError = useCallback(
     (err) => {
@@ -227,7 +257,9 @@ export default function CollegePortal() {
       );
     }
     setSaving(false);
-    if (ok) resetForm();
+    if (!ok) return;
+    if (editingId) navigate({ hash: 'students' }); // back to the list; its message says what was saved
+    resetForm();
   }
 
   function startEdit(s) {
@@ -243,7 +275,7 @@ export default function CollegePortal() {
     setPicks(new Set(s.registrations.map((r) => String(r.event_id))));
     setFiles(NO_FILES);
     setFileKey((k) => k + 1);
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    go('register');
   }
 
   function removeStudent(s) {
@@ -282,7 +314,7 @@ export default function CollegePortal() {
             <p className="eyebrow">Registered</p>
             <h1>You are registered</h1>
             <p className="lead">
-              {me.college.name} · signed in as {me.account.name} ({me.account.role.toUpperCase()})
+              {me.college.name} · Signed in as {me.account.name} ({me.account.role.toUpperCase()})
             </p>
           </header>
           <div className="cx-auth-card cx-paused">
@@ -312,286 +344,374 @@ export default function CollegePortal() {
   // Events this student is in that can't be changed here right now (closed, or registrations off)
   const fixedRegs = editing ? editing.registrations.filter((r) => !openIds.has(String(r.event_id))) : [];
 
+  const items = [
+    { id: 'overview', label: 'Dashboard', short: 'Home', icon: 'home' },
+    { id: 'register', label: 'Register a student', short: 'Register', icon: 'add' },
+    { id: 'students', label: 'Students', icon: 'students', count: totals.students },
+    { id: 'events', label: 'Events', icon: 'events', count: events.length },
+    ...(formEvents.length ? [{ id: 'forms', label: 'Google Forms', icon: 'forms', count: formEvents.length }] : [])
+  ];
+  const view = items.some((it) => it.id === hash.slice(1)) ? hash.slice(1) : 'overview';
+  const message = (error || notice) && (
+    <p className={`cd-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}</p>
+  );
+  const without = totals.students - totals.students_in_events;
+  const percent = totals.students ? Math.round((totals.students_in_events / totals.students) * 100) : 0;
+  const mostEntries = Math.max(1, ...byCat.map((c) => c.entries));
+
+  // Typing in the top bar opens the Students page with the matches
+  const search = (value) => {
+    setQ(value);
+    setOnly('all');
+    if (view !== 'students' && value.trim()) go('students');
+  };
+  // "Register a student" always starts with an empty form
+  const registerNew = () => {
+    if (editingId) resetForm();
+    go('register');
+  };
+  const openPage = (id) => (id === 'register' ? registerNew() : go(id));
+
+  const formLinks = (
+    <ul className="cd-forms">
+      {formEvents.map((ev) => (
+        <li key={ev.id}>
+          <b>{ev.name}</b>
+          <a className="cd-btn" href={ev.form_url} target="_blank" rel="noopener noreferrer"
+            aria-label={`Open the Google Form for ${ev.name}, in a new tab`}>
+            Open form
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <section className="page-shell">
-      <div className="page-inner">
-        <header className="page-hero">
-          <p className="eyebrow">
-            {me.college.cc_code ? `CC code: ${me.college.cc_code}` : me.college.name}
-          </p>
-          <h1>Contingent Dashboard</h1>
-          <p className="lead">
-            {me.college.name} · signed in as {me.account.name} ({me.account.role.toUpperCase()})
-          </p>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary" href={EXCEL_URL}>
-              Download Excel
-            </a>
-            <button type="button" className="btn" onClick={signOut}>
-              Sign out
-            </button>
+    <PortalShell items={items} view={view} go={openPage} me={me} excelUrl={EXCEL_URL} onSignOut={signOut}
+      search={q} onSearch={search} regsOpen={regsOpen}>
+      {view !== 'register' && message}
+
+      {view === 'overview' && (
+        <>
+          <header className="cd-head">
+            <div>
+              <h1>Contingent Dashboard</h1>
+              <p>{me.college.name} · Signed in as {me.account.name} ({me.account.role.toUpperCase()})</p>
+            </div>
+            <div className="cd-actions">
+              <a className="cd-btn" href={EXCEL_URL}>Download Excel</a>
+              <button type="button" className="cd-btn is-main" onClick={registerNew}>Register a student</button>
+            </div>
+          </header>
+
+          {!regsOpen && (
+            <p className="cd-msg is-warn">Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.</p>
+          )}
+
+          <dl className="cd-stats">
+            {[
+              ['Students added', totals.students, 'students', ''],
+              ['Students in events', totals.students_in_events, 'check', totals.students ? `of ${totals.students}` : ''],
+              ['Total registrations', totals.registrations, 'forms', ''],
+              ['Events entered', totals.events_entered, 'events', `of ${events.length}`]
+            ].map(([label, n, icon, of]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{n}{of && <small> {of}</small>}</dd>
+                <Icon name={icon} />
+              </div>
+            ))}
+          </dl>
+
+          <div className="cd-row cd-row-3">
+            <section className="cd-panel">
+              <div className="cd-panel-head">
+                <h2>Recently registered</h2>
+                {students.length > 0 && <button type="button" className="cd-link" onClick={() => go('students')}>View all</button>}
+              </div>
+              {newest.length === 0 ? (
+                <p className="cd-hint">Nobody yet. Register your first student and they show up here.</p>
+              ) : (
+                <ul className="cd-people">
+                  {newest.slice(0, 4).map((s) => (
+                    <li key={s.id}>
+                      <i aria-hidden="true">{initials(s.full_name)}</i>
+                      <div>
+                        <b>{s.full_name}</b>
+                        <span>{s.registrations.length ? s.registrations.map((r) => r.event_name).join(', ') : 'Not in an event yet'}</span>
+                      </div>
+                      <time dateTime={s.created_at}>{new Date(s.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="cd-panel cd-progress">
+              <div className="cd-panel-head"><h2>Contingent progress</h2></div>
+              <Eclipse percent={percent} label={`${percent} percent of your students are in an event`} />
+              <p className="cd-progress-n"><b>{percent}%</b> in events</p>
+              {totals.students === 0 ? (
+                <p className="cd-hint">The eclipse closes as your students join events.</p>
+              ) : without > 0 ? (
+                <>
+                  <p className="cd-hint">{without} {without === 1 ? 'student isn’t' : 'students aren’t'} in any event yet.</p>
+                  <button type="button" className="cd-btn" onClick={() => { setQ(''); setOnly('none'); go('students'); }}>Show {without === 1 ? 'this student' : 'these students'}</button>
+                </>
+              ) : (
+                <p className="cd-hint">Total eclipse: every student is in an event.</p>
+              )}
+            </section>
+
+            <section className="cd-panel">
+              <div className="cd-panel-head">
+                <h2>Entries by category</h2>
+                <button type="button" className="cd-link" onClick={() => go('events')}>See events</button>
+              </div>
+              <ul className="cd-bars">
+                {byCat.map((c) => (
+                  <li key={c.key} className={`cd-c-${c.color}`}>
+                    <span>{c.label}</span><b>{c.entries}</b>
+                    <i aria-hidden="true"><em style={{ width: `${(c.entries / mostEntries) * 100}%` }} /></i>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <div className={`cd-row${formEvents.length ? ' cd-row-2' : ''}`}>
+            <section className="cd-panel">
+              <div className="cd-panel-head"><h2>Quick actions</h2></div>
+              <div className="cd-quick">
+                <button type="button" onClick={registerNew}><Icon name="add" />Register a student</button>
+                <button type="button" onClick={() => go('students')}><Icon name="students" />Edit students</button>
+                <button type="button" onClick={() => go('events')}><Icon name="events" />See events</button>
+                <a href={EXCEL_URL}><Icon name="excel" />Download Excel</a>
+                <Link to="/events"><Icon name="rules" />Read event rules</Link>
+                <Link to="/contact"><Icon name="help" />Ask Team Tremor</Link>
+              </div>
+            </section>
+            {formEvents.length > 0 && (
+              <section className="cd-panel">
+                <div className="cd-panel-head"><h2>Round 1: Google Forms</h2></div>
+                {formLinks}
+              </section>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Stays in the page while another one is open, so a half-filled form keeps its details and files */}
+      <div className="cd-register" hidden={view !== 'register'}>
+        <header className="cd-head">
+          <div>
+            <h1>{editing ? `Edit ${editing.full_name}` : 'Register a student'}</h1>
+            <p>{editing ? 'Change their details, documents or events, then save.' : 'Fill in their details and tick the events they take part in.'}</p>
           </div>
         </header>
-
-        <div className="stat-grid">
-          <div className="stat">
-            <b>{totals.students}</b>
-            <span>Students added</span>
-          </div>
-          <div className="stat">
-            <b>{totals.students_in_events}</b>
-            <span>Students in events</span>
-          </div>
-          <div className="stat">
-            <b>{totals.registrations}</b>
-            <span>Total registrations</span>
-          </div>
-          <div className="stat">
-            <b>{totals.events_entered}</b>
-            <span>Events entered</span>
-          </div>
-        </div>
-
-        {formEvents.length > 0 && (
-          <div className="glass panel">
-            <h3>Round 1: Google Forms</h3>
-            <p className="muted small">
-              These events start with an online round. Register your students below, and send each team&rsquo;s entry through its form.
-            </p>
-            <div className="gf-links">
-              {formEvents.map((ev) => (
-                <div className="item" key={ev.id}>
-                  <h4 className="gf-name">{ev.name}</h4>
-                  <a className="btn" href={ev.form_url} target="_blank" rel="noopener noreferrer"
-                    aria-label={`Open the Google Form for ${ev.name}, in a new tab`}>
-                    Open the Google Form
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="glass panel">
-          <h3>Students per event</h3>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Event</th>
-                  <th>Category</th>
-                  <th>Date</th>
-                  <th>Registration</th>
-                  <th>Students</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((ev) => (
-                  <tr key={ev.id}>
-                    <td>{ev.name}</td>
-                    <td>{catLabel(ev.category)}</td>
-                    <td>{formatDate(ev.event_date)}</td>
-                    <td>
-                      <span className="pill">{STATUS_LABEL[ev.status] || ev.status}</span>
-                    </td>
-                    <td>{ev.registered}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="glass panel" ref={formRef}>
-          <h3>{editing ? `Edit ${editing.full_name}` : 'Register a student'}</h3>
-          <form className="form" onSubmit={saveStudent} noValidate>
-            <div className="grid2">
+        <form className="cd-panel cd-form" onSubmit={saveStudent} noValidate>
+          <div className="cd-fields">
+            <label>
+              Full name *
+              <input value={form.full_name} onChange={setField('full_name')} maxLength={100} required />
+            </label>
+            <label>
+              Phone
+              <input type="tel" inputMode="tel" value={form.phone} onChange={setField('phone')} maxLength={20} />
+            </label>
+            <label>
+              Email
+              <input type="email" value={form.email} onChange={setField('email')} maxLength={254} />
+            </label>
+            <label>
+              Department
+              <input value={form.department} onChange={setField('department')} maxLength={80} placeholder="e.g. BMS" />
+            </label>
+            <label>
+              Year
+              <input value={form.year} onChange={setField('year')} maxLength={20} placeholder="e.g. SY" />
+            </label>
+            <label>
+              Age
+              <input type="number" min={10} max={100} value={form.age} onChange={setField('age')} />
+            </label>
+            {needDocs.aadhaar !== false && (
               <label>
-                Full name *
-                <input value={form.full_name} onChange={setField('full_name')} maxLength={100} required />
+                Aadhaar card {editingId ? '(attach only to replace)' : '*'}
+                <input key={`a${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('aadhaar')} />
               </label>
-              <label>
-                Phone
-                <input type="tel" inputMode="tel" value={form.phone} onChange={setField('phone')} maxLength={20} />
-              </label>
-              <label>
-                Email
-                <input type="email" value={form.email} onChange={setField('email')} maxLength={254} />
-              </label>
-              <label>
-                Department
-                <input value={form.department} onChange={setField('department')} maxLength={80} placeholder="e.g. BMS" />
-              </label>
-              <label>
-                Year
-                <input value={form.year} onChange={setField('year')} maxLength={20} placeholder="e.g. SY" />
-              </label>
-              <label>
-                Age
-                <input type="number" min={10} max={100} value={form.age} onChange={setField('age')} />
-              </label>
-              {needDocs.aadhaar !== false && (
-                <label>
-                  Aadhaar card {editingId ? '(attach only to replace)' : '*'}
-                  <input key={`a${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('aadhaar')} />
-                </label>
-              )}
-              {needDocs.college_id !== false && (
-                <label>
-                  College ID card {editingId ? '(attach only to replace)' : '*'}
-                  <input key={`c${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('college_id')} />
-                </label>
-              )}
-            </div>
-            {(needDocs.aadhaar !== false || needDocs.college_id !== false) && (
-              <p className="muted small">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
             )}
+            {needDocs.college_id !== false && (
+              <label>
+                College ID card {editingId ? '(attach only to replace)' : '*'}
+                <input key={`c${fileKey}`} type="file" accept="image/jpeg,image/png,application/pdf" onChange={pickFile('college_id')} />
+              </label>
+            )}
+          </div>
+          {(needDocs.aadhaar !== false || needDocs.college_id !== false) && (
+            <p className="cd-hint">Photo (JPG or PNG) or PDF, up to {MAX_FILE_MB} MB each. Only your college and the organising committee can see these.</p>
+          )}
 
-            {/* The Events box: tick every event this student takes part in */}
-            <fieldset className="cp-events">
-              <legend>Events {editingId || !openEvents.length ? '' : '*'}</legend>
-              {openEvents.length === 0 ? (
-                <p className="muted small">
-                  {regsOpen
-                    ? 'Event registration has not opened yet. You can add your students now and pick their events once events open.'
-                    : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
-                </p>
-              ) : (
-                <>
-                  <p className="muted small">Tick every event this student takes part in ({picks.size} ticked).</p>
-                  {openByCat.map(([cat, list]) => (
-                    <div className="cp-events-group" key={cat}>
-                      <span className="cp-events-cat">{cat}</span>
-                      <div className="cp-events-list">
-                        {list.map((ev) => {
-                          const id = String(ev.id);
-                          return (
-                            <label key={id} className={`cp-event${picks.has(id) ? ' is-on' : ''}`}>
-                              <input type="checkbox" checked={picks.has(id)} onChange={() => togglePick(id)} />
-                              {ev.name}
-                            </label>
-                          );
-                        })}
-                      </div>
+          {/* The Events box: tick every event this student takes part in */}
+          <fieldset className="cd-evbox">
+            <legend>Events {editingId || !openEvents.length ? '' : '*'}</legend>
+            {openEvents.length === 0 ? (
+              <p className="cd-hint">
+                {regsOpen
+                  ? 'Event registration has not opened yet. You can add your students now and pick their events once events open.'
+                  : 'Event registrations are closed right now. Your students and the registrations already made are saved. Team Tremor will let you know when they open again.'}
+              </p>
+            ) : (
+              <>
+                <p className="cd-hint">Tick every event this student takes part in ({picks.size} ticked).</p>
+                {openByCat.map(([cat, list]) => (
+                  <div className="cd-evgroup" key={cat}>
+                    <span className="cd-evgroup-name">{cat}</span>
+                    <div className="cd-evlist">
+                      {list.map((ev) => {
+                        const id = String(ev.id);
+                        return (
+                          <label key={id} className={`cd-evpick${picks.has(id) ? ' is-on' : ''}`}>
+                            <input type="checkbox" checked={picks.has(id)} onChange={() => togglePick(id)} />
+                            {ev.name}
+                          </label>
+                        );
+                      })}
                     </div>
-                  ))}
-                </>
-              )}
-              {fixedRegs.length > 0 && (
-                <p className="muted small">
-                  Also in (can&rsquo;t be changed right now): {fixedRegs.map((r) => r.event_name).join(', ')}
-                </p>
-              )}
-            </fieldset>
+                  </div>
+                ))}
+              </>
+            )}
+            {fixedRegs.length > 0 && (
+              <p className="cd-hint">
+                Also in (can&rsquo;t be changed right now): {fixedRegs.map((r) => r.event_name).join(', ')}
+              </p>
+            )}
+          </fieldset>
 
-            <div className="row">
-              <button className="btn primary" type="submit" disabled={saving}>
-                {saving ? 'Saving…' : editingId ? 'Save changes' : 'Register student'}
+          <div className="cd-actions">
+            <button className="cd-btn is-main" type="submit" disabled={saving}>
+              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Register student'}
+            </button>
+            {editingId && (
+              <button type="button" className="cd-btn" onClick={() => { resetForm(); go('students'); }}>
+                Cancel
               </button>
-              {editingId && (
-                <button type="button" className="btn" onClick={resetForm}>
-                  Cancel
-                </button>
-              )}
-            </div>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
             )}
-            {notice && (
-              <p className="status" role="status">
-                {notice}
-              </p>
-            )}
-          </form>
-        </div>
-
-        <div className="glass panel">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>
-              Recently registered {students.length > RECENT ? `(latest ${RECENT} of ${students.length})` : `(${students.length})`}
-            </h3>
-            <a className="btn" href={EXCEL_URL}>
-              {students.length > RECENT ? `All ${students.length} students in Excel` : 'Download Excel'}
-            </a>
           </div>
-          {!editingId && (error || notice) && (
-            <p className={error ? 'error' : 'status'} role={error ? 'alert' : 'status'}>{error || notice}</p>
-          )}
-
-          {recent.length === 0 ? (
-            <p className="muted">No students yet. Register your first student above.</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Phone</th>
-                    <th>Email</th>
-                    <th>Dept / Year</th>
-                    <th>Documents</th>
-                    <th>Events</th>
-                    <th>Added</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.full_name}</td>
-                      <td>{s.phone || '—'}</td>
-                      <td>{s.email || '—'}</td>
-                      <td>{[s.department, s.year].filter(Boolean).join(' · ') || '—'}</td>
-                      <td>
-                        <StudentDocs baseUrl={`/api/college/students/${s.id}/docs`} student={s} />
-                      </td>
-                      <td>
-                        {s.registrations.length === 0 ? (
-                          <span className="muted">None</span>
-                        ) : (
-                          s.registrations.map((r) => (
-                            <span key={r.event_id} className="pill" style={chip}>
-                              {r.event_name}
-                              {openIds.has(String(r.event_id)) && (
-                                <button
-                                  type="button"
-                                  style={chipX}
-                                  aria-label={`Remove ${s.full_name} from ${r.event_name}`}
-                                  onClick={() => unregister(s, r)}
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </span>
-                          ))
-                        )}
-                      </td>
-                      <td>{formatDate(s.created_at)}</td>
-                      <td>
-                        <div style={cellRow}>
-                          <button type="button" className="btn" onClick={() => startEdit(s)}>
-                            Edit
-                          </button>
-                          <button type="button" className="btn" onClick={() => removeStudent(s)}>
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {students.length > RECENT && (
-            <p className="muted small">
-              Only the {RECENT} most recent students are shown here. The Excel file has every student and every event registration.
-            </p>
-          )}
-        </div>
+          {message}
+        </form>
       </div>
-    </section>
+
+      {view === 'students' && (
+        <>
+          <header className="cd-head">
+            <div>
+              <h1>Students</h1>
+              <p>{needle || only !== 'all' ? `${found.length} of ${students.length} shown` : listed.length < students.length ? `Latest ${listed.length} of ${students.length}` : `${students.length} in your contingent`}</p>
+            </div>
+            <div className="cd-actions">
+              <a className="cd-btn" href={EXCEL_URL}>Download Excel</a>
+              <button type="button" className="cd-btn is-main" onClick={registerNew}>Register a student</button>
+            </div>
+          </header>
+
+          <div className="cd-filter" role="group" aria-label="Show students">
+            {[['all', 'Everyone', students.length], ['none', 'Not in an event', without]].map(([id, label, n]) => (
+              <button key={id} type="button" aria-pressed={only === id} onClick={() => setOnly(id)}>{label} <b>{n}</b></button>
+            ))}
+          </div>
+
+          {listed.length === 0 ? (
+            <div className="cd-panel cd-empty">
+              <p>{students.length === 0 ? 'No students yet. Register your first one.' : needle ? `No student matches “${q.trim()}”.` : 'Every student is in an event.'}</p>
+              {students.length === 0
+                ? <button type="button" className="cd-btn is-main" onClick={registerNew}>Register a student</button>
+                : <button type="button" className="cd-btn" onClick={() => { setQ(''); setOnly('all'); }}>Show everyone</button>}
+            </div>
+          ) : (
+            <ul className="cd-students">
+              {listed.map((s) => (
+                <li key={s.id} className="cd-panel">
+                  <div className="cd-st-who">
+                    <i aria-hidden="true">{initials(s.full_name)}</i>
+                    <div>
+                      <b>{s.full_name}</b>
+                      <span>{[s.department, s.year].filter(Boolean).join(', ') || 'No department added'}</span>
+                    </div>
+                  </div>
+                  <div className="cd-st-contact">
+                    <span>{s.phone || 'No phone'}</span>
+                    <span>{s.email || 'No email'}</span>
+                    <span>Added {formatDate(s.created_at)}</span>
+                  </div>
+                  <div className="cd-st-events">
+                    {s.registrations.length === 0 ? <span className="cd-hint">Not in an event yet</span> : s.registrations.map((r) => (
+                      <span key={r.event_id} className="cd-tag">
+                        {r.event_name}
+                        {openIds.has(String(r.event_id)) && (
+                          <button type="button" aria-label={`Remove ${s.full_name} from ${r.event_name}`} onClick={() => unregister(s, r)}>×</button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="cd-st-docs"><StudentDocs baseUrl={`/api/college/students/${s.id}/docs`} student={s} /></div>
+                  <div className="cd-actions">
+                    <button type="button" className="cd-btn" onClick={() => startEdit(s)}>Edit</button>
+                    <button type="button" className="cd-btn is-danger" onClick={() => removeStudent(s)}>Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {listed.length < found.length && (
+            <button type="button" className="cd-btn cd-more" onClick={() => setShowAll(true)}>Show all {found.length} students</button>
+          )}
+        </>
+      )}
+
+      {view === 'events' && (
+        <>
+          <header className="cd-head">
+            <div>
+              <h1>Events</h1>
+              <p>How many of your students are in each event.</p>
+            </div>
+            <div className="cd-actions"><Link className="cd-btn" to="/events">Read the rules</Link></div>
+          </header>
+          <div className="cd-evcats">
+            {byCat.map((c) => (
+              <section key={c.key} className={`cd-panel cd-c-${c.color}`}>
+                <div className="cd-panel-head"><h2>{c.label}</h2><span className="cd-hint">{c.entries} {c.entries === 1 ? 'entry' : 'entries'}</span></div>
+                <ul className="cd-evs">
+                  {c.list.map((ev) => (
+                    <li key={ev.id} className={Number(ev.registered) ? 'has-some' : ''}>
+                      <div>
+                        <b>{ev.name}</b>
+                        {ev.event_date && <span>{formatDate(ev.event_date)}</span>}
+                      </div>
+                      <span className={`cd-pill is-${ev.status}`}>{STATUS_LABEL[ev.status] || ev.status}</span>
+                      <strong aria-label={`${ev.registered} of your students`}>{ev.registered}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+
+      {view === 'forms' && (
+        <>
+          <header className="cd-head">
+            <div>
+              <h1>Round 1: Google Forms</h1>
+              <p>These events start with an online round. Register your students here, and send each team&rsquo;s entry through its form.</p>
+            </div>
+          </header>
+          <section className="cd-panel">{formLinks}</section>
+        </>
+      )}
+    </PortalShell>
   );
 }

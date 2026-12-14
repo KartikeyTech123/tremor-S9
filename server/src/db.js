@@ -93,6 +93,11 @@ CREATE TABLE IF NOT EXISTS members (
   parent_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
   sort INTEGER DEFAULT 0
 );
+-- Names of the Vice HODs on /members, typed in the dashboard. photo = the id in client/src/vhods.js
+CREATE TABLE IF NOT EXISTS vhods (
+  photo TEXT PRIMARY KEY,
+  name TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS activity_logs (
   id BIGSERIAL PRIMARY KEY,
   ts BIGINT NOT NULL,
