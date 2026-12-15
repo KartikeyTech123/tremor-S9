@@ -1,13 +1,14 @@
-// client/src/components/StudentSignupsPanel.jsx
-// Staff dashboard tab "Student registrations" for the CP and the PR HOD.
-// Lists the students who registered themselves on the Events page and works like a spreadsheet:
+// client/src/components/EventsPageSignups.jsx
+// The older list inside the "Student registrations" tab (CP and PR HOD): students who registered
+// themselves on the Events page, before CL / ACL took over. Works like a spreadsheet:
 //   click a cell to change it (Enter or click away saves, Esc cancels, Tab saves and moves right),
 //   change Event or Status from the drop-down, click a column title to sort,
 //   search and filter, download exactly what you see as Excel, delete a row,
-//   and open or close student registrations for the whole site.
+//   and open or close the Events page sign-ups.
+// The category switches (Management, Cultural ...) live at the top of StudentRegistrationsPanel.
 // The server checks the same CP / PR rule on every request (server/src/routes/students.js).
 //
-// In Dashboard.jsx:  <StudentSignupsPanel />  (tab shown to 'cp' and 'pr')
+// Shown by StudentRegistrationsPanel.jsx when "Older sign-ups from the Events page" is opened.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
@@ -88,7 +89,7 @@ function Cell({ row, col, editing, onStart, onSave, onCancel, readOnly }) {
 }
 
 // readOnly: Member logins can look, filter and download, but not change or delete anything
-export default function StudentSignupsPanel({ readOnly = false }) {
+export default function EventsPageSignups({ readOnly = false }) {
   const [f, setF] = useState({ q: '', category: '', event: '', status: '' });
   const [sort, setSort] = useState({ sort: 'created', dir: 'desc' });
   const [page, setPage] = useState(1);
@@ -171,19 +172,6 @@ export default function StudentSignupsPanel({ readOnly = false }) {
     }
   };
 
-  // One category on its own (e.g. only Cultural): its events show "closed" on the Events page and in the college portal
-  const toggleCategory = async (category) => {
-    const next = !(data.categoryOpen?.[category] !== false);
-    if (!next && !window.confirm(`Close ${category} registrations only?\n\nCL / ACL can't register students for ${category} events, and the Events page shows them as closed. Other categories stay as they are, and everyone already registered is kept.`)) return;
-    try {
-      const d = await api(`${BASE}/category-open`, { method: 'PUT', body: { category, open: next } });
-      setData((old) => ({ ...old, categoryOpen: d.categoryOpen }));
-      setMsg(`${category} registrations are ${next ? 'open' : 'closed'}.`);
-    } catch (err) {
-      setMsg(errText(err));
-    }
-  };
-
   // Uses fetch, so a sign-in or permission problem shows as a message instead of a broken file
   const download = async () => {
     setBusy(true);
@@ -225,8 +213,7 @@ export default function StudentSignupsPanel({ readOnly = false }) {
     <div className="sx">
       <div className="sx-head">
         <div>
-          <h2 className="sx-title">Student registrations</h2>
-          <p className="muted small">Students who registered themselves on the Events page. New registrations now come from each college&rsquo;s CL / ACL, in the Colleges &amp; contingents tab.</p>
+          <p className="muted small">Students who signed up on their own on the Events page, before CL / ACL took over registrations.</p>
         </div>
         <button type="button" className={`sx-switch${data.open ? ' is-on' : ''}`} onClick={toggleOpen} aria-pressed={data.open} disabled={readOnly}>
           <span className="sx-knob" aria-hidden="true" />
@@ -234,23 +221,8 @@ export default function StudentSignupsPanel({ readOnly = false }) {
         </button>
       </div>
 
-      {/* One switch per category, so one (e.g. Cultural) can be closed on its own */}
-      <div className="sx-cats" role="group" aria-label="Open or close one category">
-        <span className="muted small">One category at a time (Events page and college portal):</span>
-        {data.categories.map((c) => {
-          const on = data.categoryOpen?.[c] !== false;
-          return (
-            <button key={c} type="button" className={`sx-switch sx-switch-sm${on ? ' is-on' : ''}`} onClick={() => toggleCategory(c)}
-              aria-pressed={on} disabled={readOnly}>
-              <span className="sx-knob" aria-hidden="true" />
-              {c}: {on ? 'open' : 'closed'}
-            </button>
-          );
-        })}
-      </div>
-
       <div className="sx-stats">
-        <div className="sx-stat sx-stat-main"><b>{data.all}</b><span>registered in total</span></div>
+        <div className="sx-stat sx-stat-main"><b>{data.all}</b><span>signed up in total</span></div>
         {data.categories.map((c) => (
           <button key={c} type="button" className={`sx-stat sx-c-${CAT_CLASS[c]}${f.category === c ? ' is-on' : ''}`}
             onClick={() => { setF((old) => ({ ...old, category: old.category === c ? '' : c, event: '' })); setPage(1); }}>
@@ -372,7 +344,7 @@ export default function StudentSignupsPanel({ readOnly = false }) {
             {!data.rows.length && (
               <tr>
                 <td colSpan={COLS.length + 3} className="sx-none">
-                  {filtered ? 'No one matches these filters. Try clearing them.' : 'No student registered on the Events page. CL / ACL registrations are in the Colleges & contingents tab.'}
+                  {filtered ? 'No one matches these filters. Try clearing them.' : 'No one signed up on the Events page.'}
                 </td>
               </tr>
             )}

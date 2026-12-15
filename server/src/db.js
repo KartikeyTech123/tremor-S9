@@ -114,6 +114,8 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   referrer TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_logs_ts ON activity_logs (ts);
+-- Security watch looks up one IP address at a time
+CREATE INDEX IF NOT EXISTS idx_logs_ip_ts ON activity_logs (ip, ts);
 CREATE TABLE IF NOT EXISTS security_alerts (
   id SERIAL PRIMARY KEY,
   ts BIGINT NOT NULL,

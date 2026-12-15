@@ -6,9 +6,10 @@ import { api } from '../lib/api.js';
 import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
-import StudentSignupsPanel from '../components/StudentSignupsPanel.jsx';
+import StudentRegistrationsPanel from '../components/StudentRegistrationsPanel.jsx';
 import GoogleFormsPanel from '../components/GoogleFormsPanel.jsx';
 import VhodsPanel from '../components/VhodsPanel.jsx';
+import SecurityWatchPanel from '../components/SecurityWatchPanel.jsx';
 import NotFound from './NotFound.jsx';
 
 // Who can open which tab: 'cp' and departments. The server checks the same rules on every request.
@@ -25,6 +26,7 @@ const TABS = [
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
+  { id: 'watch', label: 'Security watch', roles: ['cp'] },
   { id: 'ips', label: 'Blocked IPs', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
@@ -1101,10 +1103,10 @@ export default function Dashboard() {
     media: <MediaTab readOnly={readOnly} />,
     sponsors: <SponsorsTab readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
-    students: <StudentSignupsPanel readOnly={readOnly} />,
+    students: <StudentRegistrationsPanel readOnly={readOnly} />,
     forms: <GoogleFormsPanel readOnly={readOnly} />,
     vhods: <VhodsPanel />,
-    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, ips: <IpBlockTab />, logs: <LogsTab />
+    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   return (

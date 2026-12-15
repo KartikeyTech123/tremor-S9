@@ -12,6 +12,7 @@ import { wrap } from '../contingentShared.js';
 import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
 import { getVhods, saveVhodOrder } from '../vhods.js';
 import { cleanIp, plainIp, loadBlocked } from '../ipBlock.js';
+import { locate, geoAvailable } from '../geo.js';
 import {
   listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
 } from '../festEvents.js';
@@ -607,6 +608,136 @@ router.get('/analytics', requireRole('cp'), wrap(async (req, res) => {
     failedLogins24h: failedLogins24h.c,
     suspiciousIps,
     alerts
+  });
+}));
+
+// ---------- Security watch (CP only) ----------
+// IP addresses that set off a security alert (or failed sign-ins, refused or blocked requests, or a lot
+// of "not found" probing), what each one opened and clicked, roughly where it is (city / state / country,
+// looked up on this server: geo.js) and what the server answered. No names or emails are shown:
+// a typed email stays out (only clicks keep their label) and emails inside alerts are masked.
+const WATCH_DAYS = [1, 7, 30];
+const watchSince = (q) => {
+  const days = WATCH_DAYS.includes(Number(q)) ? Number(q) : 7;
+  return { days, since: Date.now() - days * 24 * 3600 * 1000 };
+};
+const IP_SQL = (col) => `lower(regexp_replace(${col}, '^::ffff:', '', 'i'))`;
+const maskEmails = (s) => String(s || '').replace(/([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+)/g, '$1***@$2');
+const BOT_RE = /bot|crawl|spider|slurp|curl|wget|python|go-http|node-fetch|axios|java\/|libwww|httpclient|scan|headless/i;
+
+function device(ua) {
+  const s = String(ua || '');
+  if (!s) return 'Unknown device';
+  if (BOT_RE.test(s)) return `Bot or script (${s.split(/[\s/;(]/)[0].slice(0, 30) || 'unknown'})`;
+  const browser = /Edg\//.test(s) ? 'Edge' : /OPR\/|Opera/.test(s) ? 'Opera' : /SamsungBrowser/.test(s) ? 'Samsung Internet'
+    : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : 'Other browser';
+  const os = /Android/.test(s) ? 'Android phone' : /iPhone|iPad|iPod/.test(s) ? 'iPhone / iPad' : /Windows/.test(s) ? 'Windows'
+    : /Mac OS X|Macintosh/.test(s) ? 'Mac' : /CrOS/.test(s) ? 'Chromebook' : /Linux/.test(s) ? 'Linux' : 'Other system';
+  return `${browser} on ${os}`;
+}
+
+router.get('/security-watch', requireRole('cp'), wrap(async (req, res) => {
+  const { days, since } = watchSince(req.query.days);
+  const [ips, server, lastError] = await Promise.all([
+    many(
+      `WITH a AS (
+         SELECT ${IP_SQL('ip')} AS ip, count(*)::int AS alerts, max(ts) AS last_alert,
+                array_agg(DISTINCT kind) AS kinds
+           FROM security_alerts WHERE ts > $1 GROUP BY 1),
+       l AS (
+         SELECT ${IP_SQL('ip')} AS ip, count(*)::int AS requests,
+                count(*) FILTER (WHERE event IN ('login_failed','login_blocked','register_failed'))::int AS failed,
+                count(*) FILTER (WHERE status IN (403, 429))::int AS refused,
+                count(*) FILTER (WHERE status = 404)::int AS not_found,
+                count(*) FILTER (WHERE status >= 500)::int AS errors,
+                count(*) FILTER (WHERE event = 'page_view')::int AS page_views,
+                count(*) FILTER (WHERE event = 'click')::int AS clicks,
+                min(ts) AS first, max(ts) AS last
+           FROM activity_logs WHERE ts > $1 GROUP BY 1)
+       SELECT COALESCE(l.ip, a.ip) AS ip, COALESCE(a.alerts, 0) AS alerts, COALESCE(a.kinds, '{}') AS kinds,
+              COALESCE(l.requests, 0) AS requests, COALESCE(l.failed, 0) AS failed, COALESCE(l.refused, 0) AS refused,
+              COALESCE(l.not_found, 0) AS not_found, COALESCE(l.errors, 0) AS errors,
+              COALESCE(l.page_views, 0) AS page_views, COALESCE(l.clicks, 0) AS clicks,
+              COALESCE(l.first, a.last_alert) AS first, GREATEST(COALESCE(l.last, 0), COALESCE(a.last_alert, 0)) AS last,
+              (b.ip IS NOT NULL) AS blocked
+         FROM l FULL JOIN a ON a.ip = l.ip
+         LEFT JOIN blocked_ips b ON b.ip = COALESCE(l.ip, a.ip)
+        WHERE COALESCE(a.alerts, 0) > 0 OR COALESCE(l.failed, 0) > 0 OR COALESCE(l.refused, 0) > 0
+              OR COALESCE(l.not_found, 0) >= 20 OR b.ip IS NOT NULL
+        ORDER BY 12 DESC
+        LIMIT 100`,
+      [since]
+    ),
+    one(
+      `SELECT count(*)::int AS requests,
+              count(*) FILTER (WHERE status >= 500)::int AS errors,
+              count(*) FILTER (WHERE status IN (403, 429))::int AS refused,
+              count(*) FILTER (WHERE status = 404)::int AS not_found,
+              (SELECT count(*)::int FROM security_alerts WHERE ts > $1) AS alerts
+         FROM activity_logs WHERE ts > $1`,
+      [since]
+    ),
+    one(`SELECT ts, method, path, status FROM activity_logs WHERE status >= 500 ORDER BY ts DESC LIMIT 1`)
+  ]);
+  const geo = await geoAvailable();
+  for (const r of ips) {
+    r.kinds = r.kinds.map(maskEmails);
+    r.location = (await locate(r.ip))?.text || '';
+  }
+  const mem = process.memoryUsage();
+  res.json({
+    days,
+    geo,
+    ips,
+    yourIp: plainIp(req.ip),
+    server: {
+      ...server,
+      up_since: Date.now() - Math.round(process.uptime() * 1000),
+      memory_mb: Math.round(mem.rss / 1048576),
+      last_error: lastError ? { ...lastError, path: maskEmails(lastError.path) } : null
+    }
+  });
+}));
+
+router.get('/security-watch/ip/:ip', requireRole('cp'), wrap(async (req, res) => {
+  const ip = cleanIp(req.params.ip);
+  if (!ip) return res.status(400).json({ error: 'Invalid IP address.' });
+  const { days, since } = watchSince(req.query.days);
+  const forms = [ip, `::ffff:${ip}`];
+  const [alerts, rows, total, pages, uas, blocked] = await Promise.all([
+    many('SELECT ts, kind, detail FROM security_alerts WHERE ip = ANY($1) AND ts > $2 ORDER BY ts DESC LIMIT 100', [forms, since]),
+    many(
+      `SELECT id, ts, method, path, status, event, role,
+              CASE WHEN event = 'click' THEN target END AS clicked
+         FROM activity_logs WHERE ip = ANY($1) AND ts > $2 ORDER BY ts DESC LIMIT 400`,
+      [forms, since]
+    ),
+    one('SELECT count(*)::int AS n FROM activity_logs WHERE ip = ANY($1) AND ts > $2', [forms, since]),
+    many(
+      `SELECT path, count(*)::int AS views, max(ts) AS last FROM activity_logs
+        WHERE ip = ANY($1) AND ts > $2 AND event = 'page_view' GROUP BY path ORDER BY views DESC, last DESC LIMIT 50`,
+      [forms, since]
+    ),
+    many(
+      `SELECT user_agent, count(*)::int AS n FROM activity_logs
+        WHERE ip = ANY($1) AND ts > $2 GROUP BY user_agent ORDER BY n DESC LIMIT 20`,
+      [forms, since]
+    ),
+    one('SELECT reason, created_at, hits, last_seen FROM blocked_ips WHERE ip = $1', [ip])
+  ]);
+  const devices = new Map();
+  for (const u of uas) devices.set(device(u.user_agent), (devices.get(device(u.user_agent)) || 0) + u.n);
+  res.json({
+    ip,
+    days,
+    location: await locate(ip),
+    geo: await geoAvailable(),
+    blocked,
+    alerts: alerts.map((a) => ({ ...a, kind: maskEmails(a.kind), detail: maskEmails(a.detail) })),
+    pages,
+    devices: [...devices].map(([name, n]) => ({ name, n })),
+    total: total.n,
+    rows: rows.map((r) => ({ ...r, path: maskEmails(r.path), clicked: r.clicked ? maskEmails(r.clicked) : null }))
   });
 }));
 

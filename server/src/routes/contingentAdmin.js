@@ -6,6 +6,8 @@
 //   GET  /overview                       totals, per-event counts, per-college counts
 //   GET  /registrations                  every registration with student details
 //                                        ?college_id= &event_id= &q= &page=
+//   GET  /students                       every student with all their events, CC code order
+//                                        ?college_id= &event_id= &category= &none=1 &q= &page=
 //   GET  /colleges/:id/students          one college's students and their events
 //   GET  /students/:id/docs/:kind        view a student's aadhaar / college_id file
 // CP, PR HOD and Events HOD:
@@ -36,7 +38,7 @@ import { hashPassword, revokeSessions } from '../collegeSession.js';
 import { write } from '../tracking.js';
 import { collegeLoginCreated } from '../mailer.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
-import { EVENT_ORDER } from '../festEvents.js';
+import { EVENT_ORDER, CATEGORY_ORDER, labelOf } from '../festEvents.js';
 import { getSignupMode, setSignupMode, MODES, collegeRegsOpen, setCollegeRegsOpen, getRequiredDocs, setRequiredDocs } from '../signupMode.js';
 import { sendSignupsExcel } from '../exportSignups.js';
 import { docKind, sendDoc, removeDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
@@ -257,6 +259,83 @@ router.get(
     );
     const total = await one(`SELECT count(*)::int AS n ${from} ${where}`, params);
     res.json({ page, page_size: pageSize, total: total.n, rows });
+  })
+);
+
+// Student registrations tab: every student a CL / ACL added, one row per student with all their events,
+// in CC code order (the page groups them by college).
+//   ?college_id= &event_id= &category=management|cultural|sports|esports &none=1 (in no event yet) &q= &page=
+const STUDENTS_PAGE = 200;
+router.get(
+  '/students',
+  viewers,
+  wrap(async (req, res) => {
+    const collegeId = req.query.college_id ? intId(req.query.college_id, 'college') : null;
+    const eventId = req.query.event_id ? refId(req.query.event_id, 'event') : null;
+    const category = CATEGORY_ORDER.includes(req.query.category) ? req.query.category : null;
+    const none = req.query.none === '1';
+    const q = text(req.query.q, 80);
+    const params = [collegeId, eventId, category, none, q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null];
+    const where = `
+       WHERE ($1::int IS NULL OR p.college_id = $1::int)
+         AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM participant_registrations r2
+               WHERE r2.participant_id = p.id AND r2.event_id::text = $2::text))
+         AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM participant_registrations r3 JOIN events e3 ON e3.id = r3.event_id
+               WHERE r3.participant_id = p.id AND e3.category = $3::text))
+         AND (NOT $4::boolean OR NOT EXISTS (SELECT 1 FROM participant_registrations r4 WHERE r4.participant_id = p.id))
+         AND ($5::text IS NULL OR p.full_name ILIKE $5::text OR p.phone ILIKE $5::text OR p.email ILIKE $5::text
+              OR c.name ILIKE $5::text OR c.cc_code ILIKE $5::text OR c.temp_code ILIKE $5::text)`;
+    const from = `FROM participants p JOIN colleges c ON c.id = p.college_id`;
+
+    const total = (await one(`SELECT count(*)::int AS n ${from} ${where}`, params)).n;
+    const pages = Math.max(1, Math.ceil(total / STUDENTS_PAGE));
+    const page = Math.min(pages, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const rows = await many(
+      `SELECT p.id, p.full_name, p.phone, p.email, p.department, p.year, p.age, p.created_at,
+              ${DOC_COLUMNS_SQL},
+              c.id AS college_id, c.cc_code, c.temp_code, c.name AS college, c.city,
+              a.name AS added_by_name, a.role AS added_by_role,
+              COALESCE((SELECT json_agg(json_build_object('event_id', events.id, 'name', events.name,
+                                 'category', events.category, 'team', r.team) ORDER BY ${EVENT_ORDER})
+                          FROM participant_registrations r JOIN events ON events.id = r.event_id
+                         WHERE r.participant_id = p.id), '[]') AS events
+         ${from}
+         LEFT JOIN college_accounts a ON a.id = p.added_by
+         ${where}
+        ORDER BY c.cc_code NULLS LAST, c.temp_code NULLS LAST, c.name, p.full_name, p.id
+        LIMIT ${STUDENTS_PAGE} OFFSET $6`,
+      [...params, (page - 1) * STUDENTS_PAGE]
+    );
+
+    // The numbers at the top count everyone, whatever the filters
+    const totals = await one(
+      `SELECT (SELECT count(*)::int FROM participants) AS students,
+              (SELECT count(*)::int FROM participant_registrations) AS entries,
+              (SELECT count(DISTINCT college_id)::int FROM participants) AS colleges,
+              (SELECT count(*)::int FROM participants p
+                WHERE NOT EXISTS (SELECT 1 FROM participant_registrations r WHERE r.participant_id = p.id)) AS no_event`
+    );
+    const byCat = await many(
+      `SELECT e.category, count(DISTINCT r.participant_id)::int AS students
+         FROM participant_registrations r JOIN events e ON e.id = r.event_id GROUP BY e.category`
+    );
+    const colleges = await many(
+      `SELECT c.id, c.cc_code, c.temp_code, c.name, count(p.id)::int AS students
+         FROM colleges c LEFT JOIN participants p ON p.college_id = c.id
+        GROUP BY c.id ORDER BY c.cc_code NULLS LAST, c.temp_code NULLS LAST, c.name`
+    );
+    const events = await many(
+      `SELECT events.id, events.name, events.category, count(r.id)::int AS students
+         FROM events LEFT JOIN participant_registrations r ON r.event_id = events.id
+        GROUP BY events.id
+       HAVING events.slug IS NOT NULL OR count(r.id) > 0
+        ORDER BY ${EVENT_ORDER}`
+    );
+    res.json({
+      page, pages, page_size: STUDENTS_PAGE, total, rows, colleges, events,
+      totals: { ...totals, by_category: Object.fromEntries(byCat.map((r) => [r.category, r.students])) },
+      categories: CATEGORY_ORDER.map((k) => ({ key: k, label: labelOf(k) }))
+    });
   })
 );
 
