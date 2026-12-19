@@ -15,7 +15,8 @@ export const VHODS = {
   events: [
     v('events-09312', 'DSC09312', '/images/team-vhods/events-09312.webp'),
     v('events-09363', 'DSC09363', '/images/team-vhods/events-09363.webp'),
-    v('events-09380', 'DSC09380', '/images/team-vhods/events-09380.webp'),
+    // id kept from when this photo was in PR, so the name typed for it (Manas Surti) stays
+    v('pr-1317', 'WhatsApp Image 2026-12-19 at 1.17.04 PM', '/images/team-vhods/pr-1317.webp'),
     v('events-09430', 'DSC09430', '/images/team-vhods/events-09430.webp')
   ],
   media: [
@@ -33,8 +34,7 @@ export const VHODS = {
     v('pr-00028', 'DSC00028', '/images/team-vhods/pr-00028.webp'),
     v('pr-09935', 'DSC09935', '/images/team-vhods/pr-09935.webp'),
     v('pr-09946', 'DSC09946', '/images/team-vhods/pr-09946.webp'),
-    v('pr-09987', 'DSC09987', '/images/team-vhods/pr-09987.webp'),
-    v('pr-1317', 'WhatsApp Image 2026-12-19 at 1.17.04 PM', '/images/team-vhods/pr-1317.webp')
+    v('pr-09987', 'DSC09987', '/images/team-vhods/pr-09987.webp')
   ],
   marketing: [
     v('marketing-08393', 'DSC08393', '/images/team-vhods/marketing-08393.webp'),
