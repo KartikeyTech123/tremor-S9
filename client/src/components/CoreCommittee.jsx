@@ -243,7 +243,7 @@ function DuoCard({ m, deptTitle }) {
   );
 }
 
-// The Vice HODs of a department: smaller photos under the HODs. A photo without a name yet shows only the role.
+// The Vice HODs of a department: smaller photos under the HODs. A card shows the name once it is typed, and "Vice Head of Department" until then.
 function ViceHods({ list, names }) {
   return (
     <section className="cm-vh" aria-label="Vice Heads of Department">
@@ -254,8 +254,9 @@ function ViceHods({ list, names }) {
             <div className="cm-vh-photo">
               <img src={m.photo} alt={names[m.id] ? `${names[m.id]}, Vice Head of Department` : 'Vice Head of Department'} width="800" height="800" loading="lazy" />
             </div>
-            {names[m.id] && <strong className="cm-vh-name">{names[m.id]}</strong>}
-            <span className="cm-vh-role">Vice Head of Department</span>
+            {names[m.id]
+              ? <strong className="cm-vh-name">{names[m.id]}</strong>
+              : <span className="cm-vh-role">Vice Head of Department</span>}
           </li>
         ))}
       </ul>

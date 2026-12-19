@@ -92,7 +92,7 @@ export default function VhodsPanel() {
           <h2 className="sx-title">Vice Heads of Department</h2>
           <p className="muted small">
             Type the full name next to each photo. Position 1 comes first on the Backbone page. Then press Save changes.
-            {' '}{named} of {ALL.length} have a name. A photo without a name shows only &ldquo;Vice Head of Department&rdquo;.
+            {' '}{named} of {ALL.length} have a name. A photo shows only the name once it is typed, and &ldquo;Vice Head of Department&rdquo; until then.
           </p>
         </div>
       </div>
