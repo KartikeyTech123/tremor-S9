@@ -43,7 +43,8 @@ export const VHODS = {
   ],
   creative: [
     v('creative-08749', 'DSC08749', '/images/team-vhods/creative-08749.webp'),
-    v('creative-08758', 'DSC08758', '/images/team-vhods/creative-08758.webp')
+    v('creative-08758', 'DSC08758', '/images/team-vhods/creative-08758.webp'),
+    v('creative-0874', 'DSC0874', '/images/team-vhods/creative-0874.webp')
   ],
   executions: [
     v('executions-08836', 'DSC08836', '/images/team-vhods/executions-08836.webp'),
@@ -51,7 +52,6 @@ export const VHODS = {
     v('executions-08909', 'DSC08909', '/images/team-vhods/executions-08909.webp'),
     v('executions-08946', 'DSC08946', '/images/team-vhods/executions-08946.webp'),
     v('executions-08959', 'DSC08959 final', '/images/team-vhods/executions-08959.webp'),
-    v('executions-08986', 'DSC08986', '/images/team-vhods/executions-08986.webp'),
     v('executions-09003', 'DSC09003', '/images/team-vhods/executions-09003.webp')
   ],
   guest: [

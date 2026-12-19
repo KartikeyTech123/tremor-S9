@@ -138,10 +138,10 @@ const DEPARTMENT_LIST = [
     people: [hod('Aashi Jain', 'creative-aashi-jain'), hod('Himani Mestry', 'creative-himani-mestry')] },
   { wing: 'dept', id: 'executions', tab: 'Execution & Operations', title: 'Execution and Operations',
     lead: 'Showtime operators —', desc: 'turning plans into seamless live ground logistics across the fest.',
-    people: [hod('Moin Merchant', 'executions-moin-merchan')] },
+    people: [hod('Moin Merchant', 'executions-moin-merchan'), hod('Pratham Jangid', 'executions-Pratham-jangid')] },
   { wing: 'dept', id: 'guest', tab: 'Guest Relations', title: 'Guest Relations',
     lead: 'Curating and hosting', desc: 'speakers, judges, and special guests from outreach to stage.',
-    people: [hod('Disha Bhatada', 'guest-disha-bhatada'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
+    people: [hod('Adit Gupta', 'guest-adit-gupta'), hod('Mohit Jaisinghani', 'guest-mohit-jaisinghani')] },
 ];
 
 export const DEPARTMENTS = DEPARTMENT_LIST.map((d) => ({ kind: 'team', ...d, people: d.people || twoHods() }));
