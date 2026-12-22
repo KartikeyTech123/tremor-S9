@@ -7,6 +7,9 @@
 //                          needs a CC code uploaded by the CP; each code allows one CL + one ACL
 //   POST /auth/login       { email, password }
 //   POST /auth/logout
+//   POST /auth/forgot          { email }                  emails a 6-digit code (same answer whether or not the email is registered)
+//   POST /auth/forgot/verify   { email, code }            checks the code
+//   POST /auth/forgot/reset    { email, code, password }  sets the new password, ends old sessions, signs in
 //
 // Portal (CL or ACL of a college; both have the same access):
 //   GET    /overview                              counts + every event with this college's count
@@ -23,6 +26,7 @@
 //                                                 have closed college event registrations: signupMode.js)
 //   GET    /export.xlsx                           this college's Excel file
 
+import crypto from 'node:crypto';
 import express from 'express';
 import { one, many, exec, pool, ACCOUNT_ROLES } from '../db.js';
 import {
@@ -33,7 +37,8 @@ import {
   setSessionCookie, clearSessionCookie, revokeSessions, loginGuard
 } from '../collegeSession.js';
 import { write, alert } from '../tracking.js';
-import { collegeRegistered } from '../mailer.js';
+import { collegeRegistered, passwordResetCode, mailEnabled } from '../mailer.js';
+import { isProd } from '../security.js';
 import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
 import { labelOf, CATEGORY_ORDER, EVENT_ORDER } from '../festEvents.js';
@@ -288,6 +293,128 @@ router.post(
     }
     clearSessionCookie(res);
     res.json({ ok: true });
+  })
+);
+
+// ---------------- forgot password ----------------
+// The CL / ACL types their registered email; a 6-digit code is emailed (mailer.js, "password_reset");
+// they type the code, then a new password. Every request is a row in password_resets (dashboard tab
+// "Password resets"). Only a hash of the code is stored. A code works for RESET_MINUTES, once, and
+// RESET_TRIES wrong codes cancel it. Each email can ask for RESET_PER_WINDOW codes per 15 minutes
+// (each IP is limited too, in index.js).
+const RESET_MINUTES = 15;
+const RESET_TRIES = 5;
+const RESET_PER_WINDOW = 3;
+const codeHash = (email, code) => crypto.createHash('sha256').update(`${email}|${code}`).digest('hex');
+const sameHash = (a, b) => a && b && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+function resetEmail(raw) {
+  try {
+    return cleanEmail(raw, { required: true });
+  } catch {
+    throw httpError(400, 'Enter the email address you registered with.');
+  }
+}
+
+/** The newest code for this email, checked. Wrong codes are counted. Returns the reset row. */
+async function checkResetCode(req, email, rawCode) {
+  const code = String(rawCode ?? '').replace(/\s/g, '');
+  if (!/^\d{6}$/.test(code)) throw httpError(400, 'Enter the 6-digit code from the email.');
+  const row = await one(
+    `SELECT id, account_id, code_hash, attempts, expires_at < now() AS expired
+       FROM password_resets
+      WHERE lower(email) = $1 AND status = 'pending' AND account_id IS NOT NULL
+      ORDER BY created_at DESC LIMIT 1`,
+    [email]
+  );
+  if (!row || row.expired) throw httpError(400, 'This code has expired or was already used. Ask for a new code.');
+  if (!sameHash(row.code_hash, codeHash(email, code))) {
+    const tries = row.attempts + 1;
+    const locked = tries >= RESET_TRIES;
+    await exec(`UPDATE password_resets SET attempts = $2, status = $3 WHERE id = $1`, [row.id, tries, locked ? 'locked' : 'pending']);
+    write({ req, status: 400, event: 'password_reset_failed', target: `college:${email}` });
+    if (locked) {
+      alert('Password reset code cancelled after 5 wrong tries', req.ip, email);
+      throw httpError(400, 'Too many wrong codes. This code no longer works. Ask for a new code.');
+    }
+    const left = RESET_TRIES - tries;
+    throw httpError(400, `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+  }
+  return row;
+}
+
+router.post(
+  '/auth/forgot',
+  wrap(async (req, res) => {
+    const email = resetEmail(req.body?.email);
+    const recent = await one(
+      `SELECT count(*)::int AS n FROM password_resets WHERE lower(email) = $1 AND created_at > now() - interval '15 minutes'`,
+      [email]
+    );
+    if (recent.n >= RESET_PER_WINDOW) {
+      write({ req, status: 429, event: 'password_reset_blocked', target: `college:${email}` });
+      throw httpError(429, 'You asked for several codes already. Use the newest code we sent, or try again in 15 minutes.');
+    }
+
+    const acc = await findAccountByEmail(email);
+    if (!acc) {
+      // Saved for the dashboard, but the answer is the same, so nobody can find out which emails are registered
+      await exec(
+        `INSERT INTO password_resets (account_id, email, expires_at, status, ip) VALUES (NULL, $1, now(), 'no_account', $2)`,
+        [email, req.ip || null]
+      );
+      write({ req, event: 'password_reset_requested', target: `college:${email} (not registered)` });
+      return res.json({ ok: true, minutes: RESET_MINUTES });
+    }
+
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await exec(`UPDATE password_resets SET status = 'replaced' WHERE account_id = $1 AND status = 'pending'`, [acc.id]);
+    await exec(
+      `INSERT INTO password_resets (account_id, email, code_hash, expires_at, ip)
+       VALUES ($1, $2, $3, now() + make_interval(mins => $4), $5)`,
+      [acc.id, email, codeHash(email, code), RESET_MINUTES, req.ip || null]
+    );
+    req.account = { id: acc.id, role: acc.role };
+    write({ req, event: 'password_reset_requested', target: `${acc.role}:${acc.college_name}` });
+    passwordResetCode(req, { email: acc.email, name: acc.name, code, minutes: RESET_MINUTES });
+    // On a test server with no email set up, the code is printed here so the flow can still be tried
+    if (!mailEnabled && !isProd) console.log(`Password reset code for ${email}: ${code}`);
+    res.json({ ok: true, minutes: RESET_MINUTES });
+  })
+);
+
+router.post(
+  '/auth/forgot/verify',
+  wrap(async (req, res) => {
+    const email = resetEmail(req.body?.email);
+    await checkResetCode(req, email, req.body?.code);
+    res.json({ ok: true });
+  })
+);
+
+router.post(
+  '/auth/forgot/reset',
+  wrap(async (req, res) => {
+    const email = resetEmail(req.body?.email);
+    const password = String(req.body?.password ?? '');
+    if (password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8 to 128 characters.');
+    const row = await checkResetCode(req, email, req.body?.code);
+    // Used once: if two tries arrive together, only one gets through
+    const claimed = await one(
+      `UPDATE password_resets SET status = 'done', used_at = now() WHERE id = $1 AND status = 'pending' RETURNING id`,
+      [row.id]
+    );
+    if (!claimed) throw httpError(400, 'This code has expired or was already used. Ask for a new code.');
+    await exec(`UPDATE college_accounts SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), row.account_id]);
+    await revokeSessions(row.account_id); // signs out every device that had the old password
+    loginGuard.succeeded(email);           // clears a lockout from wrong passwords
+
+    const acc = await findAccountByEmail(email);
+    await exec(`UPDATE college_accounts SET last_login_at = now() WHERE id = $1`, [acc.id]);
+    setSessionCookie(res, acc);
+    req.account = { id: acc.id, role: acc.role };
+    write({ req, event: 'password_reset_done', target: `${acc.role}:${acc.college_name}` });
+    res.json(publicAccount(acc));
   })
 );
 

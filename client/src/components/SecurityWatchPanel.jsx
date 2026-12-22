@@ -52,6 +52,10 @@ const EVENT = {
   login_success: 'Signed in',
   register_failed: 'Registration refused',
   register_success: 'Registered',
+  password_reset_requested: 'Asked for a password reset code',
+  password_reset_failed: 'Typed a wrong reset code',
+  password_reset_blocked: 'Asked for too many reset codes',
+  password_reset_done: 'Reset their password',
   contact_submit: 'Sent the contact form',
   student_register: 'Registered for an event',
   doc_view: 'Opened a document',
@@ -66,7 +70,7 @@ function what(r) {
   return `${VERB[r.method] || r.method} (server)`;
 }
 
-const WHO = (role) => (role === 'guest' || !role ? 'Visitor' : String(role).startsWith('college_') ? 'CL / ACL login' : 'Staff login');
+const WHO = (role) => (role === 'guest' || !role ? 'Visitor' : String(role).startsWith('college_') ? 'CL / ACL login' : 'Core login');
 
 function reasons(ip) {
   const out = [];

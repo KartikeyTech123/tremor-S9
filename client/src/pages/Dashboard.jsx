@@ -26,6 +26,7 @@ const TABS = [
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
+  { id: 'resets', label: 'Password resets', roles: ['cp'] },
   { id: 'watch', label: 'Security watch', roles: ['cp'] },
   { id: 'ips', label: 'Blocked IPs', roles: ['cp'] },
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
@@ -803,6 +804,98 @@ function EmailsTab() {
   );
 }
 
+/* ---------------- Password resets (CP): CL / ACL "Forgot password" requests and how each ended ---------------- */
+const RESET_RESULT = {
+  done: 'Password changed',
+  pending: 'Code sent, not used yet',
+  expired: 'Code expired unused',
+  locked: 'Cancelled: 5 wrong codes',
+  replaced: 'A newer code was asked for',
+  no_account: 'Email not registered'
+};
+
+function ResetsTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [show, setShow] = useState('');
+  const load = () => api('/staff/password-resets').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading password resets…</p>;
+  const t = (k) => d.totals[k] || 0;
+  const asked = Object.values(d.totals).reduce((n, x) => n + x, 0);
+  const forAccounts = asked - t('no_account');
+  const maxDay = Math.max(1, ...d.byDay.map((x) => x.asked));
+  const rows = show ? d.recent.filter((r) => r.result === show) : d.recent;
+
+  return (
+    <div className="logs">
+      {err && <p className="error">{err}</p>}
+      {!d.emailOn && (
+        <p className="alert">The reset code email is not being sent (email is not set up, or &ldquo;Forgot password code&rdquo; is switched off in the Emails tab), so nobody can reset their password right now.</p>
+      )}
+      <div className="stat-grid">
+        <div className="stat"><b>{fmt(asked)}</b><span>Codes asked for</span></div>
+        <div className="stat"><b>{fmt(t('done'))}</b><span>Passwords changed</span></div>
+        <div className="stat"><b>{forAccounts ? `${Math.round((t('done') / forAccounts) * 100)}%` : '–'}</b><span>Of registered emails, finished</span></div>
+        <div className="stat"><b>{fmt(t('locked'))}</b><span>Cancelled after 5 wrong codes</span></div>
+        <div className="stat"><b>{fmt(t('no_account'))}</b><span>Asked for an email that is not registered</span></div>
+      </div>
+
+      <h3 className="sub">How each request ended</h3>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Result</th><th>Requests</th></tr></thead>
+          <tbody>
+            {Object.entries(RESET_RESULT).map(([k, label]) => (
+              <tr key={k}><td>{label}</td><td>{fmt(t(k))}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="sub">Codes asked for, last 14 days</h3>
+      <div className="bars">
+        {d.byDay.map((x) => (
+          <div className="bar" key={x.day} title={`${x.day}: ${x.asked} asked, ${x.done} changed`}>
+            <i style={{ height: `${(x.asked / maxDay) * 100}%` }} />
+            <small>{x.day.slice(5)}</small>
+          </div>
+        ))}
+        {d.byDay.length === 0 && <p className="muted">No password resets in the last 14 days.</p>}
+      </div>
+
+      <h3 className="sub">Latest requests (200)</h3>
+      <div className="search">
+        <select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show one result" style={{ maxWidth: 320 }}>
+          <option value="">Every result</option>
+          {Object.entries(RESET_RESULT).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <button className="btn" onClick={load}>Refresh</button>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Email</th><th>Who</th><th>College</th><th>Wrong codes</th><th>Result</th><th>IP</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.created_at)}</td>
+                <td>{r.email}</td>
+                <td>{r.name ? `${r.name} (${String(r.role).toUpperCase()})` : '–'}</td>
+                <td>{r.college ? `${r.college}${r.cc_code ? ` · ${r.cc_code}` : ''}` : '–'}</td>
+                <td>{r.attempts}</td>
+                <td>{RESET_RESULT[r.result] || r.result}{r.used_at ? ` · ${when(r.used_at)}` : ''}</td>
+                <td>{r.ip || '–'}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={7} className="muted">No password resets yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Today's visits (CP): 12 am to 12 am India time, back to zero every midnight ---------------- */
 const IST = { timeZone: 'Asia/Kolkata' };
 const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
@@ -1106,7 +1199,7 @@ export default function Dashboard() {
     students: <StudentRegistrationsPanel readOnly={readOnly} />,
     forms: <GoogleFormsPanel readOnly={readOnly} />,
     vhods: <VhodsPanel />,
-    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
+    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   return (

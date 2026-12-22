@@ -129,6 +129,8 @@ app.use('/api/auth/login', limiter('staff-login', 15, 25, 'Too many sign-in atte
 app.use('/api/college/auth/login', limiter('college-login', 15, 25, 'Too many sign-in attempts. Try again in 15 minutes.'));
 // CL / ACL registration: also limited, so CC codes can't be guessed
 app.use('/api/college/auth/register', limiter('college-register', 15, 15, 'Too many registration attempts. Try again in 15 minutes.'));
+// Forgot password: codes asked for, and codes / new passwords tried (on top of the per-email limits in routes/college.js)
+app.use('/api/college/auth/forgot', limiter('college-forgot', 15, 30, 'Too many password reset attempts. Try again in 15 minutes.'));
 // Contact form: stops one person (or bot) flooding the team's inbox
 app.use('/api/contact', limiter('contact', 15, 5, 'You have sent several messages already. Please wait 15 minutes.',
   { skipFailedRequests: true })); // typos (400 errors) don't use up the 5

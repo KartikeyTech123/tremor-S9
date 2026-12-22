@@ -287,6 +287,25 @@ CREATE TABLE IF NOT EXISTS email_log (
 );
 CREATE INDEX IF NOT EXISTS email_log_created_idx ON email_log (created_at DESC);
 
+-- CL / ACL "Forgot password": one row per request (routes/college.js), shown in the dashboard's Password resets tab.
+-- Only a hash of the 6-digit code is kept. account_id is NULL when nobody is registered with that email.
+-- status: pending | done | no_account | locked (5 wrong codes) | replaced (a newer code was sent)
+-- A pending row past expires_at counts as expired.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id BIGSERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  account_id INTEGER REFERENCES college_accounts(id) ON DELETE SET NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  ip TEXT,
+  used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS password_resets_email_idx ON password_resets (lower(email), created_at DESC);
+CREATE INDEX IF NOT EXISTS password_resets_created_idx ON password_resets (created_at DESC);
+
 -- IP addresses the CP blocked in the dashboard (Blocked IPs tab). See ipBlock.js.
 CREATE TABLE IF NOT EXISTS blocked_ips (
   ip TEXT PRIMARY KEY,

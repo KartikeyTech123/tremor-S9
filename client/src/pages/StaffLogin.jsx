@@ -38,7 +38,7 @@ export default function StaffLogin() {
     <PageShell className="staff">
       <section className="page-hero">
         <p className="eyebrow">Tremor team</p>
-        <h1 className="chrome-text">Staff Login</h1>
+        <h1 className="chrome-text">Core Login</h1>
       </section>
       <form className="glass form narrow" onSubmit={submit}>
         <label>Team email<input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>

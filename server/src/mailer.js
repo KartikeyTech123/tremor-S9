@@ -161,6 +161,7 @@ export const EMAIL_TYPES = {
   student_registered: 'Student registered on the Events page (no longer sent)',
   college_registered: 'CL / ACL registered their college (sent to the CL / ACL)',
   college_login_created: 'CP made a CL / ACL login (sent to the CL / ACL)',
+  password_reset: 'Forgot password code (sent to the CL / ACL; switched off = nobody can reset)',
   admin_query: 'New contact query (sent to the admin)',
   admin_security: 'Security alert (sent to the admin)'
 };
@@ -301,6 +302,24 @@ export function collegeLoginCreated(req, a) {
     subject: contingentSubject(a),
     ...contingentWelcome(a, { byTeam: true })
   });
+}
+
+/** The 6-digit code for "Forgot password" on the sign-in page. minutes = how long it works. */
+export function passwordResetCode(req, { email, name, code, minutes }) {
+  const mail = render({
+    title: 'Your password reset code',
+    preheader: `Your code is ${code}. It works for ${minutes} minutes.`,
+    blocks: [
+      { type: 'p', text: `Hi ${firstName(name)},` },
+      { type: 'p', text: 'Someone asked to reset the password of your CL / ACL login. Enter this code on the sign-in page:' },
+      { type: 'code', label: 'Your code', value: code },
+      { type: 'p', text: `It works for ${minutes} minutes, and only once.` },
+      { type: 'p', text: ['If you did not ask for this, ignore this email: your password stays the same. Team Tremor will never ask you for this code. Questions? Write to ', { a: FEST.email, href: `mailto:${FEST.email}` }, '.'] },
+      { type: 'sign', text: 'See you under the eclipse,' }
+    ],
+    footer: [FEST.college, FEST.address, siteLink('')]
+  });
+  sendMail(req, { to: email, tag: 'password_reset', subject: `${code} is your Tremor password reset code`, ...mail });
 }
 
 // ---------- to the admin (ALERT_EMAIL) ----------

@@ -4371,6 +4371,44 @@ body.nf404-open {
   text-underline-offset: 3px;
 }
 
+.cx-textlink:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+/* "Forgot password?" under the password box, on the right */
+.cx-forgot {
+  align-self: flex-end;
+  margin-top: -8px;
+  font-size: .85rem;
+}
+
+/* Forgot password: the three steps, the current one lit */
+.cx-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .78rem;
+}
+
+.cx-steps li {
+  flex: 1;
+  padding: 8px 6px;
+  text-align: center;
+  border-radius: 10px;
+  color: var(--cx-muted);
+  background: var(--cx-bg2);
+  border: 1px solid var(--cx-navy);
+}
+
+.cx-steps li.is-on {
+  color: #fff;
+  border-color: var(--cx-sky);
+  background: rgba(43, 108, 176, .3);
+}
+
 /* About Us background video: dimmed (0 = invisible, 1 = full brightness) */
 body[data-page="about"] .bg-video {
   opacity: 0.2 !important;

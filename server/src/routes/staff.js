@@ -452,6 +452,37 @@ router.get('/emails', requireRole('cp'), wrap(async (req, res) => {
   });
 }));
 
+// ---------- Password resets (CP only): CL / ACL "Forgot password" requests (routes/college.js) ----------
+// Each row's result: done, pending (code sent, still working), expired, locked (5 wrong codes),
+// replaced (a newer code was asked for), no_account (nobody is registered with that email).
+const RESET_RESULT_SQL = `CASE WHEN r.status = 'pending' AND r.expires_at < now() THEN 'expired' ELSE r.status END`;
+router.get('/password-resets', requireRole('cp'), wrap(async (req, res) => {
+  const [totals, byDay, recent] = await Promise.all([
+    many(`SELECT ${RESET_RESULT_SQL} AS result, count(*)::int AS n FROM password_resets r GROUP BY result`),
+    many(
+      `SELECT to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+              count(*)::int AS asked, count(*) FILTER (WHERE status = 'done')::int AS done
+         FROM password_resets WHERE created_at > now() - interval '14 days'
+        GROUP BY day ORDER BY day`
+    ),
+    many(
+      `SELECT r.id, r.created_at, r.email, r.attempts, r.used_at, r.ip, ${RESET_RESULT_SQL} AS result,
+              a.role, a.name, c.name AS college, c.cc_code
+         FROM password_resets r
+         LEFT JOIN college_accounts a ON a.id = r.account_id
+         LEFT JOIN colleges c ON c.id = a.college_id
+        ORDER BY r.created_at DESC LIMIT 200`
+    )
+  ]);
+  const off = await emailTypesOff();
+  res.json({
+    emailOn: mailEnabled && !off.has('password_reset'),
+    totals: Object.fromEntries(totals.map((t) => [t.result, t.n])),
+    byDay,
+    recent
+  });
+}));
+
 router.put('/emails/types', requireRole('cp'), wrap(async (req, res) => {
   const type = String(req.body?.type || '');
   if (!EMAIL_TYPES[type]) return res.status(400).json({ error: 'Unknown email type.' });
