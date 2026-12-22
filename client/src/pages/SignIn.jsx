@@ -153,7 +153,7 @@ export default function SignIn({ mode = 'login' }) {
                   value={form.cc_code}
                   onChange={(e) => setForm((f) => ({ ...f, cc_code: e.target.value.toUpperCase() }))}
                   maxLength={12}
-                  placeholder="e.g. CC-07"
+                  placeholder="CODE"
                   autoComplete="off"
                   required
                 />
