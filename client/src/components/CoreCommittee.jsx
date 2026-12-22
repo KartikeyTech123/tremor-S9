@@ -129,7 +129,7 @@ const DEPARTMENT_LIST = [
     people: [hod('Rudransh Gupta', 'technicals-rudransh-gupta', 'Technicals'), hod('Nishit Jain', 'technicals-nishit-jain', 'Productions')] },
   { wing: 'dept', id: 'pr', tab: 'Public Relations', title: 'Public Relations',
     lead: 'The public voice of Tremor S9 —', desc: 'driving inter-college outreach, press relations, and festival buzz.',
-    people: [hod('Hardi Shah', 'pr-hardi-shah'), hod('Jasmine Kaur', 'pr-jasmine-kaur')] },
+    people: [hod('Hardi Shah', 'pr-hardi-shah'), hod('Angel Kumar', 'pr-angel-kumar')] },
   { wing: 'dept', id: 'marketing', tab: 'Marketing & Finance', title: 'Marketing and Finance',
     lead: 'Powering growth and discipline —', desc: 'securing sponsors, leading promotions, and managing the budget.',
     people: [hod('Arpit Duggar', 'marketing-arpit-duggar'), hod('Murtaza Alotwala', 'marketing-murtaza-alotwala')] },
