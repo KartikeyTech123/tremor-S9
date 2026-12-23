@@ -8311,7 +8311,7 @@ body.ev-on .bg-fallback {
    ===================================================================== */
 .cm-duo {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 360px));
+  grid-template-columns: repeat(2, minmax(0, 430px));
   justify-content: center;
   column-gap: clamp(28px, 6vw, 90px);
   row-gap: 56px;
@@ -8319,7 +8319,7 @@ body.ev-on .bg-fallback {
 }
 
 .cm-duo.is-solo {
-  grid-template-columns: minmax(0, 380px);
+  grid-template-columns: minmax(0, 450px);
 }
 
 .cm-duo-card {
@@ -9836,7 +9836,7 @@ body:has(.cd) .bnav {
 .cm-vh-card {
   flex: 0 1 calc((100% - 72px) / 4);
   min-width: 0;
-  max-width: 250px;
+  max-width: 300px;
   text-align: center
 }
 
