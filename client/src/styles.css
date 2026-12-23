@@ -9884,7 +9884,8 @@ body:has(.cd) .bnav {
   color: var(--cm-sky)
 }
 
-/* Managers and Members: wide group photos under the Vice Heads, two a row (one on phones), no names */
+/* Managers and Members: group photos under the Vice Heads, no names. Each photo keeps its own
+   shape (they are cropped by hand, so widths differ): one height per row, centred, wrapping. */
 .cm-tg {
   margin-top: 34px;
   padding-top: 34px;
@@ -9892,30 +9893,18 @@ body:has(.cd) .bnav {
 }
 
 .cm-tg-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 22px;
   margin: 0;
   padding: 0;
   list-style: none
 }
 
-/* one photo: in the middle, the width of one column and a half */
-.cm-tg-list.is-solo {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 75%;
-  margin: 0 auto
-}
-
-/* an odd last photo sits in the middle of its row */
-.cm-tg-list:not(.is-solo) > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-  width: calc((100% - 22px) / 2);
-  justify-self: center
-}
-
 .cm-tg-photo {
-  aspect-ratio: 3 / 2;
+  height: clamp(220px, 26vw, 360px);
+  max-width: 100%;
   overflow: hidden;
   border-radius: 12px;
   background: #c9ccd0;
@@ -9924,8 +9913,9 @@ body:has(.cd) .bnav {
 
 .cm-tg-photo img {
   display: block;
-  width: 100%;
+  width: auto;
   height: 100%;
+  max-width: 100%;
   object-fit: cover;
   filter: grayscale(1) contrast(1.08);
   transition: filter .5s ease, transform .7s cubic-bezier(.2, .8, .2, 1)
@@ -9944,16 +9934,20 @@ body:has(.cd) .bnav {
   }
 }
 
+/* phones: one photo a row, full width, its own height */
 @media (max-width: 720px) {
-  .cm-tg-list,
-  .cm-tg-list.is-solo {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: none;
+  .cm-tg-list {
     gap: 16px
   }
 
-  .cm-tg-list:not(.is-solo) > :last-child:nth-child(odd) {
-    width: auto
+  .cm-tg-photo {
+    height: auto;
+    width: 100%
+  }
+
+  .cm-tg-photo img {
+    width: 100%;
+    height: auto
   }
 }
 

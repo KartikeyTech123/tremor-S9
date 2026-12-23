@@ -251,7 +251,7 @@ function TeamGroups({ groups, deptTitle }) {
   return parts.map(([title, list]) => (
     <section className="cm-tg" key={title} aria-label={`${deptTitle}: ${title}`}>
       <h3 className="cm-vh-title">{title}</h3>
-      <ul className={`cm-tg-list${list.length === 1 ? ' is-solo' : ''}`}>
+      <ul className="cm-tg-list">
         {list.map((src, i) => (
           <li className="cm-tg-photo" key={src}>
             <img src={src} alt={`${deptTitle} ${title.toLowerCase()}, group photo ${i + 1}`} width="1600" height="1067" loading="lazy" decoding="async" />
