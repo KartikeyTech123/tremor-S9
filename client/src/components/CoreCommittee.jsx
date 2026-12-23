@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { VHODS, inOrder } from '../vhods.js';
+import { TEAM_GROUPS } from '../teamGroups.js';
 
 // ============================================================================
 // YOUR PEOPLE: edit this block to change names, photos, bios or emails.
@@ -243,6 +244,24 @@ function DuoCard({ m, deptTitle }) {
   );
 }
 
+// The Managers and Members of a department: group photos under the Vice HODs, no names (teamGroups.js)
+function TeamGroups({ groups, deptTitle }) {
+  const parts = [['Managers', groups.managers], ['Members', groups.members]].filter(([, list]) => list.length);
+  if (!parts.length) return null;
+  return parts.map(([title, list]) => (
+    <section className="cm-tg" key={title} aria-label={`${deptTitle}: ${title}`}>
+      <h3 className="cm-vh-title">{title}</h3>
+      <ul className={`cm-tg-list${list.length === 1 ? ' is-solo' : ''}`}>
+        {list.map((src, i) => (
+          <li className="cm-tg-photo" key={src}>
+            <img src={src} alt={`${deptTitle} ${title.toLowerCase()}, group photo ${i + 1}`} width="1600" height="1067" loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
 // The Vice HODs of a department: smaller photos under the HODs. A card shows the name once it is typed, and "Vice Head of Department" until then.
 function ViceHods({ list, names }) {
   return (
@@ -400,6 +419,7 @@ export default function CoreCommittee() {
               </div>
             )}
             {VHODS[dept.id] ? <ViceHods list={inOrder(VHODS[dept.id], vhods.order)} names={vhods.names} /> : !dept.complete && <ComingSoon />}
+            {TEAM_GROUPS[dept.id] && <TeamGroups groups={TEAM_GROUPS[dept.id]} deptTitle={dept.title} />}
           </>
         )}
       </section>
