@@ -35,7 +35,8 @@ export default function App() {
 
   // Lets styles.css style one page differently: body[data-page="about"] { ... }
   useLayoutEffect(() => {
-    document.body.dataset.page = pathname.split('/')[1] || 'home';
+    // the Core Login page is styled as "staff-login" whatever its secret address is
+    document.body.dataset.page = pathname === SITE.staffLoginPath ? 'staff-login' : pathname.split('/')[1] || 'home';
     applySeo(pathname); // this page's title, description, robots and canonical link (lib/seo.js)
   }, [pathname]);
 
@@ -88,7 +89,7 @@ export default function App() {
           <Route path="/college" element={<CollegePortal />} />
 
           {/* Staff: not linked from the menu. Staff use this URL directly. */}
-          <Route path={SITE.staffLoginPath} element={<StaffLogin />} />
+          {SITE.staffLoginPath && <Route path={SITE.staffLoginPath} element={<StaffLogin />} />}
           <Route path="/dashboard" element={<Dashboard />} />
 
           {/* Design preview on your computer only (npm run dev). Not in the live build, not launched. */}

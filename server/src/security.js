@@ -162,8 +162,13 @@ setInterval(() => {
 // STAFF_ALLOWED_IPS optional, comma-separated, e.g. "203.0.113.7, 198.51.100.*". When set, any other
 //                   IP gets "not found" for the staff login page, the dashboard and every staff API,
 //                   so the staff area is invisible from outside. Behind a proxy, also set TRUST_PROXY=1.
-export const STAFF_LOGIN_PATH =
-  '/' + String(process.env.STAFF_LOGIN_PATH || 'staff-login').replace(/^\/+|\/+$/g, '');
+// The address is never in the website's code: the server writes it into the page only for the login page and the
+// dashboard, and only on a trusted device (index.js, "tremor-staff-path"). Letters, digits, - and _ only.
+const wantedPath = '/' + String(process.env.STAFF_LOGIN_PATH || '').replace(/^\/+|\/+$/g, '');
+export const STAFF_LOGIN_PATH = /^\/[A-Za-z0-9_-]{6,64}$/.test(wantedPath) ? wantedPath : '/staff-login';
+if (STAFF_LOGIN_PATH === '/staff-login') {
+  console.warn('STAFF_LOGIN_PATH is not set (or not 6-64 letters, digits, - or _): the Core Login is at /staff-login, which is easy to guess.');
+}
 
 const STAFF_IPS = String(process.env.STAFF_ALLOWED_IPS || '')
   .split(',').map((s) => s.trim()).filter(Boolean);

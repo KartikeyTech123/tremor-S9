@@ -31,8 +31,11 @@ const findById = (id) => one(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, 
 const TICKET_MINUTES = 10;
 
 // Local testing only: STAFF_2FA=off in server/.env skips the Google Authenticator step, but only when
-// NODE_ENV is not production AND the login comes from this same computer. The live site never skips it.
-const SKIP_2FA = !isProd && process.env.STAFF_2FA === 'off';
+// NODE_ENV is not production, the server is not behind a proxy (TRUST_PROXY, as on the live server, where
+// every visitor arrives from nginx on this same computer) AND the login comes from this same computer.
+// The live site never skips it.
+const SKIP_2FA = !isProd && process.env.TRUST_PROXY !== '1' && process.env.STAFF_2FA === 'off';
+if (process.env.STAFF_2FA === 'off' && !SKIP_2FA) console.warn('STAFF_2FA=off ignored: not allowed in production or behind a proxy.');
 const fromThisComputer = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress);
 if (SKIP_2FA) console.warn('Staff two-factor: OFF for logins from this computer (STAFF_2FA=off, not production).');
 const CODE_TRIES = 5;

@@ -13,7 +13,7 @@
 //   login pages stay out.
 import { SITE } from '../config.js';
 
-const PRIVATE = ['/dashboard', SITE.staffLoginPath, '/college', '/signin', '/register'];
+const PRIVATE = ['/dashboard', SITE.staffLoginPath, '/college', '/signin', '/register'].filter(Boolean);
 let loaded = false;
 let lastPath = ''; // one page view per page, even if React runs the effect twice (StrictMode in dev)
 

@@ -20,7 +20,7 @@ export const LIVE_PAGES = [
 ];
 
 // Staff pages stay open but are not in any menu: staff type the address themselves.
-const ALWAYS_OPEN = [SITE.staffLoginPath, '/dashboard', '/thank-you'];
+const ALWAYS_OPEN = [SITE.staffLoginPath, '/dashboard', '/thank-you'].filter(Boolean);
 
 export function isLive(to) {
   const path = String(to || '').split(/[?#]/)[0] || '/';

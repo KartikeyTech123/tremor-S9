@@ -1,4 +1,13 @@
 // ===== SITE SETTINGS: change these to update the whole site =====
+// The Core Login address, as the server wrote it into this page (see staffLoginPath below)
+function staffPath() {
+  const meta = typeof document !== 'undefined' && document.querySelector('meta[name="tremor-staff-path"]');
+  const path = (meta && meta.getAttribute('content')) || '';
+  if (/^\/[A-Za-z0-9_-]{6,64}$/.test(path)) return path;
+  if (import.meta.env.DEV) return '/' + String(import.meta.env.VITE_STAFF_LOGIN_PATH || 'staff-login').replace(/^\/+|\/+$/g, '');
+  return null;
+}
+
 export const SITE = {
   festName: 'TREMOR',
   edition: 'S9',
@@ -17,10 +26,11 @@ export const SITE = {
   eventsPhone: '+91 94288 64245',
   // Sponsorship enquiries (shown on the Contact page when "Sponsors" is selected)
   sponsorPhone: '+91 85912 67554',
-  // Staff login address. It is never linked or listed anywhere. Set a hard-to-guess one in
-  // client/.env (VITE_STAFF_LOGIN_PATH=/your-secret-path) and the same value as STAFF_LOGIN_PATH
-  // in server/.env. Anyone opening the old /staff-login then just sees the 404 page.
-  staffLoginPath: '/' + String(import.meta.env.VITE_STAFF_LOGIN_PATH || 'staff-login').replace(/^\/+|\/+$/g, ''),
+  // Core Login address. It is not in the website's code: the server writes it into the page
+  // (<meta name="tremor-staff-path">) only for the login page and the dashboard on a trusted device,
+  // from STAFF_LOGIN_PATH in server/.env. Everywhere else this is null and the address is unknown.
+  // Local `npm run dev` (no server in front) uses /staff-login or VITE_STAFF_LOGIN_PATH; a built site never does.
+  staffLoginPath: staffPath(),
   // Which pages are open is set in client/src/lib/launch.jsx (LIVE_PAGES)
   // When a visitor closes or leaves the tab, the login cookie is deleted
   logoutOnExit: true,

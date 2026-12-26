@@ -237,7 +237,7 @@ export default function CollegesPanel({ role, readOnly = false }) {
         <div className="glass panel narrow">
           <h3>Signed out</h3>
           <p>{error}</p>
-          <a className="btn primary" href={SITE.staffLoginPath}>Sign in again</a>
+          <a className="btn primary" href={SITE.staffLoginPath || '/'}>Sign in again</a>
         </div>
       );
     }

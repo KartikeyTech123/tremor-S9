@@ -238,6 +238,16 @@ if (fs.existsSync(dist)) {
       return next(err);
     }
     if (PRIVATE_PAGES.includes(page)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    // Login page and dashboard on a trusted device: tell the page the Core Login address. It is in no other
+    // page and not in the website's code, so the address can't be read off the public site.
+    if (STAFF_PAGES.includes(page)) {
+      try {
+        const html = await fs.promises.readFile(indexHtml, 'utf8');
+        return res.status(200).type('html').send(html.replace('</head>', `<meta name="tremor-staff-path" content="${STAFF_LOGIN_PATH}"></head>`));
+      } catch (err) {
+        return next(err);
+      }
+    }
     // Unknown address: real 404 status (so search engines don't index it); React shows the 404 page
     res.status(KNOWN_PAGES.has(page) ? 200 : 404).sendFile(indexHtml);
   });
