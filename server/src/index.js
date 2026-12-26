@@ -19,6 +19,7 @@ import collegeRoutes from './routes/college.js';
 import contingentAdminRoutes from './routes/contingentAdmin.js';
 import { studentPublicRoutes, studentStaffRoutes } from './routes/Students.js';
 import { ipBlocker, loadBlocked } from './ipBlock.js';
+import { photoGuard } from './photoGuard.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -111,6 +112,12 @@ const limiter = (name, windowMin, limit, error, extra = {}) =>
     }
   });
 
+// ---------- Photos and videos: hard to copy (photoGuard.js) ----------
+// Copiers, scripts, a photo opened on its own and other websites get "not found". The limit stops anyone
+// pulling the whole site: far above what a visitor needs (every page with all its photos, many times over).
+app.use(photoGuard);
+app.use(['/images', '/uploads', '/videos', '/tremor-bg'], limiter('files', 10, 3000, 'Too many requests.'));
+
 // ---------- Health check (load balancers, uptime monitors) ----------
 // Own generous limit and not logged, so monitors don't fill the activity log.
 app.get('/api/health', limiter('health', 1, 120, 'Too many requests.'), async (req, res) => {
@@ -169,7 +176,13 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 // ---------- SEO files ----------
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(
-    ['User-agent: *', 'Disallow: /api/', '', `Sitemap: ${siteUrl(req)}/sitemap.xml`, ''].join('\n')
+    [
+      'User-agent: *', 'Disallow: /api/',
+      // photos are not for search engines; the share picture and the icon stay open for link previews
+      'Disallow: /images/', 'Disallow: /uploads/', 'Disallow: /videos/', 'Disallow: /tremor-bg/',
+      'Allow: /images/og-image.jpg', 'Allow: /images/favicon.png',
+      '', `Sitemap: ${siteUrl(req)}/sitemap.xml`, ''
+    ].join('\n')
   );
 });
 

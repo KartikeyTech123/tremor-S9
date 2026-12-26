@@ -10829,3 +10829,11 @@ body:has(.cd) .bnav {
     border-radius: 10px
   }
 }
+
+/* Photos can't be dragged out, and a long press on a phone doesn't offer "Save image" (main.jsx, photoGuard.js) */
+img,
+video {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none
+}
