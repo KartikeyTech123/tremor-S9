@@ -49,6 +49,13 @@ router.get('/members', wrap(async (req, res) => {
   res.json(await many('SELECT id, team, name, role, email, parent_id FROM members ORDER BY sort, id'));
 }));
 
+// Past chairpersons on /archive: { names: { "s2-a": "Full name" } }, only the names changed in the dashboard
+router.get('/past-chairs', wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const rows = await many('SELECT photo, name FROM past_chairs');
+  res.json({ names: Object.fromEntries(rows.map((r) => [r.photo, r.name])) });
+}));
+
 // Vice Heads of Department: names by photo, and the order of the photos (see vhods.js)
 router.get('/vhods', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

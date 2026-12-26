@@ -98,6 +98,12 @@ CREATE TABLE IF NOT EXISTS vhods (
   photo TEXT PRIMARY KEY,
   name TEXT NOT NULL
 );
+-- Names of past chairpersons (CP and co-CP) on /archive, typed in the dashboard. photo = the id in
+-- client/src/pastChairs.js. A photo with no row here shows the name written in that file.
+CREATE TABLE IF NOT EXISTS past_chairs (
+  photo TEXT PRIMARY KEY,
+  name TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS activity_logs (
   id BIGSERIAL PRIMARY KEY,
   ts BIGINT NOT NULL,

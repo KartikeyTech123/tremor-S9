@@ -15,7 +15,7 @@ import bcrypt from 'bcryptjs';
 import { one, exec, STAFF_ROLES } from '../db.js';
 import {
   startSession, endSession, staffFromRequest, revokeStaffSessions, isLocked, recordFailure, clearFailures,
-  signTicket, readTicket
+  signTicket, readTicket, isProd
 } from '../security.js';
 import { checkTotp, newTotpSecret, otpauthUrl, groupSecret, sealSecret, openSecret } from '../staffSecurity.js';
 import { write, alert } from '../tracking.js';
@@ -29,6 +29,12 @@ const findByEmail = (email) => one(`SELECT ${USER_COLUMNS} FROM users WHERE emai
 const findById = (id) => one(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]);
 
 const TICKET_MINUTES = 10;
+
+// Local testing only: STAFF_2FA=off in server/.env skips the Google Authenticator step, but only when
+// NODE_ENV is not production AND the login comes from this same computer. The live site never skips it.
+const SKIP_2FA = !isProd && process.env.STAFF_2FA === 'off';
+const fromThisComputer = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress);
+if (SKIP_2FA) console.warn('Staff two-factor: OFF for logins from this computer (STAFF_2FA=off, not production).');
 const CODE_TRIES = 5;
 // Ticket id -> wrong codes so far (CODE_TRIES = used up, also after a successful sign-in).
 // Kept until the ticket itself has expired, so a used ticket can never work again.
@@ -71,6 +77,13 @@ router.post('/login', wrap(async (req, res) => {
     write({ req, status: 401, event: 'login_failed', target: email });
     if (until) alert('Account locked after 5 wrong passwords', req.ip, email);
     return res.status(401).json({ error: 'Email or password is incorrect.' });
+  }
+
+  if (SKIP_2FA && fromThisComputer(req)) {
+    clearFailures(key);
+    startSession(res, user);
+    write({ req, event: 'login_success', target: `${user.role} (local, two-factor skipped)` });
+    return res.json({ user: publicUser(user) });
   }
 
   // Password right: now the second step. Not signed in yet.

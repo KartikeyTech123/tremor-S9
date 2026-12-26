@@ -55,6 +55,7 @@ export default function StaffLogin() {
       const r = await api('/auth/login', { method: 'POST', body: f });
       setF((x) => ({ ...x, password: '' }));
       setCode('');
+      if (r.user) return enter(r.user); // local testing with two-factor off (server/.env STAFF_2FA=off)
       setStep({ kind: r.step, ticket: r.ticket, secret: r.secret, otpauth: r.otpauth });
     });
   };

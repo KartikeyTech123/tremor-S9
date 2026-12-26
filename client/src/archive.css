@@ -1,294 +1,314 @@
 /* ==========================================================================
    PAST SESSIONS (/archive) · pages/Archive.jsx
    Only this page uses this file, so styles.css does not change.
-   The whole screen is a wall of past-season photos, rows sliding sideways.
-     .ar-wall        fixed layer behind the menu, fills the screen
-     .ar-wall-row    one row; every row slides from right to left, never stopping
-     .ar-wall-tile   one photo: dim, lights up and comes out when pointed at
-     .ar-view        the photo opened big after a click
-   The rows keep moving even when the device asks for less motion (as the Events background does).
+   The moving background (moon, dial, photo ball) is <tremor-bg>, from public/tremor-bg/.
+     .ar-open     the first screen: the heading, with the dial rising just below it
+     .ar-season   one past season: a card at the side, the ball turns to that season
+     .ar-last     season 9, the eclipse, at the end of the page
+   Sections have no background of their own, so the ball can be swiped through them.
    ========================================================================== */
 
-/* the page itself holds no visible content */
 .page-shell.archive {
-  min-height: 100svh;
-  padding: 0
-}
-
-.ar-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
+  max-width: none;
   padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0
+  min-height: 100svh
 }
 
-.ar-wall {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-  background: #02050a
+.ar-open {
+  min-height: 100svh
 }
 
-/* the rows are a little larger than the screen and tilted, so no edge ever shows */
-.ar-wall-rows {
-  position: absolute;
-  inset: -12% -14%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  rotate: -5deg
+.ar-head {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(110px, 15svh, 150px) 24px 0;
+  text-align: center
 }
 
-.ar-wall-row {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  pointer-events: auto
+.ar-head h1 {
+  font-size: clamp(2.8rem, 9vw, 5.2rem);
+  line-height: 1.05
 }
 
-/* the row being pointed at sits above its neighbours, so the photo that comes out is not cut off */
-.ar-wall-row:hover {
-  z-index: 2
+.ar-head .lead {
+  margin-top: 14px
 }
 
-.ar-wall-track {
-  display: flex;
-  gap: 14px;
-  padding-right: 14px; /* keeps the loop seamless: half the track is exactly one copy */
-  width: max-content;
-  height: 100%;
-  animation: ar-slide var(--t, 70s) linear infinite;
-  will-change: transform
+.ar-season {
+  min-height: 126svh;
+  padding: 61svh 16px 12svh
 }
 
-/* every row runs right to left, each at its own speed and from its own starting point */
-.ar-wall-row-0 .ar-wall-track { --t: 24s }
-.ar-wall-row-1 .ar-wall-track { --t: 30s; animation-delay: -11s }
-.ar-wall-row-2 .ar-wall-track { --t: 21s; animation-delay: -16s }
-.ar-wall-row-3 .ar-wall-track { --t: 33s; animation-delay: -4s }
-
-@keyframes ar-slide {
-  from { transform: translateX(0) }
-  to { transform: translateX(-50%) }
+.ar-card {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 22px 24px 24px;
+  border-radius: 22px;
+  background: rgba(3, 9, 18, .82);
+  border: 1px solid rgba(157, 233, 254, .26);
+  text-align: center
 }
 
-.ar-wall-tile {
-  position: relative;
-  flex: none;
-  height: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid rgba(159, 233, 255, .14);
-  background: #06101a;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
-  cursor: zoom-in;
-  /* dim until the cursor finds it */
-  opacity: .18;
-  filter: grayscale(.85) brightness(.7);
-  transform: translateZ(0) scale(.94);
-  transition:
-    opacity .6s cubic-bezier(.22, .9, .3, 1),
-    filter .6s cubic-bezier(.22, .9, .3, 1),
-    transform .7s cubic-bezier(.22, 1.2, .36, 1),
-    box-shadow .6s ease,
-    border-color .5s ease
+.ar-card h2 {
+  font-size: clamp(2rem, 7vw, 2.8rem);
+  line-height: 1.1
 }
 
-/* the photo you point at lights up and comes out of the wall */
-.ar-wall-tile:hover {
-  z-index: 3;
-  opacity: 1;
-  filter: none;
-  transform: translateZ(0) scale(1.14) translateY(-6px);
-  border-color: rgba(159, 233, 255, .8);
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, .7),
-    0 0 0 1px rgba(159, 233, 255, .35),
-    0 0 50px rgba(42, 180, 255, .45)
+.ar-founders {
+  margin-top: 6px;
+  color: #9de9fe;
+  font-style: italic
 }
 
-/* its neighbours in the row step back a little more */
-.ar-wall-row:hover .ar-wall-tile:not(:hover) {
-  opacity: .1
+.ar-year {
+  margin-top: 2px;
+  color: #9de9fe;
+  font-size: 1.05rem;
+  letter-spacing: .12em
 }
 
-.ar-wall-tile:nth-child(3n) { aspect-ratio: 3 / 4 }
-.ar-wall-tile:nth-child(5n) { aspect-ratio: 16 / 9 }
-
-.ar-wall-tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  user-select: none;
-  transition: transform 1.1s cubic-bezier(.22, .9, .3, 1)
+/* ---------- Chairpersons: portraits in a turning ring of light ----------
+   .ar-cps            one season's chairpersons; gets .is-in when it scrolls into view
+   .ar-cp             one person, coming in after the one before (--i)
+   .ar-cp-ring        the round frame: a ring of light turns around the photo
+   .ar-cp-name        the name, rising in under the photo */
+.ar-cps {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(157, 233, 254, .26)
 }
 
-.ar-wall-tile:hover img {
-  transform: scale(1.06)
+.ar-cps-label {
+  margin: 0 0 14px;
+  color: #c9dbe4;
+  font-size: .78rem;
+  letter-spacing: .22em;
+  text-transform: uppercase
 }
 
-/* no photos uploaded yet: plain glowing panels */
-.ar-wall-tile.is-blank {
-  cursor: default;
-  background:
-    radial-gradient(circle at 30% 20%, rgba(42, 180, 255, .28), transparent 60%),
-    linear-gradient(160deg, #0a1a2a, #03070b)
-}
-
-/* ======================= the photo opened big ======================= */
-.ar-view {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 5vh 5vw;
-  background: rgba(2, 5, 10, .72);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  cursor: zoom-out;
-  animation: ar-view-in .45s ease both
-}
-
-.ar-view-photo {
+.ar-cps-list {
+  list-style: none;
   margin: 0;
-  max-width: min(1200px, 90vw);
-  max-height: 86vh;
-  border-radius: 18px;
-  overflow: hidden;
-  border: 1px solid rgba(159, 233, 255, .45);
-  box-shadow: 0 40px 120px rgba(0, 0, 0, .75), 0 0 80px rgba(42, 180, 255, .28);
-  cursor: default;
-  /* grows out of the tile that was clicked (--fx / --fy: that tile's offset from the middle) */
-  animation: ar-photo-in .6s cubic-bezier(.2, .9, .25, 1.05) both
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 26px;
+  justify-content: center
 }
 
-.ar-view-photo img {
-  display: block;
-  max-width: min(1200px, 90vw);
-  max-height: 86vh;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  user-select: none
+.ar-cp {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: clamp(116px, 30vw, 150px);
+  opacity: 0;
+  transform: translateY(26px) scale(.55) rotate(-14deg);
+  filter: blur(10px)
 }
 
-.ar-view-x {
-  position: absolute;
-  top: 22px;
-  right: 22px;
-  width: 48px;
-  height: 48px;
+.is-in .ar-cp {
+  animation: ar-cp-in 1s cubic-bezier(.2, .9, .25, 1.15) calc(var(--i) * .2s + .1s) both
+}
+
+@keyframes ar-cp-in {
+  60% {
+    opacity: 1;
+    filter: blur(0)
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0)
+  }
+}
+
+.ar-cp-ring {
+  position: relative;
   display: grid;
   place-items: center;
-  padding: 0;
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid rgba(159, 233, 255, .4);
-  background: rgba(6, 16, 26, .7);
-  color: #e8f7ff;
-  font-size: 1.7rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform .35s cubic-bezier(.22, 1.2, .36, 1), background .3s ease, border-color .3s ease, box-shadow .3s ease;
-  animation: ar-view-in .5s .15s ease both
+  isolation: isolate;
+  transition: transform .45s cubic-bezier(.2, .9, .25, 1.15), filter .45s
 }
 
-.ar-view-x:hover,
-.ar-view-x:focus-visible {
-  transform: rotate(90deg) scale(1.08);
-  background: rgba(42, 180, 255, .22);
-  border-color: rgba(159, 233, 255, .9);
-  box-shadow: 0 0 26px rgba(42, 180, 255, .45);
-  outline: none
+/* the ring of light, turning all the time */
+.ar-cp-ring::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 18%, #43c5fc 30%, #fff 38%, #9de9fe 46%, transparent 58% 68%, #bbeafe 80%, transparent 92%);
+  animation: ar-cp-turn 4.5s linear infinite;
+  box-shadow: 0 0 26px rgba(67, 197, 252, .35)
 }
 
-/* closing: everything fades and the photo shrinks a little */
-.ar-view.is-closing {
-  animation: ar-view-out .32s ease both
+/* a soft glow that breathes behind it */
+.ar-cp-ring::after {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  z-index: -2;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(67, 197, 252, .30), transparent 68%);
+  animation: ar-cp-breathe 3.2s ease-in-out calc(var(--i) * -1.1s) infinite
 }
 
-.ar-view.is-closing .ar-view-photo {
-  animation: ar-photo-out .32s cubic-bezier(.4, 0, .6, 1) both
+.ar-cp-ring img,
+.ar-cp-initial {
+  position: relative;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #02070f;
+  background: #06101c;
+  transition: transform .6s cubic-bezier(.2, .9, .25, 1)
 }
 
-@keyframes ar-view-in {
-  from { opacity: 0 }
-  to { opacity: 1 }
+.ar-cp-initial {
+  display: grid;
+  place-items: center;
+  font-size: 2.6rem;
+  color: #9de9fe
 }
 
-@keyframes ar-view-out {
-  from { opacity: 1 }
-  to { opacity: 0 }
+/* a flash of light on the photo as it lands */
+.is-in .ar-cp-ring img {
+  animation: ar-cp-flash 1.3s ease-out calc(var(--i) * .2s + .45s) both
 }
 
-@keyframes ar-photo-in {
-  from { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) scale(.22) }
-  60% { opacity: 1 }
-  to { opacity: 1; transform: none }
+@keyframes ar-cp-flash {
+  from {
+    filter: brightness(2.2) saturate(.3) contrast(.8)
+  }
+
+  to {
+    filter: none
+  }
 }
 
-@keyframes ar-photo-out {
-  from { opacity: 1; transform: none }
-  to { opacity: 0; transform: scale(.9) }
+.ar-cp-name {
+  font-size: 1rem;
+  line-height: 1.25;
+  text-align: center;
+  opacity: 0;
+  letter-spacing: .3em;
+  transform: translateY(8px)
 }
 
-/* phones and tablets have no cursor: the photos stay a little brighter there */
-@media (hover: none) {
-  .ar-wall-tile { opacity: .45; filter: grayscale(.4) brightness(.85) }
+.is-in .ar-cp-name {
+  animation: ar-cp-name .9s ease-out calc(var(--i) * .2s + .55s) both
 }
 
-@media (max-width: 640px) {
-  .ar-wall-rows,
-  .ar-wall-track { gap: 10px }
-  .ar-wall-track { padding-right: 10px }
-  .ar-wall-tile { border-radius: 12px }
-  .ar-view-x { top: 14px; right: 14px; width: 42px; height: 42px }
-  .ar-view-photo,
-  .ar-view-photo img { max-width: 94vw; border-radius: 14px }
+@keyframes ar-cp-name {
+  to {
+    opacity: 1;
+    letter-spacing: .02em;
+    transform: none
+  }
 }
 
-/* ======================= animations switched off on the device =======================
-   styles.css stops every animation and transition for people who switch animations off.
-   This page is the moving wall itself, so its rows, the hover light-up and the opened photo
-   are given their timings back here (the Home page photo strip does the same). */
+@keyframes ar-cp-turn {
+  to {
+    transform: rotate(1turn)
+  }
+}
+
+@keyframes ar-cp-breathe {
+  50% {
+    opacity: .35;
+    transform: scale(.9)
+  }
+}
+
+@media (hover: hover) {
+  .ar-cp:hover .ar-cp-ring {
+    transform: translateY(-6px) scale(1.06);
+    filter: drop-shadow(0 10px 24px rgba(67, 197, 252, .45))
+  }
+
+  .ar-cp:hover .ar-cp-ring img {
+    transform: scale(1.06)
+  }
+
+  .ar-cp:hover .ar-cp-ring::before {
+    animation-duration: 1.4s
+  }
+}
+
+/* less motion asked for: everything is simply there, the ring stands still */
 @media (prefers-reduced-motion: reduce) {
-  .ar-wall-track {
-    animation-duration: var(--t, 70s) !important;
-    animation-iteration-count: infinite !important
+
+  .ar-cp,
+  .ar-cp-name {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    letter-spacing: .02em
   }
 
-  .ar-wall-tile {
-    transition-duration: .6s, .6s, .7s, .6s, .5s !important
+  .is-in .ar-cp,
+  .is-in .ar-cp-name,
+  .is-in .ar-cp-ring img,
+  .ar-cp-ring::before,
+  .ar-cp-ring::after {
+    animation: none
+  }
+}
+
+/* Season 9 at the end of the page: the same portraits, centred */
+.ar-last-cps {
+  max-width: 420px;
+  margin: 0 auto 26px
+}
+
+.ar-soon {
+  margin-top: 12px;
+  color: #c9dbe4;
+  opacity: .8
+}
+
+.ar-see {
+  margin-top: 16px;
+  width: 100%;
+  justify-content: center
+}
+
+.ar-last {
+  min-height: 112svh;
+  padding: 60svh 20px 20svh;
+  text-align: center
+}
+
+.ar-last h2 {
+  font-size: clamp(2.3rem, 8vw, 4rem);
+  line-height: 1.1
+}
+
+.ar-last .lead {
+  margin: 12px 0 22px
+}
+
+/* wide screens: the ball sits on the right, the season cards on the left */
+@media (min-aspect-ratio: 9/10) {
+  .ar-season {
+    min-height: 120svh;
+    display: grid;
+    align-items: center;
+    padding: 10svh clamp(20px, 10.5vw, 200px)
   }
 
-  .ar-wall-tile img {
-    transition-duration: 1.1s !important
+  .ar-card {
+    margin: 0;
+    width: min(36vw, 440px);
+    text-align: left
   }
 
-  .ar-view {
-    animation-duration: .45s !important
-  }
-
-  .ar-view-photo {
-    animation-duration: .6s !important
-  }
-
-  .ar-view-x {
-    animation-duration: .5s !important;
-    transition-duration: .35s, .3s, .3s, .3s !important
-  }
-
-  .ar-view.is-closing,
-  .ar-view.is-closing .ar-view-photo {
-    animation-duration: .32s !important
+  .ar-last {
+    padding-top: 67svh
   }
 }

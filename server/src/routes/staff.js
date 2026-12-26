@@ -312,6 +312,24 @@ router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, 
   res.json({ ok: true });
 }));
 
+// Past chairpersons on /archive: { names: { "s2-a": "Full name" } }. An empty name goes back to the name
+// written in client/src/pastChairs.js. The photos themselves are listed in that file.
+const CHAIR_ID = /^s[1-9]-[a-z]$/;
+router.put('/past-chairs', requireRole('cp'), wrap(async (req, res) => {
+  const names = req.body?.names;
+  if (!names || typeof names !== 'object' || Array.isArray(names)) return res.status(400).json({ error: 'Nothing to save.' });
+  const list = Object.entries(names).map(([photo, name]) => [photo, clean(name, 60).replace(/\s+/g, ' ')]);
+  if (!list.length || list.length > 40) return res.status(400).json({ error: 'Nothing to save.' });
+  if (list.some(([photo]) => !CHAIR_ID.test(photo))) return res.status(400).json({ error: 'Unknown photo.' });
+  for (const [photo, name] of list) {
+    if (name) await exec('INSERT INTO past_chairs (photo, name) VALUES ($1, $2) ON CONFLICT (photo) DO UPDATE SET name = EXCLUDED.name', [photo, name]);
+    else await exec('DELETE FROM past_chairs WHERE photo = $1', [photo]);
+  }
+  write({ req, event: 'staff_action', target: `Past chairpersons: ${list.map(([p, n]) => `${p} = ${n || 'reset'}`).join(', ')}`.slice(0, 300) });
+  const rows = await many('SELECT photo, name FROM past_chairs');
+  res.json({ names: Object.fromEntries(rows.map((r) => [r.photo, r.name])) });
+}));
+
 // Vice HODs on /members: { names: { "events-09312": "Full name" }, order: ["events-09363", "events-09312", ...] }.
 // Send either or both. An empty name removes it. The photos themselves are listed in client/src/vhods.js.
 const PHOTO_ID = /^[a-z]{2,20}-[0-9]{1,6}$/;

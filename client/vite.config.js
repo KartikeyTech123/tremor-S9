@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Adds ?v=<fingerprint of the file> to every /images/... and /videos/... address in the built code.
+// Adds ?v=<fingerprint of the file> to every /images/..., /videos/... and /tremor-bg/... address in the built code.
 // Browsers can then keep those files for a year (server/src/siteFiles.js), and a picture that is
 // replaced under the same name still shows straight away, because its fingerprint changes.
 // Only addresses written out in full are changed; ones put together in code keep working as before.
@@ -20,7 +20,7 @@ function versionPublicFiles() {
     }
     return done.get(url);
   };
-  const ADDRESS = /(["'`(])(\/(?:images|videos)\/[^"'`()?#$\\]+\.[a-z0-9]{2,5})(?=["'`)])/gi;
+  const ADDRESS = /(["'`(])(\/(?:images|videos|tremor-bg)\/[^"'`()?#$\\]+\.[a-z0-9]{2,5})(?=["'`)])/gi;
   const apply = (text) => text.replace(ADDRESS, (_, open, url) => open + stamp(url));
   return {
     name: 'version-public-files',

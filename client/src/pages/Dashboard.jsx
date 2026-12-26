@@ -5,10 +5,12 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
+import { SPONSOR_TIERS } from '../sponsorTiers.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
 import StudentRegistrationsPanel from '../components/StudentRegistrationsPanel.jsx';
 import GoogleFormsPanel from '../components/GoogleFormsPanel.jsx';
 import VhodsPanel from '../components/VhodsPanel.jsx';
+import PastChairsPanel from '../components/PastChairsPanel.jsx';
 import SecurityWatchPanel from '../components/SecurityWatchPanel.jsx';
 import NotFound from './NotFound.jsx';
 
@@ -23,6 +25,7 @@ const TABS = [
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'forms', label: 'Google Forms', roles: ['cp', 'pr'] },
   { id: 'vhods', label: 'Vice Heads of Department', roles: ['cp'] },
+  { id: 'pastcps', label: 'Past chairpersons', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'devices', label: 'Trusted devices', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
@@ -571,11 +574,11 @@ function MediaTab({ readOnly }) {
 }
 
 /* ---------------- Sponsors: create, edit, delete (CP and Marketing) ---------------- */
-const SPONSOR_TIERS = ['Title Sponsor', 'Gold Partners', 'Silver Partners', 'Media Partners'];
+// Tiers: Title Sponsor, Education, Media, Entertainment (sponsorTiers.js, shared with the Sponsors page)
 
 function SponsorsTab({ readOnly }) {
   const [rows, setRows] = useState([]);
-  const [f, setF] = useState({ tier: 'Gold Partners', name: '' });
+  const [f, setF] = useState({ tier: SPONSOR_TIERS[0], name: '' });
   const [msg, setMsg] = useState('');
   const load = () => api('/staff/sponsors').then(setRows).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
@@ -615,7 +618,7 @@ function SponsorsTab({ readOnly }) {
           <div className="item row-edit" key={s.id}>
             <select defaultValue={s.tier} aria-label="Tier"
               onChange={(e) => saveItem(`/staff/sponsors/${s.id}`, { tier: e.target.value, name: s.name }, load)}>
-              {SPONSOR_TIERS.map((t) => <option key={t}>{t}</option>)}
+              {(SPONSOR_TIERS.includes(s.tier) ? SPONSOR_TIERS : [s.tier, ...SPONSOR_TIERS]).map((t) => <option key={t}>{t}</option>)}
             </select>
             <input defaultValue={s.name} aria-label="Company name"
               onBlur={(e) => e.target.value !== s.name && saveItem(`/staff/sponsors/${s.id}`, { tier: s.tier, name: e.target.value }, load)} />
@@ -1354,6 +1357,7 @@ export default function Dashboard() {
     students: <StudentRegistrationsPanel readOnly={readOnly} />,
     forms: <GoogleFormsPanel readOnly={readOnly} />,
     vhods: <VhodsPanel />,
+    pastcps: <PastChairsPanel />,
     team: <TeamTab />, devices: <DevicesTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 

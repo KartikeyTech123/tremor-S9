@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tremor page backgrounds</title>
+<meta name="claude:search" content="Live preview of two animated website backgrounds for a college fest. The archive page is a photo mirror ball inside an engraved dial: scroll to turn through eight past seasons, swipe to spin, tap a photo to open the album. The sponsors page is framed by a total solar eclipse. Black, silver and ice blue, built for phones first. The photos, season details and logos are samples.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Syncopate:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f4faff;--soft:#c9dbe4;--ice:#9de9fe;--line:rgba(157,233,254,.26);--glass:rgba(3,9,18,.80);
+  --serif:ui-serif,Georgia,Cambria,"Times New Roman",serif;--wide:Syncopate,Michroma,"Arial Black",sans-serif;--thin:"Cormorant Garamond",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html{background:#00030a}
+body{margin:0;color:var(--ink);font:17px/1.6 var(--serif);overflow-x:clip}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2{font-weight:700;line-height:1.05;text-wrap:balance;background:linear-gradient(90deg,#fff 20%,#bfe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+.page{position:relative;z-index:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+
+<style>
+.switch{position:absolute;z-index:5;left:50%;top:14px;transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:rgba(2,7,15,.86);border:1px solid var(--line)}
+.switch a{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:999px;font:400 11px/1 var(--wide);text-transform:uppercase;letter-spacing:.06em;text-decoration:none;color:var(--soft)}
+.switch a[aria-current]{background:linear-gradient(100deg,#fff,#bbeafe 55%,#43c5fc);color:#03101d;font-weight:700}
+</style>
+<nav class="switch" aria-label="Choose a background">
+  <a href="#archive">Archive</a><a href="#sponsors">Sponsors</a>
+</nav>
+
+<!-- Archive -->
+<style>
+.head{text-align:center;padding:clamp(88px,13svh,132px) 24px 0;max-width:720px;margin:auto}
+.head h1{font-size:clamp(46px,9vw,84px)}
+.head p{margin-top:14px;color:var(--soft);font-size:clamp(17px,2.1vw,20px)}
+.head .note{margin-top:4px;font:italic 500 19px/1.3 var(--thin);color:var(--ice)}
+.open{min-height:100svh}
+.season{min-height:126svh;padding:61svh 16px 12svh}
+.card{max-width:560px;margin:auto;padding:20px 22px 22px;border-radius:22px;background:var(--glass);border:1px solid var(--line)}
+.card h2{font-size:clamp(34px,8vw,46px)}
+.card dl{margin-top:14px;border-top:1px solid var(--line)}
+.card dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.card dt{color:var(--soft)}
+.card dd{text-align:right}
+.see{display:block;width:100%;min-height:50px;margin-top:16px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;background:linear-gradient(100deg,#fff,#bbeafe 52%,#43c5fc);color:#03101d;font:700 12px/1 var(--wide);text-transform:uppercase;letter-spacing:.05em}
+.last{min-height:112svh;padding:60svh 20px 20svh;text-align:center}
+.last h2{font-size:clamp(38px,8vw,64px)}
+.last p{margin-top:12px;color:var(--soft)}
+.go{display:inline-grid;place-items:center;min-height:48px;margin-top:22px;padding:0 24px;border-radius:999px;border:1px solid var(--ice);font:400 12px/1 var(--wide);text-transform:uppercase;letter-spacing:.08em;text-decoration:none;background:rgba(2,7,15,.55)}
+@media (min-aspect-ratio:9/10){
+  .season{min-height:120svh;display:grid;align-items:center;padding:10svh clamp(20px,10.5vw,200px)}
+  .card{margin:0;width:min(36vw,440px)}
+  .last{padding-top:67svh}
+}
+</style>
+<main class="page" id="archive">
+  <header class="open"><div class="head" data-tremor-header>
+    <h1>Archive</h1>
+    <p>Swipe the ball to spin it. Tap a photo to open it.</p>
+    <p class="note">Sample photos for now</p>
+  </div></header>
+  <div id="seasons"></div>
+  <section class="last" data-tremor-season="9">
+    <h2>Season 9: Eclipse</h2>
+    <p>3 to 5 January 2027</p>
+    <a class="go" href="https://hindujatremor.com/events">See the events</a>
+  </section>
+</main>
+
+<!-- Sponsors -->
+<style>
+.top{min-height:100svh;display:grid;grid-template-rows:76svh auto;justify-items:center;text-align:center;padding:0 24px}
+.top h1{align-self:center;font-size:clamp(42px,min(11.6vw,8.4svh),78px);padding:.1em 0}
+.top p{max-width:34ch;color:var(--soft);font-size:clamp(17px,2.1vw,20px)}
+.tier{max-width:1000px;margin:auto;padding:7svh 16px 0;text-align:center}
+.tier h2{font-size:clamp(26px,5vw,38px)}
+.logos{display:grid;gap:14px;margin-top:22px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.logos span{display:grid;place-items:center;border-radius:20px;border:1px solid var(--line);background:var(--glass);aspect-ratio:16/9;color:var(--soft);font-size:16px}
+.logos .big{aspect-ratio:auto;min-height:clamp(150px,24svh,230px);font-size:18px}
+.end{text-align:center;padding:9svh 20px 22svh}
+@media (max-width:600px){.logos{grid-template-columns:repeat(min(var(--n),2),minmax(0,1fr))}.logos.one{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="page" id="sponsors" hidden>
+  <header class="top">
+    <h1 data-tremor-title>Sponsors</h1>
+    <p>The brands that light up Season 9.</p>
+  </header>
+  <section class="tier"><h2>Title sponsor</h2><div class="logos one" style="--n:1"><span class="big">Logo goes here</span></div></section>
+  <section class="tier"><h2>Associate sponsors</h2><div class="logos" style="--n:3"><span>Logo</span><span>Logo</span><span>Logo</span></div></section>
+  <section class="tier"><h2>Partners</h2><div class="logos" style="--n:4"><span>Logo</span><span>Logo</span><span>Logo</span><span>Logo</span><span>Logo</span><span>Logo</span><span>Logo</span><span>Logo</span></div></section>
+  <p class="end"><a class="go" href="https://hindujatremor.com/contact?kind=sponsor">Become a sponsor</a></p>
+</main>
+
+<script src="tremor-bg/tremor-bg.js"></script>
+<script>
+{
+  const count = 24;                                   // photos in each season's folder
+  document.getElementById('seasons').innerHTML = Array.from({ length: 8 }, (_, i) => i + 1).map((n) => `
+    <section class="season" data-tremor-season="${n}" data-tremor-photos="photos/${n}/" data-tremor-count="${count}"><article class="card">
+      <h2>Season ${n}</h2>
+      <dl><div><dt>Year</dt><dd>Add the year</dd></div><div><dt>Theme</dt><dd>Add the theme</dd></div><div><dt>Overall winner</dt><dd>Add the college</dd></div></dl>
+      <button class="see" data-tremor-open="${n}">See all ${count} photos</button>
+    </article></section>`).join('');
+
+  const sky = document.getElementById('sky'), views = ['archive', 'sponsors'];
+  const show = () => {
+    const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'archive';
+    views.forEach((n) => { document.getElementById(n).hidden = n !== v; });
+    document.querySelectorAll('.switch a').forEach((a) => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    scrollTo(0, 0);
+    sky.innerHTML = `<tremor-bg scene="${v}"></tremor-bg>`;
+  };
+  addEventListener('hashchange', show); show();
+}
+</script>
+</body>
+</html>

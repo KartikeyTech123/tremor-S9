@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tremor photo prep</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#00030a;color:#f4faff;font:17px/1.6 ui-serif,Georgia,Cambria,"Times New Roman",serif}
+main{max-width:860px;margin:auto;padding:40px 20px 60px}
+h1{margin:0;font-size:clamp(32px,7vw,48px);line-height:1.1}
+p{margin:10px 0 0;color:#c9dbe4;max-width:62ch}
+label,select,input,button{font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:26px}
+select{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid #2b5264;background:#06101c;color:inherit}
+.pick{display:grid;place-items:center;min-height:150px;margin-top:18px;padding:20px;border-radius:20px;border:1.5px dashed #4a8aa3;background:#040c17;text-align:center;cursor:pointer}
+.pick.over{background:#0a2233}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick:focus-within{outline:2px solid #9de9fe;outline-offset:3px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:20px}
+#grid button{aspect-ratio:1;padding:0;border:0;border-radius:10px;background:#06101c center/cover;cursor:pointer}
+#grid button:hover,#grid button:focus-visible{outline:2px solid #9de9fe}
+#go{min-height:52px;margin-top:24px;padding:0 28px;border:0;border-radius:999px;background:linear-gradient(100deg,#fff,#bbeafe 55%,#43c5fc);color:#03101d;font-weight:700;cursor:pointer}
+#go:disabled{opacity:.4;cursor:default}
+#say{min-height:1.6em;margin-top:16px;color:#9de9fe}
+code{color:#9de9fe}
+</style>
+</head>
+<body>
+<main>
+  <h1>Photo prep</h1>
+  <p>Pick one season's photos. You get a ready folder with phone-friendly sizes and the picture sheet for the ball. Nothing is uploaded: it all happens on this computer.</p>
+  <div class="row"><label for="season">Season</label><select id="season"><option>1<option>2<option>3<option>4<option>5<option>6<option>7<option>8</select></div>
+  <label class="pick" id="pick"><span id="ask">Choose photos, or drop them here</span><input id="files" type="file" accept="image/*" multiple></label>
+  <p id="hint" hidden>Click a photo to leave it out.</p>
+  <div id="grid"></div>
+  <button id="go" disabled>Make the folder</button>
+  <p id="say" role="status"></p>
+</main>
+<script>
+{
+  const $ = (id) => document.getElementById(id), LONG = 1600, CELL = 256;
+  let shots = [];
+
+  const show = () => {
+    $('grid').textContent = ''; $('hint').hidden = !shots.length; $('go').disabled = !shots.length;
+    shots.forEach((s, i) => { const b = document.createElement('button'); b.style.backgroundImage = `url(${s.url})`; b.setAttribute('aria-label', `Leave out photo ${i + 1}`); b.onclick = () => { shots.splice(i, 1); show(); }; $('grid').append(b); });
+    $('ask').textContent = shots.length ? `${shots.length} photos chosen. Add more, or make the folder.` : 'Choose photos, or drop them here';
+  };
+  const add = (list) => {
+    [...list].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).forEach((f) => shots.push({ file: f, url: URL.createObjectURL(f) }));
+    $('say').textContent = ''; show();
+  };
+  $('files').onchange = (e) => { add(e.target.files); e.target.value = ''; };
+  for (const t of ['dragover', 'dragleave', 'drop']) $('pick').addEventListener(t, (e) => { e.preventDefault(); $('pick').classList.toggle('over', t === 'dragover'); if (t === 'drop') add(e.dataTransfer.files); });
+
+  const jpeg = (canvas, q) => new Promise((r) => canvas.toBlob(async (b) => r(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', q));
+  const table = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc = (d) => { let c = ~0; for (const b of d) c = table[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  function zip(files) {                                 // a plain zip: photos are already compressed
+    const out = [], list = []; let at = 0; const text = new TextEncoder();
+    for (const [name, data] of files) {
+      const n = text.encode(name), h = new DataView(new ArrayBuffer(30)), sum = crc(data);
+      [[0, 0x04034b50, 4], [4, 20, 2], [12, 0x5B9A, 2], [14, sum, 4], [18, data.length, 4], [22, data.length, 4], [26, n.length, 2]].forEach(([o, v, s]) => (s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true)));
+      const d = new DataView(new ArrayBuffer(46)); [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [14, 0x5B9A, 2], [16, sum, 4], [20, data.length, 4], [24, data.length, 4], [28, n.length, 2], [42, at, 4]].forEach(([o, v, s]) => (s === 4 ? d.setUint32(o, v, true) : d.setUint16(o, v, true)));
+      out.push(h, n, data); list.push(d, n); at += 30 + n.length + data.length;
+    }
+    const size = list.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, at, 4]].forEach(([o, v, s]) => (s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true)));
+    return new Blob([...out, ...list, e], { type: 'application/zip' });
+  }
+
+  $('go').onclick = async () => {
+    $('go').disabled = true; const n = $('season').value, files = [], bad = [], sheet = document.createElement('canvas'), good = [];
+    sheet.width = CELL * 8; sheet.height = CELL * Math.ceil(shots.length / 8); const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
+    for (const s of shots) {
+      $('say').textContent = `Working on photo ${good.length + bad.length + 1} of ${shots.length}`;
+      try {
+        const p = await createImageBitmap(s.file), k = Math.min(1, LONG / Math.max(p.width, p.height)), c = document.createElement('canvas'); c.width = Math.round(p.width * k); c.height = Math.round(p.height * k);
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(p, 0, 0, c.width, c.height);
+        const i = good.length, m = Math.min(c.width, c.height); g.drawImage(c, (c.width - m) / 2, (c.height - m) * .35, m, m, i % 8 * CELL, Math.floor(i / 8) * CELL, CELL, CELL);
+        files.push([`${n}/${String(i + 1).padStart(2, '0')}.jpg`, await jpeg(c, .82)]); good.push(s); p.close();
+      } catch (e) { bad.push(s.file.name); }
+    }
+    if (good.length) {
+      const cut = document.createElement('canvas'); cut.width = sheet.width; cut.height = CELL * Math.ceil(good.length / 8); cut.getContext('2d').drawImage(sheet, 0, 0);
+      files.unshift([`${n}/sheet.jpg`, await jpeg(cut, .8)]);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = `season-${n}-photos.zip`; a.click();
+      $('say').innerHTML = `Done. Unzip it so the photos sit at <code>public/photos/${n}/01.jpg</code>, then set <code>data-tremor-count="${good.length}"</code> on the Season ${n} section.`;
+    } else $('say').textContent = '';
+    if (bad.length) $('say').append(` These could not be read, so save them as JPG first: ${bad.join(', ')}.`);
+    $('go').disabled = false;
+  };
+}
+</script>
+</body>
+</html>

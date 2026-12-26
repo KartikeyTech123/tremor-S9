@@ -885,7 +885,57 @@ label {
 
 /* ---------- About: timeline ---------- */
 
+/* ---------- Archive and Sponsors: the moving background (components/TremorBackground.jsx) ---------- */
+/* .page-inner makes its own layer, so the background goes to the bottom of it, behind the page */
+.page-inner>tremor-bg {
+  z-index: -1
+}
+
 /* ---------- Sponsors ---------- */
+/* first screen: the title sits in front of the eclipse (the background finds it by data-tremor-title) */
+.sp-top {
+  min-height: calc(100svh - 130px);
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  text-align: center;
+  padding-bottom: 8svh
+}
+
+.sp-top h1 {
+  align-self: center;
+  font-size: clamp(2.6rem, min(11.6vw, 8.4svh), 4.9rem);
+  padding: .1em 0
+}
+
+.sp-top .lead {
+  margin: 0 0 22px
+}
+
+.sp-tier {
+  text-align: center
+}
+
+.sp-tier .logos {
+  margin-top: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 280px));
+  justify-content: center
+}
+
+.sp-title .logos {
+  grid-template-columns: minmax(0, 640px);
+  justify-content: center
+}
+
+.sp-title .logo {
+  height: clamp(150px, 24svh, 230px);
+  font-size: .85rem
+}
+
+.logo.is-empty {
+  opacity: .6
+}
+
 .logos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -10090,6 +10140,19 @@ body:has(.cd) .bnav {
   height: 96px;
   object-fit: cover;
   border-radius: 8px
+}
+
+/* Past chairpersons tab (PastChairsPanel.jsx): a person with no photo yet */
+.pc-nophoto {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, .25);
+  font-size: .75rem;
+  opacity: .7
 }
 
 .vh-field {
