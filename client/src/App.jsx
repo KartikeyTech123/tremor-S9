@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import BackgroundVideo from './components/BackgroundVideo.jsx';
 import IntroGate from './components/IntroGate.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -26,6 +26,7 @@ const CollegePortal = lazy(() => import('./pages/CollegePortal.jsx'));
 const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const Terms = lazy(() => import('./pages/Terms.jsx'));
 const ThankYou = lazy(() => import('./pages/ThankYou.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 // CollegesPanel (the staff Colleges tab) is NOT a route. It is shown inside Dashboard.jsx.
 
@@ -93,7 +94,8 @@ export default function App() {
           {/* Design preview on your computer only (npm run dev). Not in the live build, not launched. */}
           {import.meta.env.DEV && <Route path="/preview/events" element={<Events />} />}
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* Any other address, and /404 (where the server sends untrusted browsers away from the staff pages) */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
       </Suspense>
