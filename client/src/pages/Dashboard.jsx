@@ -24,6 +24,7 @@ const TABS = [
   { id: 'forms', label: 'Google Forms', roles: ['cp', 'pr'] },
   { id: 'vhods', label: 'Vice Heads of Department', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
+  { id: 'devices', label: 'Trusted devices', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
   { id: 'resets', label: 'Password resets', roles: ['cp'] },
@@ -675,7 +676,9 @@ function TeamTab() {
           <div className="item dash-login" key={r.id}>
             <span className="dash-member-fixed">Chairperson (CP)</span>
             <span>{r.name}</span><span>{r.email}</span>
-            <span className="muted small">Set in the server settings</span>
+            <span className="muted small">
+              Set in the server settings · Two-factor {r.totp_enabled ? 'on' : 'not set up yet'}
+            </span>
           </div>
         )
         : <TeamRow key={r.id} row={r} reload={load} />))}
@@ -697,6 +700,158 @@ function TeamRow({ row, reload }) {
         <button className="btn" onClick={() => { if (pw) save({ password: pw }); setPw(''); }}>Set password</button>
         <button className="btn" onClick={() => removeItem(`/staff/accounts/${row.id}`, `Delete the login for ${row.name}?`, reload)}>Delete</button>
       </div>
+      <div className="row">
+        <span className="muted small">Two-factor: {row.totp_enabled ? 'on' : 'not set up yet (asked at the next sign-in)'}</span>
+        {row.totp_enabled && <button className="btn" onClick={reset2fa}>Reset two-factor</button>}
+      </div>
+    </div>
+  );
+
+  async function reset2fa() {
+    if (!window.confirm(`Reset two-factor for ${row.name}?\n\nUse this when they lose or change their phone. They are signed out now and set up Google Authenticator again at their next sign-in.`)) return;
+    try {
+      await api(`/staff/accounts/${row.id}/reset-2fa`, { method: 'POST' });
+      reload();
+    } catch (e) {
+      window.alert(e.message);
+    }
+  }
+}
+
+/* ---------------- Trusted devices (CP): browsers that may open the Core login and the dashboard ---------------- */
+// Server side: server/src/staffSecurity.js. A link works once, for 15 minutes; opening it trusts that browser.
+const browserName = (ua) => {
+  const s = String(ua || '');
+  const os = /iPhone|iPad/.test(s) ? 'iPhone / iPad' : /Android/.test(s) ? 'Android' : /Windows/.test(s) ? 'Windows'
+    : /Mac OS X/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '';
+  const br = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Chrome\//.test(s) ? 'Chrome'
+    : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : '';
+  return [br, os].filter(Boolean).join(' on ') || 'Unknown browser';
+};
+
+function DevicesTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [label, setLabel] = useState('');
+  const [made, setMade] = useState(null); // { label, url, expiresAt }
+  const [copied, setCopied] = useState(false);
+  const load = () => api('/staff/devices').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+
+  const makeLink = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('/staff/devices/links', { method: 'POST', body: { label } });
+      setMade({ label, ...r });
+      setCopied(false);
+      setLabel('');
+      load();
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(made.url);
+      setCopied(true);
+    } catch {
+      /* the link is on screen */
+    }
+  };
+  const remove = async (dev) => {
+    const mine = d.current === dev.id;
+    const warn = mine
+      ? `Remove THIS browser (${dev.label})?\n\nYou will lose access to the dashboard here straight away.`
+      : `Remove "${dev.label}"?\n\nThat browser can no longer open the Core login or the dashboard, even if someone is signed in there now.`;
+    if (!window.confirm(warn)) return;
+    try {
+      await api(`/staff/devices/${dev.id}`, { method: 'DELETE' });
+      if (mine) window.location.assign('/');
+      else load();
+    } catch (x) {
+      window.alert(x.message);
+    }
+  };
+  const cancel = async (l) => {
+    try {
+      await api(`/staff/devices/links/${l.id}`, { method: 'DELETE' });
+      load();
+    } catch (x) {
+      window.alert(x.message);
+    }
+  };
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading trusted devices…</p>;
+  return (
+    <div className="logs">
+      {err && <p className="error">{err}</p>}
+      <p className="muted">
+        {d.devices.length
+          ? <>Only these browsers can open the Core login and the dashboard. Every other browser gets &ldquo;404 Not Found&rdquo;, even with the right password.</>
+          : <>The lock is <b>off</b>: no browser is trusted yet, so any browser can open the Core login. Make a link below and open it on your own device first; the lock turns on then.</>}
+      </p>
+
+      <h3 className="sub">Add a device</h3>
+      <form className="search" onSubmit={makeLink}>
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Name of the device, e.g. Riya's phone" maxLength={80} required aria-label="Name of the device" />
+        <button className="btn primary">Make a link</button>
+      </form>
+      {made && (
+        <div className="item">
+          <p>
+            Link for <b>{made.label}</b>. Open it on that device within {d.linkMinutes} minutes (until {when(made.expiresAt)}). It works once.
+            Send it privately, never in a group.
+          </p>
+          <p><code style={{ wordBreak: 'break-all' }}>{made.url}</code></p>
+          <button type="button" className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+        </div>
+      )}
+
+      <h3 className="sub">Trusted devices ({d.devices.length})</h3>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Device</th><th>Browser</th><th>Added</th><th>Last used</th><th>Last IP</th><th /></tr></thead>
+          <tbody>
+            {d.devices.map((dev) => (
+              <tr key={dev.id}>
+                <td><b>{dev.label}</b>{d.current === dev.id && <span className="muted"> (this browser)</span>}</td>
+                <td>{browserName(dev.user_agent)}</td>
+                <td>{when(dev.created_at)}{dev.added_by ? ` · by ${dev.added_by}` : ' · on the server'}</td>
+                <td>{dev.last_seen ? when(dev.last_seen) : '–'}</td>
+                <td>{dev.last_ip || '–'}</td>
+                <td><button type="button" className="btn" onClick={() => remove(dev)} disabled={d.devices.length === 1} title={d.devices.length === 1 ? 'The last device cannot be removed. Add another first.' : ''}>Remove</button></td>
+              </tr>
+            ))}
+            {d.devices.length === 0 && <tr><td colSpan={6} className="muted">No trusted devices yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {d.links.length > 0 && (
+        <>
+          <h3 className="sub">Links not opened yet</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>For</th><th>Made</th><th>Works until</th><th /></tr></thead>
+              <tbody>
+                {d.links.map((l) => (
+                  <tr key={l.id}>
+                    <td>{l.label}</td>
+                    <td>{when(l.created_at)}{l.added_by ? ` · by ${l.added_by}` : ''}</td>
+                    <td>{when(l.expires_at)}</td>
+                    <td><button type="button" className="btn" onClick={() => cancel(l)}>Cancel</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      <p className="muted small">
+        Locked out of every device? On the server, in the server folder, run
+        {' '}<code>node src/scripts/newDeviceLink.js &quot;My laptop&quot;</code> and open the link it prints.
+      </p>
     </div>
   );
 }
@@ -1199,7 +1354,7 @@ export default function Dashboard() {
     students: <StudentRegistrationsPanel readOnly={readOnly} />,
     forms: <GoogleFormsPanel readOnly={readOnly} />,
     vhods: <VhodsPanel />,
-    team: <TeamTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
+    team: <TeamTab />, devices: <DevicesTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   return (

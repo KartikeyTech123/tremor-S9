@@ -7,6 +7,23 @@ const SECRET = process.env.JWT_SECRET || (isProd ? null : 'dev-only-secret-chang
 if (!SECRET) throw new Error('JWT_SECRET must be set in production');
 if (isProd && SECRET.length < 32) throw new Error('JWT_SECRET must be at least 32 characters in production');
 
+/** A fixed 32-byte key for one purpose, made from JWT_SECRET (staffSecurity.js: two-factor secrets). */
+export const deriveKey = (purpose) => crypto.createHash('sha256').update(`${purpose}|${SECRET}`).digest();
+
+/** Short-lived signed note between the password step and the code step of the staff login. */
+export function signTicket(payload, minutes) {
+  return jwt.sign({ ...payload, purpose: 'staff-2fa' }, SECRET, { expiresIn: `${minutes}m`, algorithm: 'HS256' });
+}
+export function readTicket(token) {
+  if (typeof token !== 'string' || token.length > 2048) return null;
+  try {
+    const t = jwt.verify(token, SECRET, { algorithms: ['HS256'] });
+    return t.purpose === 'staff-2fa' ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 export const SESSION_COOKIE = 'tremor_session';
 export const CSRF_COOKIE = 'tremor_csrf';
 export const VISITOR_COOKIE = 'tremor_vid';
@@ -159,8 +176,4 @@ export function staffIpAllowed(req) {
   return STAFF_IPS.some((rule) => (rule.endsWith('*') ? ip.startsWith(rule.slice(0, -1)) : ip === rule));
 }
 
-/** For /api/auth and /api/staff: unlisted IPs get the same 404 as an address that doesn't exist. */
-export function staffGate(req, res, next) {
-  if (staffIpAllowed(req)) return next();
-  return res.status(404).json({ error: 'Not found' });
-}
+// The staff gate (IP list + trusted devices) is staffGate in staffSecurity.js.

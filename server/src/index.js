@@ -9,8 +9,9 @@ import path from 'node:path';
 import { migrate, seed, pool } from './db.js';
 import { applyEventsVersion, seedFestEvents } from './festEvents.js';
 import { siteFiles } from './siteFiles.js';
-import { visitorMiddleware, requestLogger, alert } from './tracking.js';
-import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffGate, staffIpAllowed } from './security.js';
+import { visitorMiddleware, requestLogger, alert, write } from './tracking.js';
+import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffIpAllowed } from './security.js';
+import { staffGate, staffAreaAllowed, redeemDeviceLink } from './staffSecurity.js';
 import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import staffRoutes from './routes/staff.js';
@@ -151,7 +152,8 @@ app.get('/api/csrf', (req, res) => {
 
 app.use('/api', csrfCheck);
 
-// Staff sign-in and every staff API: invisible (404) to IPs outside STAFF_ALLOWED_IPS
+// Staff sign-in and every staff API: invisible (404) outside STAFF_ALLOWED_IPS and, once a device is
+// trusted, to every browser that is not a trusted device (staffSecurity.js)
 app.use(['/api/auth', '/api/staff'], staffGate);
 
 app.use('/api/auth', authRoutes);                          // staff sign-in
@@ -187,17 +189,41 @@ app.get('/sitemap.xml', (req, res) => {
 // Only public media is served (ID documents live in server/private and are never served here)
 app.use('/uploads', express.static(path.resolve('uploads'), { dotfiles: 'deny', index: false, maxAge: '7d' }));
 
+// ---------- One-time link that makes this browser a trusted staff device (staffSecurity.js) ----------
+// Works once, for 15 minutes. A wrong or used link looks like any address that doesn't exist.
+app.get('/device/:token', limiter('device-link', 15, 20, 'Too many requests.'), async (req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    const label = staffIpAllowed(req) ? await redeemDeviceLink(req, res, req.params.token) : null;
+    if (!label) {
+      write({ req, status: 404, event: 'device_link_refused' });
+      return res.redirect(302, '/404');
+    }
+    write({ req, event: 'device_trusted', target: label });
+    alert('New trusted staff device added', req.ip, label);
+    return res.redirect(302, STAFF_LOGIN_PATH);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // ---------- The website ----------
 const dist = path.resolve('../client/dist');
 if (fs.existsSync(dist)) {
   const indexHtml = path.join(dist, 'index.html');
   // Pictures, videos and built files: compressed and cached (siteFiles.js). index.html is never cached.
   app.use(siteFiles(dist));
-  app.get('*', (req, res) => {
+  app.get('*', async (req, res, next) => {
     const page = req.path.replace(/\/+$/, '') || '/';
     res.setHeader('Cache-Control', 'no-cache');
-    // Staff page from an unlisted IP: send them to an address that doesn't exist (the normal 404 page)
-    if (STAFF_PAGES.includes(page) && !staffIpAllowed(req)) return res.redirect(302, '/404');
+    // Staff page from an unlisted IP or an untrusted browser: send them to an address that doesn't exist
+    try {
+      if (STAFF_PAGES.includes(page) && !(await staffAreaAllowed(req))) return res.redirect(302, '/404');
+    } catch (err) {
+      return next(err);
+    }
     if (PRIVATE_PAGES.includes(page)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     // Unknown address: real 404 status (so search engines don't index it); React shows the 404 page
     res.status(KNOWN_PAGES.has(page) ? 200 : 404).sendFile(indexHtml);

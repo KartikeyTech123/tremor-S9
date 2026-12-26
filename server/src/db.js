@@ -306,6 +306,40 @@ CREATE TABLE IF NOT EXISTS password_resets (
 CREATE INDEX IF NOT EXISTS password_resets_email_idx ON password_resets (lower(email), created_at DESC);
 CREATE INDEX IF NOT EXISTS password_resets_created_idx ON password_resets (created_at DESC);
 
+-- Staff two-factor (Google Authenticator, staffSecurity.js). Secrets are stored encrypted.
+-- totp_pending = a secret being set up, not confirmed yet. totp_last_step stops a code being used twice.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
+
+-- Browsers allowed to open the Core login and the dashboard (staffSecurity.js). Only a hash of each
+-- browser's cookie is kept. While at least one device is active, every other browser gets 404.
+CREATE TABLE IF NOT EXISTS trusted_devices (
+  id SERIAL PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  last_seen TIMESTAMPTZ,
+  last_ip TEXT,
+  user_agent TEXT,
+  revoked_at TIMESTAMPTZ
+);
+-- One-time links that make a browser trusted: 15 minutes, used once. Made in the dashboard (Trusted
+-- devices tab) or on the server (src/scripts/newDeviceLink.js). Only a hash of the link is kept.
+CREATE TABLE IF NOT EXISTS device_links (
+  id SERIAL PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  cancelled_at TIMESTAMPTZ,
+  device_id INTEGER REFERENCES trusted_devices(id) ON DELETE SET NULL
+);
+
 -- IP addresses the CP blocked in the dashboard (Blocked IPs tab). See ipBlock.js.
 CREATE TABLE IF NOT EXISTS blocked_ips (
   ip TEXT PRIMARY KEY,

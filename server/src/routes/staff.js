@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { one, many, exec, DEPARTMENTS, LEVELS } from '../db.js';
-import { requireRole } from '../security.js';
+import { requireRole, revokeStaffSessions } from '../security.js';
+import { listDevices, createDeviceLink, LINK_MINUTES } from '../staffSecurity.js';
 import { write } from '../tracking.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../contingentShared.js';
@@ -247,7 +248,7 @@ router.post('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) =
 // ---------- Team logins (CP creates an HOD login for a department) ----------
 router.get('/accounts', requireRole('cp'), wrap(async (req, res) => {
   res.json(await many(
-    `SELECT id, name, email, role, level FROM users WHERE role <> 'student'
+    `SELECT id, name, email, role, level, totp_enabled FROM users WHERE role <> 'student'
       ORDER BY role = 'cp' DESC, role, array_position($1::text[], level), name`,
     [LEVELS]
   ));
@@ -414,6 +415,53 @@ router.put('/accounts/:id', requireRole('cp'), wrap(async (req, res) => {
   );
   if (!r.rowCount) return res.status(404).json({ error: 'Team login not found' });
   write({ req, event: 'staff_action', target: `team login ${req.params.id} updated` });
+  res.json({ ok: true });
+}));
+
+// Lost phone: turn two-factor off for a team login. They set it up again at their next sign-in, and
+// every open session of theirs ends. The CP's own is reset on the server: src/scripts/resetStaff2fa.js
+router.post('/accounts/:id/reset-2fa', requireRole('cp'), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const r = await exec(
+    `UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled = false, totp_last_step = 0
+      WHERE id = $1 AND role <> 'cp' AND role <> 'student'`,
+    [id]
+  );
+  if (!r.rowCount) return res.status(404).json({ error: 'Team login not found' });
+  await revokeStaffSessions(id);
+  write({ req, event: 'staff_action', target: `team login ${id}: two-factor reset` });
+  res.json({ ok: true });
+}));
+
+// ---------- Trusted devices (CP only): browsers that may open the Core login and the dashboard ----------
+router.get('/devices', requireRole('cp'), wrap(async (req, res) => {
+  res.json({ ...(await listDevices()), current: req.deviceId || null, linkMinutes: LINK_MINUTES });
+}));
+
+router.post('/devices/links', requireRole('cp'), wrap(async (req, res) => {
+  const label = clean(req.body?.label, 80);
+  if (label.length < 2) return res.status(400).json({ error: 'Give the device a name, for example "Riya\'s phone".' });
+  const link = await createDeviceLink(label, req.user.sub);
+  const site = (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  write({ req, event: 'staff_action', target: `device link made: ${label}` });
+  res.json({ url: `${site}/device/${link.token}`, expiresAt: link.expiresAt });
+}));
+
+router.delete('/devices/links/:id', requireRole('cp'), wrap(async (req, res) => {
+  const r = await exec('UPDATE device_links SET cancelled_at = now() WHERE id = $1 AND used_at IS NULL AND cancelled_at IS NULL', [Number(req.params.id)]);
+  if (!r.rowCount) return res.status(404).json({ error: 'That link is already used, cancelled or gone.' });
+  write({ req, event: 'staff_action', target: `device link ${req.params.id} cancelled` });
+  res.json({ ok: true });
+}));
+
+// Never the last one: with no device left the lock would switch itself off
+router.delete('/devices/:id', requireRole('cp'), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const left = await one('SELECT count(*)::int AS n FROM trusted_devices WHERE revoked_at IS NULL AND id <> $1', [id]);
+  if (!left.n) return res.status(409).json({ error: 'This is the last trusted device. Add another device first, then remove this one.' });
+  const r = await one('UPDATE trusted_devices SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL RETURNING label', [id]);
+  if (!r) return res.status(404).json({ error: 'Device not found.' });
+  write({ req, event: 'staff_action', target: `trusted device removed: ${r.label}` });
   res.json({ ok: true });
 }));
 

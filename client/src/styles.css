@@ -5486,6 +5486,51 @@ body[data-page="dashboard"] .bg-fallback {
   background: #01030f url('/images/staff-bg.webp') center / cover no-repeat
 }
 
+/* Core login, step 2: two-factor code (and the first-time setup key) */
+.staff-2fa-title {
+  margin: 0;
+  font-size: 1.15rem
+}
+
+.staff-2fa-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 12px;
+  font-size: .92rem;
+  line-height: 1.5
+}
+
+.staff-2fa-steps li > span {
+  display: block;
+  margin-top: 6px
+}
+
+.staff-2fa-key {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .18);
+  font: 600 1rem/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: .08em;
+  word-break: break-all;
+  user-select: all
+}
+
+.staff-2fa-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.staff-2fa-code {
+  font: 600 1.4rem/1 ui-monospace, Consolas, monospace;
+  letter-spacing: .35em;
+  text-align: center
+}
+
 /* =====================================================================
    SIGN IN (/signin): background video (videos/contact.mp4)
    The video is dimmed and the veil darkened so the form stays easy to read.
