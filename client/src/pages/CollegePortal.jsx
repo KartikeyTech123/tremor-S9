@@ -21,7 +21,7 @@ import PortalShell, { Eclipse, Icon } from '../components/PortalShell.jsx';
 
 const EMPTY = { full_name: '', phone: '', email: '', department: '', year: '', age: '' };
 const NO_FILES = { aadhaar: null, college_id: null };
-const MAX_FILE_MB = 5;
+const MAX_FILE_MB = 2; // must match MAX_MB in server/src/studentDocs.js
 const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const DOC_LABEL = { aadhaar: 'Aadhaar card', college_id: 'College ID card' };
 const RECENT = 10; // students listed at first; "Show all" or a search shows the rest

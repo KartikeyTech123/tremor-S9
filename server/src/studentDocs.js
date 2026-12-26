@@ -5,7 +5,7 @@
 //   - they are saved in server/private/student-docs, which is never served as a public folder;
 //   - each file gets a random name; the database only keeps that name;
 //   - only JPG, PNG and PDF are accepted, checked by the real file signature,
-//     max 5 MB each;
+//     max 2 MB each;
 //   - they can only be opened through a signed-in route: the student's own CL / ACL,
 //     or the CP / PR HOD. Every view is written to the activity log.
 
@@ -24,7 +24,7 @@ export const DOC_KINDS = {
   college_id: { column: 'college_id_file', label: 'College ID card' }
 };
 
-const MAX_MB = 5;            // CL / ACL portal (docUpload)
+const MAX_MB = 2;            // CL / ACL portal (docUpload); also MAX_FILE_MB in client/src/pages/CollegePortal.jsx
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf' };
 const TYPE = { '.jpg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
 const NAME_RE = /^[a-f0-9]{48}\.(jpg|png|pdf)$/;
@@ -58,7 +58,7 @@ function makeDocUpload(maxMb) {
     removeUploaded(req);
     if (err instanceof multer.MulterError) {
       return next(httpError(400, err.code === 'LIMIT_FILE_SIZE'
-        ? `Each file must be under ${maxMb} MB.`
+        ? `Each file must be ${maxMb} MB or smaller.`
         : 'Attach one Aadhaar card file and one college ID card file.'));
     }
     next(err);
