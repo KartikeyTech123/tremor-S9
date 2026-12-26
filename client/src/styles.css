@@ -10837,3 +10837,268 @@ video {
   -webkit-touch-callout: none;
   user-select: none
 }
+
+/* ==========================================================================
+   STAFF DASHBOARD (/dashboard) · pages/Dashboard.jsx  — classes start with "dx-"
+     .dx-top     slim header: greeting, title, who is signed in and today's date
+     .dx-rail    the tabs in groups down the left; the open tab is marked by the horse
+     .dx-main    the open tab: its group, its name, then the panel
+   On phones the rail becomes one row of tabs that scrolls sideways.
+   ========================================================================== */
+.page-shell.dx {
+  --horse-img: url('/images/horse.webp');
+  max-width: 1360px
+}
+
+/* wide screens: start right of the site menu fixed at the bottom left (.bnav), so the two never touch */
+@media (min-width: 901px) {
+  .page-shell.dx {
+    padding-left: max(5vw, calc(175px - max(0px, (100vw - 1360px) / 2)))
+  }
+}
+
+.dx-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 40px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line)
+}
+
+.dx-hi {
+  margin: 0;
+  color: var(--crystal);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.25rem
+}
+
+.dx-title {
+  margin: 2px 0 0;
+  font-family: var(--head);
+  font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: var(--chrome);
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent
+}
+
+.dx-meta {
+  display: flex;
+  gap: 28px;
+  margin: 0
+}
+
+.dx-meta dt {
+  color: var(--muted);
+  font-size: .68rem;
+  letter-spacing: .16em;
+  text-transform: uppercase
+}
+
+.dx-meta dd {
+  margin: 4px 0 0;
+  color: var(--mist);
+  font-size: .95rem
+}
+
+.dx-body {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 36px;
+  margin-top: 28px;
+  align-items: start
+}
+
+/* ---------- the rail ---------- */
+.dx-rail {
+  position: sticky;
+  top: 110px;
+  display: grid;
+  gap: 22px;
+  counter-reset: dx-group
+}
+
+.dx-group {
+  display: grid;
+  gap: 2px;
+  counter-increment: dx-group
+}
+
+.dx-group-name {
+  margin: 0 0 6px;
+  padding-left: 34px;
+  color: var(--muted);
+  font-family: var(--head);
+  font-size: .55rem;
+  letter-spacing: .22em;
+  text-transform: uppercase
+}
+
+/* the group's number, 01 02 03 ... */
+.dx-group-name::before {
+  content: counter(dx-group, decimal-leading-zero);
+  margin-right: 10px;
+  color: var(--crystal-2)
+}
+
+.dx-tab {
+  position: relative;
+  padding: 9px 12px 9px 34px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--mist);
+  opacity: .72;
+  font: inherit;
+  font-size: .92rem;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity .25s, background .25s, color .25s
+}
+
+/* the horse runs in beside the open tab (the same horse as the site menu) */
+.dx-tab::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  background: var(--horse-img) center / contain no-repeat;
+  opacity: 0;
+  transform: translate(-8px, -50%);
+  transition: opacity .3s, transform .45s var(--ease)
+}
+
+.dx-tab:hover {
+  opacity: 1;
+  background: rgba(159, 233, 255, .05)
+}
+
+.dx-tab:focus-visible {
+  outline: 2px solid var(--crystal);
+  outline-offset: 1px
+}
+
+.dx-tab.on {
+  opacity: 1;
+  color: var(--white);
+  background: linear-gradient(90deg, rgba(42, 180, 255, .16), rgba(42, 180, 255, 0));
+  box-shadow: inset 2px 0 0 var(--crystal)
+}
+
+.dx-tab.on::before,
+.dx-tab:hover::before {
+  opacity: 1;
+  transform: translate(0, -50%)
+}
+
+.dx-tab:hover:not(.on)::before {
+  opacity: .45
+}
+
+/* ---------- the open tab ---------- */
+.dx-main-head {
+  margin-bottom: 16px
+}
+
+.dx-crumb {
+  margin: 0;
+  color: var(--crystal-2);
+  font-family: var(--head);
+  font-size: .55rem;
+  letter-spacing: .22em;
+  text-transform: uppercase
+}
+
+.dx-main-title {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 600;
+  color: var(--white)
+}
+
+.dx .dash-ro-note {
+  margin: 0 0 16px
+}
+
+.dx-panel {
+  margin-top: 0;
+  animation: dx-in .45s var(--ease) both
+}
+
+@keyframes dx-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px)
+  }
+}
+
+.dx-foot {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: .8rem
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dx-panel {
+    animation: none
+  }
+
+  .dx-tab::before {
+    transition: none
+  }
+}
+
+/* ---------- phones and narrow windows: tabs in one row that scrolls sideways ---------- */
+@media (max-width: 900px) {
+  .dx-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px
+  }
+
+  .dx-rail {
+    position: static;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin
+  }
+
+  .dx-group {
+    display: flex;
+    gap: 6px;
+    align-items: center
+  }
+
+  .dx-group-name {
+    display: none
+  }
+
+  .dx-tab {
+    flex: none;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: .85rem
+  }
+
+  .dx-tab::before {
+    display: none
+  }
+
+  .dx-tab.on {
+    box-shadow: none;
+    border-color: var(--crystal);
+    background: rgba(42, 180, 255, .16)
+  }
+}

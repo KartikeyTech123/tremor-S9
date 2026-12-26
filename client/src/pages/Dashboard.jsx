@@ -36,6 +36,15 @@ const TABS = [
   { id: 'logs', label: 'Activity & security', roles: ['cp'] }
 ];
 
+// The side rail of the dashboard: tabs in groups (a tab not listed here would not show, so keep both lists in step)
+const TAB_GROUPS = [
+  { name: 'Work', ids: ['queries', 'events', 'media', 'sponsors'] },
+  { name: 'Colleges', ids: ['colleges', 'students', 'forms'] },
+  { name: 'Website', ids: ['vhods', 'pastcps'] },
+  { name: 'Insights', ids: ['today', 'emails', 'resets'] },
+  { name: 'Security', ids: ['team', 'devices', 'watch', 'ips', 'logs'] }
+];
+
 // Names for the "Role" column of the activity log (older entries use the old role names)
 const ROLE_NAME = {
   cp: 'Chairperson (CP)', events: 'Events team', marketing: 'Marketing team', finance: 'Finance team',
@@ -1361,26 +1370,52 @@ export default function Dashboard() {
     team: <TeamTab />, devices: <DevicesTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
+  const groups = TAB_GROUPS.map((g) => ({ ...g, tabs: allowed.filter((t) => g.ids.includes(t.id)) })).filter((g) => g.tabs.length);
+  const open = allowed.find((t) => t.id === current);
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <PageShell className="dashboard">
-      <section className="page-hero">
-        <p className="eyebrow">{staffTitle(user)}</p>
-        <h1 className="chrome-text">Dashboard</h1>
-        <p className="lead">Hi {user.name || staffTitle(user)}, what do you want to work on today? Every change you make here is logged.</p>
-      </section>
-      <div className="subnav wrap">
-        {allowed.map((t) => (
-          <button key={t.id} className={current === t.id ? 'on' : ''} onClick={() => setTab(t.id)} data-track={`dash:${t.id}`}>
-            {t.label}
-          </button>
-        ))}
+    <PageShell className="dashboard dx">
+      <header className="dx-top">
+        <div>
+          <p className="dx-hi">Hi {user.name || staffTitle(user)}</p>
+          <h1 className="dx-title">Dashboard</h1>
+        </div>
+        <dl className="dx-meta">
+          <div><dt>Signed in as</dt><dd>{staffTitle(user)}</dd></div>
+          <div><dt>Today</dt><dd>{today}</dd></div>
+        </dl>
+      </header>
+
+      <div className="dx-body">
+        <nav className="dx-rail" aria-label="Dashboard sections">
+          {groups.map((g) => (
+            <div className="dx-group" key={g.name}>
+              <p className="dx-group-name">{g.name}</p>
+              {g.tabs.map((t) => (
+                <button key={t.id} type="button" className={`dx-tab${current === t.id ? ' on' : ''}`}
+                  aria-current={current === t.id ? 'page' : undefined} onClick={() => setTab(t.id)} data-track={`dash:${t.id}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <section className="dx-main" aria-label={open?.label}>
+          <div className="dx-main-head">
+            <p className="dx-crumb">{groups.find((g) => g.ids.includes(current))?.name}</p>
+            <h2 className="dx-main-title">{open?.label}</h2>
+          </div>
+          {readOnly && (
+            <p className="dash-ro-note" role="note">
+              You&rsquo;re signed in as a <b>Member</b>: you can view everything here, but only your Head of Department or Manager can make changes.
+            </p>
+          )}
+          <div className="glass panel dx-panel" key={current}>{views[current]}</div>
+          <p className="dx-foot">Every change you make here is logged.</p>
+        </section>
       </div>
-      {readOnly && (
-        <p className="dash-ro-note" role="note">
-          You&rsquo;re signed in as a <b>Member</b>: you can view everything here, but only your Head of Department or Manager can make changes.
-        </p>
-      )}
-      <div className="glass panel">{views[current]}</div>
     </PageShell>
   );
 }
