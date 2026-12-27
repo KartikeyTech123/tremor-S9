@@ -112,7 +112,8 @@ export default function Archive() {
       })}
 
       <section className="ar-last" data-tremor-season="9">
-        <h2 className="chrome-text">Season 9{themeOf(9, themes) ? `: ${themeOf(9, themes)}` : ''}</h2>
+        <h2 className="chrome-text">Season 9</h2>
+        {themeOf(9, themes) && <p className="ar-theme">{themeOf(9, themes)}</p>}
         <p className="lead">3 to 5 January 2027</p>
         <div className="ar-last-cps"><Chairs season={9} saved={saved} /></div>
         <Link className="btn primary" to="/events" data-track="archive:events">See the events</Link>
