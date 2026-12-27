@@ -29,7 +29,8 @@
   font-size: clamp(3.6rem, 13vw, 8rem);
   font-weight: 900;
   line-height: 1;
-  letter-spacing: .01em;
+  text-transform: uppercase;
+  letter-spacing: .04em;
   -webkit-text-stroke: .02em currentColor;
   filter: drop-shadow(0 0 28px rgba(67, 197, 252, .35))
 }
