@@ -1,5 +1,6 @@
 // client/src/pastChairs.js
-// Each season's year and its chairpersons (CP and co-CP), shown on /archive (pages/Archive.jsx).
+// Each season's year, theme and its chairpersons (CP and co-CP), shown on /archive (pages/Archive.jsx).
+// Themes are typed in the dashboard (same tab); a theme written here shows until one is typed there.
 // From the "Season-wise chairpersons" poster. Names can be corrected in the dashboard, tab "Past chairpersons"
 // (components/PastChairsPanel.jsx); a name saved there replaces the one written here.
 //
@@ -23,9 +24,11 @@ export const PAST_CHAIRS = {
   6: { year: '2024', people: [p('s6-a', 'Manan Khandelwal', '/images/past-cps/s6-a.webp'), p('s6-b', 'Simran Bhayani', '/images/past-cps/s6-b.webp')] },
   7: { year: '2025', people: [p('s7-a', 'Ashwin', '/images/past-cps/s7-a.webp')] },
   8: { year: '2026', people: [p('s8-a', 'Gayatri Swain', '/images/past-cps/s8-a.webp')] },
-  9: { year: '2027', people: [p('s9-a', 'Neel Dave', '/images/past-cps/s9-a.webp'), p('s9-b', 'Adidev Singh', '/images/past-cps/s9-b.webp')] }
+  9: { year: '2027', theme: 'Eclipse', people: [p('s9-a', 'Neel Dave', '/images/past-cps/s9-a.webp'), p('s9-b', 'Adidev Singh', '/images/past-cps/s9-b.webp')] }
 };
 
 export const chairLabel = (people) => (people.length > 1 ? 'Chairpersons' : 'Chairperson');
+/** A season's theme: the one typed in the dashboard, else the one written above (only Season 9 so far) */
+export const themeOf = (season, saved = {}) => saved[season] || PAST_CHAIRS[season]?.theme || '';
 /** The name to show: the one saved in the dashboard, else the one written above */
 export const nameOf = (person, saved = {}) => saved[person.id] || person.name;

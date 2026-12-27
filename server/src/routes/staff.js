@@ -236,14 +236,6 @@ router.put('/members/:id', requireRole('cp'), wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-router.post('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) => {
-  const tier = clean(req.body.tier, 60);
-  const name = clean(req.body.name, 100);
-  if (!tier || !name) return res.status(400).json({ error: 'Tier and name are required.' });
-  await exec('INSERT INTO sponsors (tier, name, sort) VALUES ($1,$2,$3)', [tier, name, 99]);
-  write({ req, event: 'staff_action', target: `sponsor added: ${name}` });
-  res.json({ ok: true });
-}));
 
 // ---------- Team logins (CP creates an HOD login for a department) ----------
 router.get('/accounts', requireRole('cp'), wrap(async (req, res) => {
@@ -290,25 +282,92 @@ router.delete('/events/:id', requireRole(...EVENT_EDITORS), wrap(async (req, res
   res.json({ ok: true });
 }));
 
-// Sponsors: read, update, delete
+// ---------- Sponsors: add, read, change, delete (CP and Marketing) ----------
+// Each sponsor: tier, name, an optional logo and a position (smaller first on the Sponsors page).
+// Logos: JPG, PNG or WEBP up to 2 MB, checked by their real contents and saved under a random name in
+// uploads/sponsors. No SVG: an SVG file can carry script.
+const sponsorDir = path.resolve('uploads/sponsors');
+fs.mkdirSync(sponsorDir, { recursive: true });
+const LOGO_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const LOGO_MB = 2;
+const logoUpload = multer({
+  storage: multer.diskStorage({
+    destination: sponsorDir,
+    filename: (_req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + LOGO_EXT[file.mimetype])
+  }),
+  limits: { fileSize: LOGO_MB * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => cb(null, Boolean(LOGO_EXT[file.mimetype]))
+});
+// Runs the upload, then the handler with req.logoUrl set when a good logo came with the request
+const withLogo = (handler) => (req, res, next) => {
+  logoUpload.single('logo')(req, res, (err) => {
+    if (err) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `Logos must be ${LOGO_MB} MB or smaller.` : 'Upload failed.' });
+    }
+    if (req.file && !mediaMagicOk(req.file.path, req.file.mimetype)) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: 'That logo is not a real JPG, PNG or WEBP.' });
+    }
+    req.logoUrl = req.file ? `/uploads/sponsors/${req.file.filename}` : null;
+    Promise.resolve(handler(req, res)).catch((e) => {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      next(e);
+    });
+  });
+};
+const dropLogo = (url) => {
+  if (!url) return;
+  const file = path.resolve('uploads', String(url).replace(/^\/uploads\//, ''));
+  if (file.startsWith(sponsorDir + path.sep)) fs.unlink(file, () => {});
+};
+const sponsorFields = (body) => ({
+  tier: clean(body.tier, 60),
+  name: clean(body.name, 100),
+  sort: Number.isSafeInteger(Number(body.sort)) && body.sort !== '' && body.sort != null ? Math.max(0, Math.min(999, Number(body.sort))) : null
+});
+
 router.get('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) => {
-  res.json(await many('SELECT id, tier, name, sort FROM sponsors ORDER BY sort, id'));
+  res.json(await many('SELECT id, tier, name, sort, logo_url FROM sponsors ORDER BY sort, id'));
 }));
 
-router.put('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, res) => {
-  const tier = clean(req.body.tier, 60);
-  const name = clean(req.body.name, 100);
-  if (!tier || !name) return res.status(400).json({ error: 'Tier and name are required.' });
-  const r = await exec('UPDATE sponsors SET tier = $1, name = $2 WHERE id = $3', [tier, name, Number(req.params.id)]);
-  if (!r.rowCount) return res.status(404).json({ error: 'Sponsor not found' });
-  write({ req, event: 'staff_action', target: `sponsor ${req.params.id} updated` });
+router.post('/sponsors', requireRole('cp', 'marketing'), withLogo(async (req, res) => {
+  const { tier, name, sort } = sponsorFields(req.body);
+  if (!tier || !name) {
+    dropLogo(req.logoUrl);
+    return res.status(400).json({ error: 'Tier and name are required.' });
+  }
+  await exec('INSERT INTO sponsors (tier, name, sort, logo_url) VALUES ($1,$2,$3,$4)', [tier, name, sort ?? 99, req.logoUrl]);
+  write({ req, event: 'staff_action', target: `sponsor added: ${name}${req.logoUrl ? ' (with logo)' : ''}` });
+  res.json({ ok: true });
+}));
+
+// Change tier, name, position; a new logo replaces the old one; remove_logo=1 takes the logo away
+router.put('/sponsors/:id', requireRole('cp', 'marketing'), withLogo(async (req, res) => {
+  const { tier, name, sort } = sponsorFields(req.body);
+  const row = await one('SELECT logo_url FROM sponsors WHERE id = $1', [Number(req.params.id)]);
+  if (!row) {
+    dropLogo(req.logoUrl);
+    return res.status(404).json({ error: 'Sponsor not found' });
+  }
+  if (!tier || !name) {
+    dropLogo(req.logoUrl);
+    return res.status(400).json({ error: 'Tier and name are required.' });
+  }
+  const removing = req.body.remove_logo === '1' || req.body.remove_logo === true;
+  const logo = req.logoUrl || (removing ? null : row.logo_url);
+  await exec('UPDATE sponsors SET tier = $1, name = $2, sort = COALESCE($3, sort), logo_url = $4 WHERE id = $5',
+    [tier, name, sort, logo, Number(req.params.id)]);
+  if (row.logo_url && row.logo_url !== logo) dropLogo(row.logo_url);
+  write({ req, event: 'staff_action', target: `sponsor ${req.params.id} updated: ${name}${req.logoUrl ? ', new logo' : removing ? ', logo removed' : ''}` });
   res.json({ ok: true });
 }));
 
 router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, res) => {
-  const r = await exec('DELETE FROM sponsors WHERE id = $1', [Number(req.params.id)]);
-  if (!r.rowCount) return res.status(404).json({ error: 'Sponsor not found' });
-  write({ req, event: 'staff_action', target: `sponsor ${req.params.id} deleted` });
+  const row = await one('DELETE FROM sponsors WHERE id = $1 RETURNING name, logo_url', [Number(req.params.id)]);
+  if (!row) return res.status(404).json({ error: 'Sponsor not found' });
+  dropLogo(row.logo_url);
+  write({ req, event: 'staff_action', target: `sponsor deleted: ${row.name}` });
   res.json({ ok: true });
 }));
 
@@ -316,18 +375,29 @@ router.delete('/sponsors/:id', requireRole('cp', 'marketing'), wrap(async (req, 
 // written in client/src/pastChairs.js. The photos themselves are listed in that file.
 const CHAIR_ID = /^s[1-9]-[a-z]$/;
 router.put('/past-chairs', requireRole('cp'), wrap(async (req, res) => {
-  const names = req.body?.names;
-  if (!names || typeof names !== 'object' || Array.isArray(names)) return res.status(400).json({ error: 'Nothing to save.' });
+  const names = req.body?.names || {};
+  const themes = req.body?.themes || {};
+  if ([names, themes].some((x) => typeof x !== 'object' || Array.isArray(x))) return res.status(400).json({ error: 'Nothing to save.' });
   const list = Object.entries(names).map(([photo, name]) => [photo, clean(name, 60).replace(/\s+/g, ' ')]);
-  if (!list.length || list.length > 40) return res.status(400).json({ error: 'Nothing to save.' });
+  const themeList = Object.entries(themes).map(([season, theme]) => [Number(season), clean(theme, 80).replace(/\s+/g, ' ')]);
+  if ((!list.length && !themeList.length) || list.length > 40 || themeList.length > 20) return res.status(400).json({ error: 'Nothing to save.' });
+  if (themeList.some(([n]) => !Number.isInteger(n) || n < 1 || n > 20)) return res.status(400).json({ error: 'Unknown season.' });
+  for (const [season, theme] of themeList) {
+    if (theme) await exec('INSERT INTO season_themes (season, theme) VALUES ($1, $2) ON CONFLICT (season) DO UPDATE SET theme = EXCLUDED.theme', [season, theme]);
+    else await exec('DELETE FROM season_themes WHERE season = $1', [season]);
+  }
   if (list.some(([photo]) => !CHAIR_ID.test(photo))) return res.status(400).json({ error: 'Unknown photo.' });
   for (const [photo, name] of list) {
     if (name) await exec('INSERT INTO past_chairs (photo, name) VALUES ($1, $2) ON CONFLICT (photo) DO UPDATE SET name = EXCLUDED.name', [photo, name]);
     else await exec('DELETE FROM past_chairs WHERE photo = $1', [photo]);
   }
-  write({ req, event: 'staff_action', target: `Past chairpersons: ${list.map(([p, n]) => `${p} = ${n || 'reset'}`).join(', ')}`.slice(0, 300) });
-  const rows = await many('SELECT photo, name FROM past_chairs');
-  res.json({ names: Object.fromEntries(rows.map((r) => [r.photo, r.name])) });
+  const did = [...list.map(([p, n]) => `${p} = ${n || 'reset'}`), ...themeList.map(([n, t]) => `season ${n} theme = ${t || 'removed'}`)];
+  write({ req, event: 'staff_action', target: `Past chairpersons: ${did.join(', ')}`.slice(0, 300) });
+  const [rows, saved] = await Promise.all([many('SELECT photo, name FROM past_chairs'), many('SELECT season, theme FROM season_themes')]);
+  res.json({
+    names: Object.fromEntries(rows.map((r) => [r.photo, r.name])),
+    themes: Object.fromEntries(saved.map((r) => [r.season, r.theme]))
+  });
 }));
 
 // Vice HODs on /members: { names: { "events-09312": "Full name" }, order: ["events-09363", "events-09312", ...] }.

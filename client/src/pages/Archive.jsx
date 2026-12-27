@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell.jsx';
 import TremorBackground from '../components/TremorBackground.jsx';
 import { api } from '../lib/api.js';
-import { FOUNDED, FOUNDERS, PAST_CHAIRS, chairLabel, nameOf } from '../pastChairs.js';
+import { FOUNDED, FOUNDERS, PAST_CHAIRS, chairLabel, nameOf, themeOf } from '../pastChairs.js';
 import '../archive.css';
 
 const PAST_SEASONS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -67,9 +67,10 @@ function Chairs({ season, saved }) {
 export default function Archive() {
   const [items, setItems] = useState([]);
   const [saved, setSaved] = useState({}); // names corrected in the dashboard
+  const [themes, setThemes] = useState({}); // season themes typed in the dashboard
   useEffect(() => {
     api('/media').then(setItems).catch(() => setItems([]));
-    api('/past-chairs').then((d) => setSaved(d.names || {})).catch(() => {});
+    api('/past-chairs').then((d) => { setSaved(d.names || {}); setThemes(d.themes || {}); }).catch(() => {});
   }, []);
   const seasons = useMemo(() => bySeason(items), [items]);
 
@@ -97,7 +98,10 @@ export default function Archive() {
           >
             <article className="ar-card">
               <h2 className="chrome-text">Season {n}</h2>
-              <p className="ar-year">{info.year}</p>
+              {/* the season's theme in place of its year; the year shows until a theme is typed in the dashboard */}
+              {themeOf(n, themes)
+                ? <p className="ar-theme">{themeOf(n, themes)}</p>
+                : <p className="ar-year">{info.year}</p>}
               <Chairs season={n} saved={saved} />
               {photos.length > 0
                 ? <button type="button" className="btn primary ar-see" data-tremor-open={n}>See all {photos.length} photos</button>
@@ -108,7 +112,7 @@ export default function Archive() {
       })}
 
       <section className="ar-last" data-tremor-season="9">
-        <h2 className="chrome-text">Season 9: Eclipse</h2>
+        <h2 className="chrome-text">Season 9{themeOf(9, themes) ? `: ${themeOf(9, themes)}` : ''}</h2>
         <p className="lead">3 to 5 January 2027</p>
         <div className="ar-last-cps"><Chairs season={9} saved={saved} /></div>
         <Link className="btn primary" to="/events" data-track="archive:events">See the events</Link>

@@ -8,13 +8,13 @@ import { SPONSOR_TIERS } from '../sponsorTiers.js';
 
 // Sponsors (/sponsors): an eclipse behind the title, then one section for each sponsor tier.
 // The four tiers always show, in this order; a tier with no sponsor yet says "Coming soon".
-// Sponsors are added from Dashboard -> Sponsors.
+// Sponsors and their logos are added from Dashboard -> Sponsors (components/SponsorsPanel.jsx).
 export default function Sponsors() {
   const [rows, setRows] = useState([]);
   useEffect(() => { api('/sponsors').then(setRows).catch(() => setRows([])); }, []);
 
   const tiers = rows.reduce((acc, r) => {
-    (acc[r.tier] = acc[r.tier] || []).push(r.name);
+    (acc[r.tier] = acc[r.tier] || []).push(r);
     return acc;
   }, {});
   // the four tiers first, then any older tier still used by a sponsor
@@ -30,15 +30,16 @@ export default function Sponsors() {
       </section>
 
       {order.map((tier) => {
-        const names = tiers[tier] || [];
+        const list = tiers[tier] || [];
         return (
           <section className={`block sp-tier${tier === 'Title Sponsor' ? ' sp-title' : ''}`} key={tier}>
             <h2 className="section-title chrome-text">{tier}</h2>
             <div className="logos">
-              {names.length === 0 && <TiltCard className="logo is-empty"><span>Coming soon</span></TiltCard>}
-              {names.map((n) => (
-                <TiltCard key={n} className="logo">
-                  <span>{n}</span>
+              {list.length === 0 && <TiltCard className="logo is-empty"><span>Coming soon</span></TiltCard>}
+              {list.map((sp) => (
+                <TiltCard key={`${sp.name}:${sp.logo_url || ''}`} className={`logo${sp.logo_url ? ' has-img' : ''}`}>
+                  {sp.logo_url && <img className="logo-img" src={sp.logo_url} alt="" loading="lazy" decoding="async" draggable="false" />}
+                  <span>{sp.name}</span>
                 </TiltCard>
               ))}
             </div>

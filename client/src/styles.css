@@ -936,6 +936,132 @@ label {
   opacity: .6
 }
 
+/* a sponsor with a logo: the logo on a soft light panel, the name under it */
+.logo.has-img {
+  height: auto;
+  min-height: 150px;
+  gap: 12px;
+  padding: 18px 16px 14px
+}
+
+.logo.has-img .logo-img {
+  display: block;
+  width: 100%;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .35))
+}
+
+.sp-title .logo.has-img .logo-img {
+  height: clamp(110px, 17svh, 170px)
+}
+
+/* ---------- Dashboard, Sponsors tab (components/SponsorsPanel.jsx) ---------- */
+.sp-panel .sp-add-title,
+.sp-panel .sp-tier-name {
+  margin: 0 0 12px;
+  font-size: 1.05rem
+}
+
+.sp-panel .sp-tier-name {
+  margin-top: 18px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line)
+}
+
+.sp-add-grid,
+.sp-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start
+}
+
+.sp-row {
+  margin-bottom: 10px
+}
+
+.sp-row.is-changed {
+  border-color: var(--crystal)
+}
+
+.sp-logo-box {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 84px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(rgba(255, 255, 255, .06) 0 25%, transparent 0 50%) 0 0 / 16px 16px
+}
+
+.sp-logo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain
+}
+
+.sp-logo-none {
+  font-size: 1.8rem;
+  color: var(--muted)
+}
+
+.sp-row-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0
+}
+
+.sp-row-grid {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(160px, 2fr) 90px;
+  gap: 10px
+}
+
+.sp-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px
+}
+
+.sp-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer
+}
+
+.sp-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer
+}
+
+.sp-file:focus-within {
+  outline: 2px solid var(--crystal);
+  outline-offset: 2px
+}
+
+.sp-delete {
+  margin-left: auto;
+  border-color: rgba(255, 120, 120, .5)
+}
+
+@media (max-width: 640px) {
+
+  .sp-add-grid,
+  .sp-row {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .sp-row-grid {
+    grid-template-columns: minmax(0, 1fr)
+  }
+}
+
 .logos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -10140,6 +10266,14 @@ body:has(.cd) .bnav {
   height: 96px;
   object-fit: cover;
   border-radius: 8px
+}
+
+/* Past chairpersons tab (PastChairsPanel.jsx): the season's theme box */
+.pc-theme {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+  margin: 0 0 12px
 }
 
 /* Past chairpersons tab (PastChairsPanel.jsx): a person with no photo yet */

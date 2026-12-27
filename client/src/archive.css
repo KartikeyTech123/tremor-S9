@@ -26,8 +26,12 @@
 }
 
 .ar-head h1 {
-  font-size: clamp(2.8rem, 9vw, 5.2rem);
-  line-height: 1.05
+  font-size: clamp(3.6rem, 13vw, 8rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: .01em;
+  -webkit-text-stroke: .02em currentColor;
+  filter: drop-shadow(0 0 28px rgba(67, 197, 252, .35))
 }
 
 .ar-head .lead {
@@ -52,6 +56,16 @@
 .ar-card h2 {
   font-size: clamp(2rem, 7vw, 2.8rem);
   line-height: 1.1
+}
+
+/* the season's theme, where the year was */
+.ar-theme {
+  margin: 4px 0 0;
+  font-family: var(--serif, Georgia, serif);
+  font-style: italic;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  color: #9de9fe
 }
 
 .ar-founders {

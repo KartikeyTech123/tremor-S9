@@ -5,12 +5,12 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
-import { SPONSOR_TIERS } from '../sponsorTiers.js';
 import CollegesPanel from '../components/CollegesPanel.jsx';
 import StudentRegistrationsPanel from '../components/StudentRegistrationsPanel.jsx';
 import GoogleFormsPanel from '../components/GoogleFormsPanel.jsx';
 import VhodsPanel from '../components/VhodsPanel.jsx';
 import PastChairsPanel from '../components/PastChairsPanel.jsx';
+import SponsorsPanel from '../components/SponsorsPanel.jsx';
 import SecurityWatchPanel from '../components/SecurityWatchPanel.jsx';
 import NotFound from './NotFound.jsx';
 
@@ -25,7 +25,7 @@ const TABS = [
   { id: 'students', label: 'Student registrations', roles: ['cp', 'pr'] },
   { id: 'forms', label: 'Google Forms', roles: ['cp', 'pr'] },
   { id: 'vhods', label: 'Vice Heads of Department', roles: ['cp'] },
-  { id: 'pastcps', label: 'Past chairpersons', roles: ['cp'] },
+  { id: 'pastcps', label: 'Past seasons & chairpersons', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
   { id: 'devices', label: 'Trusted devices', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
@@ -582,62 +582,7 @@ function MediaTab({ readOnly }) {
   );
 }
 
-/* ---------------- Sponsors: create, edit, delete (CP and Marketing) ---------------- */
-// Tiers: Title Sponsor, Education, Media, Entertainment (sponsorTiers.js, shared with the Sponsors page)
-
-function SponsorsTab({ readOnly }) {
-  const [rows, setRows] = useState([]);
-  const [f, setF] = useState({ tier: SPONSOR_TIERS[0], name: '' });
-  const [msg, setMsg] = useState('');
-  const load = () => api('/staff/sponsors').then(setRows).catch((e) => setMsg(e.message));
-  useEffect(() => { load(); }, []);
-
-  const add = async (e) => {
-    e.preventDefault();
-    try {
-      await api('/staff/sponsors', { method: 'POST', body: f });
-      setMsg('Sponsor added.');
-      setF({ ...f, name: '' });
-      load();
-    } catch (err) {
-      setMsg(err.message);
-    }
-  };
-
-  return (
-    <div className="list">
-      {!readOnly && (
-        <form className="item form" onSubmit={add}>
-          <div className="grid2">
-            <label>Tier
-              <select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>
-                {SPONSOR_TIERS.map((t) => <option key={t}>{t}</option>)}
-              </select>
-            </label>
-            <label>Company name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          </div>
-          <button className="btn primary">Add sponsor</button>
-          {msg && <p className="status">{msg}</p>}
-        </form>
-      )}
-
-      <ReadOnly on={readOnly}>
-        {rows.length === 0 && <p className="muted">No sponsors yet.</p>}
-        {rows.map((s) => (
-          <div className="item row-edit" key={s.id}>
-            <select defaultValue={s.tier} aria-label="Tier"
-              onChange={(e) => saveItem(`/staff/sponsors/${s.id}`, { tier: e.target.value, name: s.name }, load)}>
-              {(SPONSOR_TIERS.includes(s.tier) ? SPONSOR_TIERS : [s.tier, ...SPONSOR_TIERS]).map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <input defaultValue={s.name} aria-label="Company name"
-              onBlur={(e) => e.target.value !== s.name && saveItem(`/staff/sponsors/${s.id}`, { tier: s.tier, name: e.target.value }, load)} />
-            {!readOnly && <button className="btn" onClick={() => removeItem(`/staff/sponsors/${s.id}`, `Remove ${s.name} from sponsors?`, load)}>Delete</button>}
-          </div>
-        ))}
-      </ReadOnly>
-    </div>
-  );
-}
+/* Sponsors: components/SponsorsPanel.jsx */
 
 /* ---------------- Team logins (CP): a department for each login ---------------- */
 // Every login is that department's HOD: it can view and change its department's tabs.
@@ -1361,7 +1306,7 @@ export default function Dashboard() {
     queries: <QueriesTab isCp={isCp} readOnly={readOnly} />,
     events: <EventsTab readOnly={readOnly} />,
     media: <MediaTab readOnly={readOnly} />,
-    sponsors: <SponsorsTab readOnly={readOnly} />,
+    sponsors: <SponsorsPanel readOnly={readOnly} />,
     colleges: <CollegesPanel role={user.role} readOnly={readOnly} />,
     students: <StudentRegistrationsPanel readOnly={readOnly} />,
     forms: <GoogleFormsPanel readOnly={readOnly} />,

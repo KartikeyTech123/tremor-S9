@@ -42,18 +42,24 @@ router.get('/events', wrap(async (req, res) => {
 }));
 
 router.get('/sponsors', wrap(async (req, res) => {
-  res.json(await many('SELECT tier, name FROM sponsors ORDER BY sort, id'));
+  res.json(await many('SELECT tier, name, logo_url FROM sponsors ORDER BY sort, id'));
 }));
 
 router.get('/members', wrap(async (req, res) => {
   res.json(await many('SELECT id, team, name, role, email, parent_id FROM members ORDER BY sort, id'));
 }));
 
-// Past chairpersons on /archive: { names: { "s2-a": "Full name" } }, only the names changed in the dashboard
+// Past chairpersons and season themes on /archive: { names: { "s2-a": "Full name" }, themes: { "3": "Theme" } }
 router.get('/past-chairs', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const rows = await many('SELECT photo, name FROM past_chairs');
-  res.json({ names: Object.fromEntries(rows.map((r) => [r.photo, r.name])) });
+  const [rows, themes] = await Promise.all([
+    many('SELECT photo, name FROM past_chairs'),
+    many('SELECT season, theme FROM season_themes')
+  ]);
+  res.json({
+    names: Object.fromEntries(rows.map((r) => [r.photo, r.name])),
+    themes: Object.fromEntries(themes.map((r) => [r.season, r.theme]))
+  });
 }));
 
 // Vice Heads of Department: names by photo, and the order of the photos (see vhods.js)

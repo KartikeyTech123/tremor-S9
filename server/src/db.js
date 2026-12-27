@@ -84,6 +84,13 @@ CREATE TABLE IF NOT EXISTS sponsors (
   name TEXT NOT NULL,
   sort INTEGER DEFAULT 0
 );
+-- Sponsor logo: /uploads/sponsors/<random>.png|jpg|webp, added in the dashboard (Sponsors tab)
+ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS logo_url TEXT;
+-- Archive page: each season's theme, typed in the dashboard (Past chairpersons tab)
+CREATE TABLE IF NOT EXISTS season_themes (
+  season INTEGER PRIMARY KEY,
+  theme TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS members (
   id SERIAL PRIMARY KEY,
   team TEXT NOT NULL,
