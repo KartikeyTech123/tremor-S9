@@ -85,20 +85,20 @@ router.post('/login', wrap(async (req, res) => {
   if (SKIP_2FA && fromThisComputer(req)) {
     clearFailures(key);
     startSession(res, user);
-    write({ req, event: 'login_success', target: `${user.role} (local, two-factor skipped)` });
+    write({ req, event: 'login_success', target: `${user.role} (local, two-factor skipped)`, user });
     return res.json({ user: publicUser(user) });
   }
 
   // Password right: now the second step. Not signed in yet.
   const ticket = signTicket({ sub: user.id, ver: Number(user.token_version) || 0, jti: crypto.randomUUID() }, TICKET_MINUTES);
   if (user.totp_enabled && user.totp_secret) {
-    write({ req, event: 'login_password_ok', target: user.role });
+    write({ req, event: 'login_password_ok', target: user.role, user });
     return res.json({ step: 'code', ticket });
   }
   // First time: a new secret to add to Google Authenticator (kept until the first code confirms it)
   const secret = newTotpSecret();
   await exec('UPDATE users SET totp_pending = $1 WHERE id = $2', [sealSecret(secret), user.id]);
-  write({ req, event: 'login_2fa_setup_started', target: user.role });
+  write({ req, event: 'login_2fa_setup_started', target: user.role, user });
   res.json({ step: 'setup', ticket, secret: groupSecret(secret), otpauth: otpauthUrl(secret, user.email) });
 }));
 
@@ -129,7 +129,7 @@ async function secondStep(req, res, setup) {
     const tries = triesOf(t) + 1;
     setTries(t, tries);
     const until = recordFailure(key);
-    write({ req, status: 401, event: 'login_2fa_failed', target: user.email });
+    write({ req, status: 401, event: 'login_2fa_failed', target: user.email, user });
     if (until) alert('Staff login locked after 5 wrong two-factor codes', req.ip, user.email);
     if (tries >= CODE_TRIES) {
       return res.status(401).json({ error: 'Too many wrong codes. Enter your email and password again.' });
@@ -151,7 +151,7 @@ async function secondStep(req, res, setup) {
   setTries(t, CODE_TRIES); // a ticket signs in once
   clearFailures(key);
   startSession(res, user);
-  write({ req, event: 'login_success', target: setup ? `${user.role} (two-factor turned on)` : user.role });
+  write({ req, event: 'login_success', target: setup ? `${user.role} (two-factor turned on)` : user.role, user });
   res.json({ user: publicUser(user) });
 }
 
@@ -172,7 +172,7 @@ router.get('/me', wrap(async (req, res) => {
 router.post('/logout', wrap(async (req, res) => {
   const row = await staffFromRequest(req);
   if (row) await revokeStaffSessions(row.id);
-  write({ req, event: 'logout' });
+  write({ req, event: 'logout', user: row });
   endSession(res);
   res.json({ ok: true });
 }));

@@ -27,8 +27,9 @@ function actor(req) {
 
 // Writes one readable row per action. Passwords, tokens and form contents are never logged.
 // Runs in the background so logging never slows down a visitor's request.
-export function write({ req, status = 200, method, path, event = 'request', target = null }) {
-  const who = actor(req);
+// user: the staff member, when the request itself doesn't carry their session yet (signing in)
+export function write({ req, status = 200, method, path, event = 'request', target = null, user = null }) {
+  const who = user ? { userId: user.id, role: user.role } : actor(req);
   exec(
     `INSERT INTO activity_logs (ts, visitor_id, user_id, role, ip, method, path, status, event, target, user_agent, referrer)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,

@@ -11298,3 +11298,67 @@ video {
 .sponsors .sp-title .logo {
   font-size: 1.3rem
 }
+
+/* =====================================================================
+   DASHBOARD, Staff activity tab (components/StaffActivityPanel.jsx); builds on the Security watch styles
+   ===================================================================== */
+.sa .stat-grid {
+  margin: 4px 0 14px
+}
+
+.sa-on {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 600;
+  color: #05230f;
+  background: #34e08f;
+  vertical-align: 2px
+}
+
+.sa-warn {
+  color: #ffd99a
+}
+
+.sa-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px
+}
+
+.sa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px
+}
+
+.sa-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: .86rem
+}
+
+.sw-chip.sa-ok {
+  border-color: rgba(52, 224, 143, .45);
+  color: #b4f6d6
+}
+
+.sw-chip.sa-info {
+  border-color: rgba(127, 211, 255, .5);
+  color: #bfe8ff
+}
+
+.sw-chip.sa-bad {
+  border-color: rgba(255, 120, 130, .55);
+  background: rgba(255, 85, 96, .1);
+  color: #ffc9cd
+}
+
+.sw-chip.sa-muted {
+  opacity: .7
+}

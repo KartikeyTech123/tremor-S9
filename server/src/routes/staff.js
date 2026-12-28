@@ -8,6 +8,7 @@ import { one, many, exec, DEPARTMENTS, LEVELS } from '../db.js';
 import { requireRole, revokeStaffSessions } from '../security.js';
 import { listDevices, createDeviceLink, LINK_MINUTES } from '../staffSecurity.js';
 import { write } from '../tracking.js';
+import { staffSummary, staffDetail, activityDays } from '../staffActivity.js';
 import { clean, isEmail, strs, mediaMagicOk } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { EMAIL_TYPES, ALERT_EMAIL, mailEnabled, emailTypesOff, setEmailTypeOn } from '../mailer.js';
@@ -745,6 +746,18 @@ router.get('/logs', requireRole('cp'), wrap(async (req, res) => {
      ${where} ORDER BY l.ts DESC LIMIT ${limitRef}`,
     params
   ));
+}));
+
+// ---------- Staff activity (CP only): who signed in, from where, and what they did (staffActivity.js) ----------
+router.get('/staff-activity', requireRole('cp'), wrap(async (req, res) => {
+  res.json(await staffSummary(activityDays(req.query.days)));
+}));
+
+router.get('/staff-activity/:id', requireRole('cp'), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const d = Number.isSafeInteger(id) && id > 0 ? await staffDetail(id, activityDays(req.query.days), req.query.views === '1') : null;
+  if (!d) return res.status(404).json({ error: 'That team login is not there any more.' });
+  res.json(d);
 }));
 
 router.get('/analytics', requireRole('cp'), wrap(async (req, res) => {

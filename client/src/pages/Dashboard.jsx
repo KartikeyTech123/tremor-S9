@@ -12,6 +12,7 @@ import VhodsPanel from '../components/VhodsPanel.jsx';
 import PastChairsPanel from '../components/PastChairsPanel.jsx';
 import SponsorsPanel from '../components/SponsorsPanel.jsx';
 import SecurityWatchPanel from '../components/SecurityWatchPanel.jsx';
+import StaffActivityPanel from '../components/StaffActivityPanel.jsx';
 import NotFound from './NotFound.jsx';
 
 // Who can open which tab: 'cp' and departments. The server checks the same rules on every request.
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'vhods', label: 'Vice Heads of Department', roles: ['cp'] },
   { id: 'pastcps', label: 'Past seasons & chairpersons', roles: ['cp'] },
   { id: 'team', label: 'Team logins', roles: ['cp'] },
+  { id: 'staffact', label: 'Staff activity', roles: ['cp'] },
   { id: 'devices', label: 'Trusted devices', roles: ['cp'] },
   { id: 'today', label: 'Today’s visits', roles: ['cp'] },
   { id: 'emails', label: 'Emails', roles: ['cp'] },
@@ -42,7 +44,7 @@ const TAB_GROUPS = [
   { name: 'Colleges', ids: ['colleges', 'students', 'forms'] },
   { name: 'Website', ids: ['vhods', 'pastcps'] },
   { name: 'Insights', ids: ['today', 'emails', 'resets'] },
-  { name: 'Security', ids: ['team', 'devices', 'watch', 'ips', 'logs'] }
+  { name: 'Security', ids: ['team', 'staffact', 'devices', 'watch', 'ips', 'logs'] }
 ];
 
 // Names for the "Role" column of the activity log (older entries use the old role names)
@@ -1312,7 +1314,7 @@ export default function Dashboard() {
     forms: <GoogleFormsPanel readOnly={readOnly} />,
     vhods: <VhodsPanel />,
     pastcps: <PastChairsPanel />,
-    team: <TeamTab />, devices: <DevicesTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
+    team: <TeamTab />, staffact: <StaffActivityPanel />, devices: <DevicesTab />, today: <TodayTab />, emails: <EmailsTab />, resets: <ResetsTab />, watch: <SecurityWatchPanel />, ips: <IpBlockTab />, logs: <LogsTab />
   };
 
   const groups = TAB_GROUPS.map((g) => ({ ...g, tabs: allowed.filter((t) => g.ids.includes(t.id)) })).filter((g) => g.tabs.length);

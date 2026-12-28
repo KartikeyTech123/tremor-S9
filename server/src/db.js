@@ -131,6 +131,8 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 CREATE INDEX IF NOT EXISTS idx_logs_ts ON activity_logs (ts);
 -- Security watch looks up one IP address at a time
 CREATE INDEX IF NOT EXISTS idx_logs_ip_ts ON activity_logs (ip, ts);
+-- Staff activity (dashboard) looks up one staff member at a time
+CREATE INDEX IF NOT EXISTS idx_logs_user_ts ON activity_logs (user_id, ts) WHERE user_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS security_alerts (
   id SERIAL PRIMARY KEY,
   ts BIGINT NOT NULL,
