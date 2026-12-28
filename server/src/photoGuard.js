@@ -7,7 +7,7 @@
 // Pages of this site load them as usual. Browsers say which of these a request is (Sec-Fetch-* headers);
 // an older browser that doesn't say is let through, so nobody's page breaks.
 // Nothing here can stop a screenshot: anything a browser shows can be saved in the end.
-// The share picture and the site icon stay open, so link previews (WhatsApp, Instagram, Google) keep working.
+// PDFs (the brochure) may open in their own tab. The share picture and the site icon stay open, so link previews (WhatsApp, Instagram, Google) keep working.
 
 const GUARDED = /^\/(images|uploads|videos|tremor-bg)\//;
 const OPEN = new Set(['/images/og-image.jpg', '/images/favicon.png']);
@@ -29,7 +29,8 @@ export function photoGuard(req, res, next) {
   const dest = req.get('sec-fetch-dest'); // image, video, document, empty, ...
 
   const copier = !ua || COPIERS.test(ua);
-  const onItsOwn = dest === 'document' || dest === 'iframe';
+  // a PDF (the brochure) is meant to open in its own tab, so only copiers are turned away from it
+  const onItsOwn = (dest === 'document' || dest === 'iframe') && !/\.pdf$/i.test(req.path);
   const otherSite = site === 'cross-site';
   if (copier || onItsOwn || otherSite) {
     res.setHeader('Cache-Control', 'no-store');

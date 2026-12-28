@@ -59,34 +59,32 @@ export function cleanEmail(value, { required = false } = {}) {
 }
 
 /**
- * Cleans the student details a CL / ACL sends.
- * Full name is required; phone, email, department, year and age are optional.
+ * Cleans the student details a CL / ACL sends. Every field is required:
+ * full name, phone, email, department, year and age.
  */
 export function cleanParticipant(body = {}) {
   const fullName = text(body.full_name, 100);
   if (fullName.length < 2) throw httpError(400, "Enter the student's full name.");
 
-  let phone = text(body.phone, 20).replace(/[\s-]/g, '');
-  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) {
-    throw httpError(400, 'Enter a valid phone number (digits only, optional + at the start).');
+  const phone = text(body.phone, 20).replace(/[\s-]/g, '');
+  if (!phone) throw httpError(400, "Enter the student's phone number.");
+  if (!/^\+?[0-9]{10,15}$/.test(phone)) {
+    throw httpError(400, 'Enter a valid phone number (10 to 15 digits, optional + at the start).');
   }
-  if (!phone) phone = null;
 
-  let age = null;
-  if (body.age !== undefined && body.age !== null && String(body.age).trim() !== '') {
-    age = Number(body.age);
-    if (!Number.isInteger(age) || age < 10 || age > 100) {
-      throw httpError(400, 'Age must be a whole number between 10 and 100.');
-    }
+  const email = cleanEmail(body.email);
+  if (!email) throw httpError(400, "Enter the student's email.");
+
+  const department = text(body.department, 80).toUpperCase();
+  if (!department) throw httpError(400, "Enter the student's department.");
+  const year = text(body.year, 20).toUpperCase();
+  if (!year) throw httpError(400, "Enter the student's year.");
+
+  const age = Number(String(body.age ?? '').trim() || NaN);
+  if (!Number.isInteger(age) || age < 10 || age > 100) {
+    throw httpError(400, "Enter the student's age (a whole number from 10 to 100).");
   }
 
   // Name, department and year are saved in capitals; email and phone exactly as typed
-  return {
-    full_name: fullName.toUpperCase(),
-    phone,
-    email: cleanEmail(body.email),
-    department: text(body.department, 80).toUpperCase() || null,
-    year: text(body.year, 20).toUpperCase() || null,
-    age
-  };
+  return { full_name: fullName.toUpperCase(), phone, email, department, year, age };
 }

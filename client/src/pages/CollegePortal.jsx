@@ -240,6 +240,26 @@ export default function CollegePortal() {
       setError("Enter the student's full name.");
       return;
     }
+    // every detail is required (the server checks the same)
+    const missing = [['phone', 'phone number'], ['email', 'email'], ['department', 'department'], ['year', 'year'], ['age', 'age']]
+      .find(([k]) => !String(form[k] ?? '').trim());
+    if (missing) {
+      setError(`Enter the student's ${missing[1]}.`);
+      return;
+    }
+    if (!/^\+?[0-9]{10,15}$/.test(String(form.phone).replace(/[\s-]/g, ''))) {
+      setError('Enter a valid phone number (10 to 15 digits, optional + at the start).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email).trim())) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    const age = Number(form.age);
+    if (!Number.isInteger(age) || age < 10 || age > 100) {
+      setError("Enter the student's age (a whole number from 10 to 100).");
+      return;
+    }
     if (!editingId) {
       for (const kind of Object.keys(DOC_LABEL)) {
         if (needDocs[kind] !== false && !files[kind]) {
@@ -583,24 +603,24 @@ export default function CollegePortal() {
               <input value={form.full_name} onChange={setField('full_name')} maxLength={100} required />
             </label>
             <label>
-              Phone
-              <input type="tel" inputMode="tel" value={form.phone} onChange={setField('phone')} maxLength={20} />
+              Phone *
+              <input type="tel" inputMode="tel" value={form.phone} onChange={setField('phone')} maxLength={20} required />
             </label>
             <label>
-              Email
-              <input type="email" value={form.email} onChange={setField('email')} maxLength={254} />
+              Email *
+              <input type="email" value={form.email} onChange={setField('email')} maxLength={254} required />
             </label>
             <label>
-              Department
-              <input value={form.department} onChange={setField('department')} maxLength={80} placeholder="e.g. BMS" />
+              Department *
+              <input value={form.department} onChange={setField('department')} maxLength={80} placeholder="e.g. BMS" required />
             </label>
             <label>
-              Year
-              <input value={form.year} onChange={setField('year')} maxLength={20} placeholder="e.g. SY" />
+              Year *
+              <input value={form.year} onChange={setField('year')} maxLength={20} placeholder="e.g. SY" required />
             </label>
             <label>
-              Age
-              <input type="number" min={10} max={100} value={form.age} onChange={setField('age')} />
+              Age *
+              <input type="number" min={10} max={100} value={form.age} onChange={setField('age')} required />
             </label>
             {needDocs.aadhaar !== false && (
               <label>

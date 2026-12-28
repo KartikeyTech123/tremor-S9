@@ -379,11 +379,11 @@ void main(){
     },
     mode(name, i = this.at) {
       this.box.dataset.mode = name; const n = this.set.count;
-      if (name === 'wall') { this.note.textContent = `${n} photos`; const b = this.wall.children[i || 0]; if (b) b.scrollIntoView({ block: 'nearest' }); return; }
+      if (name === 'wall') { this.note.textContent = ''; const b = this.wall.children[i || 0]; if (b) b.scrollIntoView({ block: 'nearest' }); return; }
       this.reel.scrollLeft = i * this.reel.clientWidth; this.look(i);
     },
     look(i) {
-      this.at = i; this.note.textContent = `${i + 1} of ${this.set.count}`;
+      this.at = i; this.note.textContent = ''; // Tremor site: no photo count shown
       for (const k of [i, i + 1, i - 1]) {
         const img = this.reel.children[k] && this.reel.children[k].firstChild; if (!img || img.src) continue;
         img.onload = () => img.classList.add('on'); img.alt = `${this.set.title}, photo ${k + 1} of ${this.set.count}`; img.src = this.set.url(k);

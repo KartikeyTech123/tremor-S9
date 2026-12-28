@@ -104,7 +104,7 @@ export default function Archive() {
                 : <p className="ar-year">{info.year}</p>}
               <Chairs season={n} saved={saved} />
               {photos.length > 0
-                ? <button type="button" className="btn primary ar-see" data-tremor-open={n}>See all {photos.length} photos</button>
+                ? <button type="button" className="btn primary ar-see" data-tremor-open={n}>See all photos</button>
                 : <p className="ar-soon">Photos coming soon</p>}
             </article>
           </section>
