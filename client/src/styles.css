@@ -936,7 +936,7 @@ label {
   opacity: .6
 }
 
-/* a sponsor with a logo: the logo on a soft light panel, the name under it */
+/* a sponsor with a logo: the logo on a white plate (dark logos stay readable), the name under it */
 .logo.has-img {
   height: auto;
   min-height: 150px;
@@ -946,14 +946,33 @@ label {
 
 .logo.has-img .logo-img {
   display: block;
+  box-sizing: border-box;
   width: 100%;
-  height: 84px;
+  height: 110px;
+  padding: 12px 18px;
   object-fit: contain;
-  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .35))
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35)
+}
+
+/* name and partner title sit together in the middle of the card */
+.logo:has(.logo-role) {
+  align-content: center;
+  row-gap: 10px
+}
+
+.logo .logo-role {
+  display: block;
+  font-family: var(--body, system-ui, sans-serif);
+  font-size: .62rem;
+  letter-spacing: .12em;
+  color: #8fd8fb;
+  opacity: .9
 }
 
 .sp-title .logo.has-img .logo-img {
-  height: clamp(110px, 17svh, 170px)
+  height: clamp(130px, 19svh, 190px)
 }
 
 /* ---------- Dashboard, Sponsors tab (components/SponsorsPanel.jsx) ---------- */
@@ -1016,7 +1035,7 @@ label {
 
 .sp-row-grid {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(160px, 2fr) 90px;
+  grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.6fr) minmax(150px, 1.4fr) 90px;
   gap: 10px
 }
 

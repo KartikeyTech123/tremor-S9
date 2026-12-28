@@ -7,7 +7,7 @@ import { api } from '../lib/api.js';
 import { SPONSOR_TIERS } from '../sponsorTiers.js';
 
 // Sponsors (/sponsors): an eclipse behind the title, then one section for each sponsor tier.
-// The four tiers always show, in this order; a tier with no sponsor yet says "Coming soon".
+// The tiers always show, in this order; a tier with no sponsor yet says "Coming soon".
 // Sponsors and their logos are added from Dashboard -> Sponsors (components/SponsorsPanel.jsx).
 export default function Sponsors() {
   const [rows, setRows] = useState([]);
@@ -31,6 +31,7 @@ export default function Sponsors() {
 
       {order.map((tier) => {
         const list = tiers[tier] || [];
+        if (tier === 'Partners' && !list.length) return null; // shows only once it has someone
         return (
           <section className={`block sp-tier${tier === 'Title Sponsor' ? ' sp-title' : ''}`} key={tier}>
             <h2 className="section-title chrome-text">{tier}</h2>
@@ -40,6 +41,7 @@ export default function Sponsors() {
                 <TiltCard key={`${sp.name}:${sp.logo_url || ''}`} className={`logo${sp.logo_url ? ' has-img' : ''}`}>
                   {sp.logo_url && <img className="logo-img" src={sp.logo_url} alt="" loading="lazy" decoding="async" draggable="false" />}
                   <span>{sp.name}</span>
+                  {sp.role && <small className="logo-role">{sp.role}</small>}
                 </TiltCard>
               ))}
             </div>

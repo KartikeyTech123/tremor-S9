@@ -324,27 +324,28 @@ const dropLogo = (url) => {
 const sponsorFields = (body) => ({
   tier: clean(body.tier, 60),
   name: clean(body.name, 100),
+  role: clean(body.role, 60) || null, // partner title, e.g. "Study Abroad Partner"
   sort: Number.isSafeInteger(Number(body.sort)) && body.sort !== '' && body.sort != null ? Math.max(0, Math.min(999, Number(body.sort))) : null
 });
 
 router.get('/sponsors', requireRole('cp', 'marketing'), wrap(async (req, res) => {
-  res.json(await many('SELECT id, tier, name, sort, logo_url FROM sponsors ORDER BY sort, id'));
+  res.json(await many('SELECT id, tier, name, role, sort, logo_url FROM sponsors ORDER BY sort, id'));
 }));
 
 router.post('/sponsors', requireRole('cp', 'marketing'), withLogo(async (req, res) => {
-  const { tier, name, sort } = sponsorFields(req.body);
+  const { tier, name, role, sort } = sponsorFields(req.body);
   if (!tier || !name) {
     dropLogo(req.logoUrl);
     return res.status(400).json({ error: 'Tier and name are required.' });
   }
-  await exec('INSERT INTO sponsors (tier, name, sort, logo_url) VALUES ($1,$2,$3,$4)', [tier, name, sort ?? 99, req.logoUrl]);
+  await exec('INSERT INTO sponsors (tier, name, role, sort, logo_url) VALUES ($1,$2,$3,$4,$5)', [tier, name, role, sort ?? 99, req.logoUrl]);
   write({ req, event: 'staff_action', target: `sponsor added: ${name}${req.logoUrl ? ' (with logo)' : ''}` });
   res.json({ ok: true });
 }));
 
-// Change tier, name, position; a new logo replaces the old one; remove_logo=1 takes the logo away
+// Change tier, name, partner title, position; a new logo replaces the old one; remove_logo=1 takes the logo away
 router.put('/sponsors/:id', requireRole('cp', 'marketing'), withLogo(async (req, res) => {
-  const { tier, name, sort } = sponsorFields(req.body);
+  const { tier, name, role, sort } = sponsorFields(req.body);
   const row = await one('SELECT logo_url FROM sponsors WHERE id = $1', [Number(req.params.id)]);
   if (!row) {
     dropLogo(req.logoUrl);
@@ -356,8 +357,8 @@ router.put('/sponsors/:id', requireRole('cp', 'marketing'), withLogo(async (req,
   }
   const removing = req.body.remove_logo === '1' || req.body.remove_logo === true;
   const logo = req.logoUrl || (removing ? null : row.logo_url);
-  await exec('UPDATE sponsors SET tier = $1, name = $2, sort = COALESCE($3, sort), logo_url = $4 WHERE id = $5',
-    [tier, name, sort, logo, Number(req.params.id)]);
+  await exec('UPDATE sponsors SET tier = $1, name = $2, role = $3, sort = COALESCE($4, sort), logo_url = $5 WHERE id = $6',
+    [tier, name, role, sort, logo, Number(req.params.id)]);
   if (row.logo_url && row.logo_url !== logo) dropLogo(row.logo_url);
   write({ req, event: 'staff_action', target: `sponsor ${req.params.id} updated: ${name}${req.logoUrl ? ', new logo' : removing ? ', logo removed' : ''}` });
   res.json({ ok: true });

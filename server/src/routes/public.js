@@ -42,7 +42,7 @@ router.get('/events', wrap(async (req, res) => {
 }));
 
 router.get('/sponsors', wrap(async (req, res) => {
-  res.json(await many('SELECT tier, name, logo_url FROM sponsors ORDER BY sort, id'));
+  res.json(await many('SELECT tier, name, role, logo_url FROM sponsors ORDER BY sort, id'));
 }));
 
 router.get('/members', wrap(async (req, res) => {

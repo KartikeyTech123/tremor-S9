@@ -1,5 +1,5 @@
 // client/src/components/SponsorsPanel.jsx
-// Staff dashboard tab "Sponsors" (CP and Marketing): add a sponsor with its logo, change its tier, name, position
+// Staff dashboard tab "Sponsors" (CP and Marketing): add a sponsor with its logo, change its tier, name, partner title, position
 // or logo, take the logo away, delete it. Everything shows on the Sponsors page (pages/Sponsors.jsx) at once.
 // Logos: JPG, PNG or WEBP up to 2 MB (the server checks; no SVG). A wide logo on a clear background looks best.
 // Server side: "/sponsors" in server/src/routes/staff.js (uploads/sponsors).
@@ -37,7 +37,7 @@ function LogoBox({ src, name }) {
 
 // ---------- Add a sponsor ----------
 function AddSponsor({ onDone }) {
-  const [f, setF] = useState({ tier: SPONSOR_TIERS[0], name: '', sort: '' });
+  const [f, setF] = useState({ tier: SPONSOR_TIERS[0], name: '', role: '', sort: '' });
   const [file, setFile] = useState(null);
   const [msg, setMsg] = useState(null); // { ok, text }
   const [busy, setBusy] = useState(false);
@@ -54,11 +54,12 @@ function AddSponsor({ onDone }) {
       const fd = new FormData();
       fd.append('tier', f.tier);
       fd.append('name', f.name.trim());
+      fd.append('role', f.role.trim());
       fd.append('sort', f.sort);
       if (file) fd.append('logo', file, file.name);
       await api('/staff/sponsors', { method: 'POST', form: fd });
       setMsg({ ok: true, text: `${f.name.trim()} added. It is on the Sponsors page now.` });
-      setF({ ...f, name: '', sort: '' });
+      setF({ ...f, name: '', role: '', sort: '' });
       setFile(null);
       setKey((k) => k + 1);
       onDone();
@@ -83,6 +84,9 @@ function AddSponsor({ onDone }) {
           <label>Company name
             <input required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} disabled={busy} />
           </label>
+          <label>Partner title <span className="muted small">(optional, e.g. Snack Partner)</span>
+            <input maxLength={60} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} disabled={busy} />
+          </label>
           <label>Logo (PNG, JPG or WEBP, up to {LOGO_MB} MB)
             <input key={key} type="file" accept={LOGO_TYPES} disabled={busy}
               onChange={(e) => { const x = e.target.files[0] || null; setFile(x); setMsg(checkLogo(x) ? { ok: false, text: checkLogo(x) } : null); }} />
@@ -100,7 +104,7 @@ function AddSponsor({ onDone }) {
 
 // ---------- One sponsor: change or delete ----------
 function SponsorRow({ s, readOnly, onDone }) {
-  const [f, setF] = useState({ tier: s.tier, name: s.name, sort: s.sort ?? '' });
+  const [f, setF] = useState({ tier: s.tier, name: s.name, role: s.role || '', sort: s.sort ?? '' });
   const [file, setFile] = useState(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -108,7 +112,7 @@ function SponsorRow({ s, readOnly, onDone }) {
   const [key, setKey] = useState(0);
   const preview = usePreview(file);
 
-  const changed = f.tier !== s.tier || f.name.trim() !== s.name || String(f.sort) !== String(s.sort ?? '') || Boolean(file) || removeLogo;
+  const changed = f.tier !== s.tier || f.name.trim() !== s.name || f.role.trim() !== (s.role || '') || String(f.sort) !== String(s.sort ?? '') || Boolean(file) || removeLogo;
   const tiers = SPONSOR_TIERS.includes(s.tier) ? SPONSOR_TIERS : [s.tier, ...SPONSOR_TIERS];
   const shownLogo = preview || (removeLogo ? '' : s.logo_url);
 
@@ -121,6 +125,7 @@ function SponsorRow({ s, readOnly, onDone }) {
       const fd = new FormData();
       fd.append('tier', f.tier);
       fd.append('name', f.name.trim());
+      fd.append('role', f.role.trim());
       fd.append('sort', String(f.sort));
       if (file) fd.append('logo', file, file.name);
       else if (removeLogo) fd.append('remove_logo', '1');
@@ -161,6 +166,9 @@ function SponsorRow({ s, readOnly, onDone }) {
           <label>Company name
             <input maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </label>
+          <label>Partner title
+            <input maxLength={60} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} />
+          </label>
           <label>Position
             <input type="number" min="0" max="999" value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })} />
           </label>
@@ -200,8 +208,8 @@ export default function SponsorsPanel({ readOnly }) {
   return (
     <div className="list sp-panel">
       <p className="muted small">
-        Sponsors show on the <Link to="/sponsors" target="_blank">Sponsors page</Link> in four tiers. A tier with nobody in it
-        shows &ldquo;Coming soon&rdquo;. Logos look best wide, on a clear (transparent) background.
+        Sponsors show on the <Link to="/sponsors" target="_blank">Sponsors page</Link> in tiers. A tier with nobody in it
+        shows &ldquo;Coming soon&rdquo; (Partners stays hidden until it has someone). Logos look best wide, on a clear (transparent) background.
       </p>
       {!readOnly && <AddSponsor onDone={load} />}
       {err && <p className="error">{err}</p>}
@@ -210,7 +218,7 @@ export default function SponsorsPanel({ readOnly }) {
         return (
           <section key={t} className="sp-tier-group" aria-label={t}>
             <h3 className="sp-tier-name">{t} <span className="muted small">{list.length || 'none yet'}</span></h3>
-            {list.map((s) => <SponsorRow key={`${s.id}:${s.tier}:${s.name}:${s.sort}:${s.logo_url}`} s={s} readOnly={readOnly} onDone={load} />)}
+            {list.map((s) => <SponsorRow key={`${s.id}:${s.tier}:${s.name}:${s.role}:${s.sort}:${s.logo_url}`} s={s} readOnly={readOnly} onDone={load} />)}
           </section>
         );
       })}

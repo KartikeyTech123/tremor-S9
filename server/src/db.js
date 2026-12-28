@@ -86,6 +86,8 @@ CREATE TABLE IF NOT EXISTS sponsors (
 );
 -- Sponsor logo: /uploads/sponsors/<random>.png|jpg|webp, added in the dashboard (Sponsors tab)
 ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS logo_url TEXT;
+-- Sponsor's partner title shown under its name, e.g. "Study Abroad Partner" (optional)
+ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS role TEXT;
 -- Archive page: each season's theme, typed in the dashboard (Past chairpersons tab)
 CREATE TABLE IF NOT EXISTS season_themes (
   season INTEGER PRIMARY KEY,
