@@ -11,7 +11,7 @@ import { applyEventsVersion, seedFestEvents } from './festEvents.js';
 import { siteFiles } from './siteFiles.js';
 import { visitorMiddleware, requestLogger, alert, write } from './tracking.js';
 import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffIpAllowed } from './security.js';
-import { staffGate, staffAreaAllowed, redeemDeviceLink } from './staffSecurity.js';
+import { staffGate, staffAreaAllowed, redeemDeviceLink, peekDeviceLink } from './staffSecurity.js';
 import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import staffRoutes from './routes/staff.js';
@@ -204,19 +204,56 @@ app.use('/uploads', express.static(path.resolve('uploads'), { dotfiles: 'deny', 
 
 // ---------- One-time link that makes this browser a trusted staff device (staffSecurity.js) ----------
 // Works once, for 15 minutes. A wrong or used link looks like any address that doesn't exist.
-app.get('/device/:token', limiter('device-link', 15, 20, 'Too many requests.'), async (req, res, next) => {
+// Opening the link only shows a "Trust this device" button; the link is used when the button is pressed.
+// WhatsApp, Gmail, Telegram and others open a link by themselves to make a preview: that must not use it up.
+const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const deviceHeaders = (res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+};
+const devicePage = (label, token) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Trust this device</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05070c;color:#e8f4fb;font:16px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
+main{max-width:420px;text-align:center}h1{font-size:1.6rem;margin:0 0 8px}p{color:#9fb3c2;margin:0 0 24px}
+button{font:inherit;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:14px 28px;border:0;border-radius:999px;background:linear-gradient(90deg,#e6f6ff,#1c9be6);color:#05070c;cursor:pointer}
+</style></head><body><main><h1>Trust this device</h1>
+<p>This browser will be saved as <b>${escapeHtml(label)}</b> and can open the Core login. Press the button within 15 minutes of the link being made.</p>
+<form method="post" action="/device/${escapeHtml(token)}"><button type="submit">Trust this device</button></form>
+</main></body></html>`;
+
+const deviceLimit = limiter('device-link', 15, 20, 'Too many requests.');
+app.get('/device/:token', deviceLimit, async (req, res, next) => {
   try {
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    const label = staffIpAllowed(req) ? await redeemDeviceLink(req, res, req.params.token) : null;
+    deviceHeaders(res);
+    const label = staffIpAllowed(req) ? await peekDeviceLink(req.params.token) : null;
     if (!label) {
       write({ req, status: 404, event: 'device_link_refused' });
       return res.redirect(302, '/404');
     }
+    return res.status(200).type('html').send(devicePage(label, req.params.token));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+app.post('/device/:token', deviceLimit, async (req, res, next) => {
+  try {
+    deviceHeaders(res);
+    // only the button on our own page (a browser says where a form came from)
+    const site = req.get('sec-fetch-site');
+    const origin = req.get('origin');
+    const host = req.get('host');
+    const fromUs = (!site || site === 'same-origin') && (!origin || origin === 'null' || new URL(origin).host === host);
+    const label = fromUs && staffIpAllowed(req) ? await redeemDeviceLink(req, res, req.params.token) : null;
+    if (!label) {
+      write({ req, status: 404, event: 'device_link_refused' });
+      return res.redirect(303, '/404');
+    }
     write({ req, event: 'device_trusted', target: label });
     alert('New trusted staff device added', req.ip, label);
-    return res.redirect(302, STAFF_LOGIN_PATH);
+    return res.redirect(303, STAFF_LOGIN_PATH);
   } catch (err) {
     return next(err);
   }

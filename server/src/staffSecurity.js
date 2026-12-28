@@ -166,6 +166,17 @@ export async function createDeviceLink(label, createdBy = null) {
   return { token, id: row.id, expiresAt: row.expires_at };
 }
 
+/** Is this link still usable? Only looks: the link is used up by redeemDeviceLink. Returns its label, or null. */
+export async function peekDeviceLink(rawToken) {
+  if (!goodToken(rawToken)) return null;
+  const link = await one(
+    `SELECT label FROM device_links
+      WHERE token_hash = $1 AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()`,
+    [hashToken(rawToken)]
+  );
+  return link ? link.label : null;
+}
+
 /**
  * Opens a link: if it is unused, not cancelled and not expired, a new trusted device is saved and
  * its cookie set. Used once even if opened twice at the same moment. Returns the device's label, or null.
