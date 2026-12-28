@@ -9,6 +9,9 @@ import { SPONSOR_TIERS } from '../sponsorTiers.js';
 // Sponsors (/sponsors): an eclipse behind the title, then one section for each sponsor tier.
 // The tiers always show, in this order; a tier with no sponsor yet says "Coming soon".
 // Sponsors and their logos are added from Dashboard -> Sponsors (components/SponsorsPanel.jsx).
+// These tiers stay off the page until a sponsor is added to them (the others say "Coming soon")
+const HIDE_WHEN_EMPTY = ['Title Sponsor', 'Partners'];
+
 export default function Sponsors() {
   const [rows, setRows] = useState([]);
   useEffect(() => { api('/sponsors').then(setRows).catch(() => setRows([])); }, []);
@@ -31,7 +34,7 @@ export default function Sponsors() {
 
       {order.map((tier) => {
         const list = tiers[tier] || [];
-        if (tier === 'Partners' && !list.length) return null; // shows only once it has someone
+        if (HIDE_WHEN_EMPTY.includes(tier) && !list.length) return null; // shows only once it has someone
         return (
           <section className={`block sp-tier${tier === 'Title Sponsor' ? ' sp-title' : ''}`} key={tier}>
             <h2 className="section-title chrome-text">{tier}</h2>

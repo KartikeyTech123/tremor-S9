@@ -209,7 +209,7 @@ export default function SponsorsPanel({ readOnly }) {
     <div className="list sp-panel">
       <p className="muted small">
         Sponsors show on the <Link to="/sponsors" target="_blank">Sponsors page</Link> in tiers. A tier with nobody in it
-        shows &ldquo;Coming soon&rdquo; (Partners stays hidden until it has someone). Logos look best wide, on a clear (transparent) background.
+        shows &ldquo;Coming soon&rdquo; (Title Sponsor and Partners stay hidden until they have someone). Logos look best wide, on a clear (transparent) background.
       </p>
       {!readOnly && <AddSponsor onDone={load} />}
       {err && <p className="error">{err}</p>}
