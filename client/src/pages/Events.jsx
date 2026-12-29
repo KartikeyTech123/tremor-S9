@@ -319,7 +319,7 @@ function Points() {
 
       <div className="ev-points">
         <div className="ev-panel ev-glass" data-rv style={{ '--i': 0 }}>
-          <h3 className="ev-cap">Points for a podium finish</h3>
+          <h3 className="ev-cap">PR points for a podium finish</h3>
           <table className="ev-table">
             <thead><tr><th scope="col">Tier</th><th scope="col">1st</th><th scope="col">2nd</th><th scope="col">3rd</th></tr></thead>
             <tbody>
@@ -338,7 +338,7 @@ function Points() {
           </table>
           <p className="ev-eg">
             Say your contingent wins a Flagship event and comes 3rd in a Tier 2 event:
-            that&rsquo;s {fmt(POINTS.Flagship[0])} + {fmt(POINTS['Tier 2'][2])} = <b>{fmt(POINTS.Flagship[0] + POINTS['Tier 2'][2])} points</b>.
+            that&rsquo;s {fmt(POINTS.Flagship[0])} + {fmt(POINTS['Tier 2'][2])} = <b>{fmt(POINTS.Flagship[0] + POINTS['Tier 2'][2])} PR points</b>.
           </p>
         </div>
 
