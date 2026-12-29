@@ -85,10 +85,40 @@ export async function sendStudentsExcel(res, rows, events) {
     sheet(wb, category, COLUMNS, rows.filter((r) => r.category === category).map(toRow));
   }
 
+  await send(res, wb, 'tremor-student-registrations');
+}
+
+async function send(res, wb, name) {
   const today = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="tremor-student-registrations-${today}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${name}-${today}.xlsx"`);
   res.setHeader('Cache-Control', 'no-store');
   await wb.xlsx.write(res);
   res.end();
+}
+
+// Excel sheet names: at most 31 characters, none of : \ / ? * [ ], and no two the same
+function sheetName(raw, used) {
+  const base = String(raw || 'Event').replace(/[:\\/?*[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Event';
+  let name = base;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
+  used.add(name.toLowerCase());
+  return name;
+}
+
+/**
+ * Sports students who registered on their own on the Events page (not through a CL / ACL).
+ *   "All sports individuals"   everyone, one row per sign-up
+ *   one sheet per Sports event, even when it has no one yet
+ */
+export async function sendSportsSoloExcel(res, rows, sportsEvents) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Tremor';
+  const used = new Set();
+  const cols = COLUMNS.filter((c) => c.key !== 'category');
+  sheet(wb, sheetName('All sports individuals', used), cols, rows.map(toRow));
+  for (const e of sportsEvents) {
+    sheet(wb, sheetName(e.name, used), cols, rows.filter((r) => r.event_slug === e.slug).map(toRow));
+  }
+  await send(res, wb, 'tremor-sports-individual');
 }

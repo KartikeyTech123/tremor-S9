@@ -14,6 +14,7 @@
 //   DELETE /:id              remove a registration (and its two documents)
 //   GET    /:id/docs/:kind   view the student's aadhaar / college_id file (every view is logged)
 //   GET    /export.xlsx      Excel of the list, with the same filters (no paging)
+//   GET    /sports.xlsx      Excel of Sports students who registered on their own (all + one sheet per event)
 //   PUT    /open             { open: true | false }  show registrations as open or closed on the Events page
 //   PUT    /sports-solo      { on: true | false }  Sports: students can register on their own, or not
 //   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
@@ -28,7 +29,7 @@ import { one, many, exec } from '../db.js';
 import { requireRole } from '../security.js';
 import { httpError, wrap, exposeErrors, intId, text, cleanEmail } from '../contingentShared.js';
 import { write } from '../tracking.js';
-import { sendStudentsExcel } from '../exportStudents.js';
+import { sendStudentsExcel, sendSportsSoloExcel } from '../exportStudents.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER, labelOf, findFestEvent, listFestEvents } from '../festEvents.js';
 import { closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn,
   getRequiredDocs, SOLO_CATEGORY, sportsSoloOpen, setSportsSoloOpen } from '../signupMode.js';
@@ -307,6 +308,14 @@ studentStaffRoutes.get('/export.xlsx', wrap(async (req, res) => {
   const rows = await many(`SELECT ${COLUMNS} FROM student_signups ${f.sql} ${order(req.query)}`, f.params);
   write({ req, event: 'staff_action', target: `Downloaded student registrations Excel (${rows.length} rows)` });
   await sendStudentsExcel(res, rows, await eventList());
+}));
+
+// Sports only: the students who registered on their own, a sheet for everyone and one per Sports event
+studentStaffRoutes.get('/sports.xlsx', wrap(async (req, res) => {
+  const label = labelOf(SOLO_CATEGORY);
+  const rows = await many(`SELECT ${COLUMNS} FROM student_signups WHERE category = $1 ORDER BY event_name, created_at, id`, [label]);
+  write({ req, event: 'staff_action', target: `Downloaded Sports individual registrations Excel (${rows.length} rows)` });
+  await sendSportsSoloExcel(res, rows, (await eventList()).filter((e) => e.cat === SOLO_CATEGORY));
 }));
 
 studentStaffRoutes.put('/open', wrap(async (req, res) => {

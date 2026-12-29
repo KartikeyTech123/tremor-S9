@@ -15,6 +15,7 @@ import StudentDocs from './StudentDocs.jsx';
 import EventsPageSignups from './EventsPageSignups.jsx';
 
 const EXPORT_URL = '/api/staff/contingent/export.xlsx';
+const SPORTS_EXCEL = '/api/staff/students/sports.xlsx'; // Sports students who registered on their own
 const CAT_CLASS = { management: 'blue', cultural: 'pink', sports: 'green', esports: 'red' };
 const SESSION_ENDED = 'Your staff session ended. Sign in again to see student registrations.';
 const errText = (err) => (err.status === 401 ? SESSION_ENDED : err.message);
@@ -155,6 +156,9 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
             <span className="sx-knob" aria-hidden="true" />
             Sports on your own: {solo ? 'on' : 'off'}
           </button>
+          <a className="btn" href={SPORTS_EXCEL} title="Only Sports students who registered on their own: one sheet for everyone, then one per event">
+            Download Sports individuals Excel
+          </a>
         </div>
       )}
 
