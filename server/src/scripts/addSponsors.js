@@ -8,7 +8,7 @@ import { pool, one, exec } from '../db.js';
 
 // [tier, name, partner title, logo in client/public/images/sponsors/] in the order they show
 const SPONSORS = [
-  ['Education', 'Zest Global Education', 'Study Abroad Partner'],
+  ['Education', 'Zest Global Education', 'Study Abroad Partner', '/images/sponsors/zest-global-education.webp'],
   ['Education', 'Inglu', 'Official Youth Outreach Partner', '/images/sponsors/inglu.webp'],
   ['Media', 'Hush App', 'Social Media Partner', '/images/sponsors/hush.webp'],
   ['Partners', 'Quill Cart', 'Gifting Partner'],
@@ -19,18 +19,21 @@ const SPONSORS = [
   ['Partners', 'Itida', 'Beverage Partner'],
   ['Partners', 'Petals n Stitches', 'Stall Partner', '/images/sponsors/petals-n-stitches.webp'],
   ['Partners', 'Devel and Innovation', 'Stall Partner'],
-  ['Partners', 'Bella Ruh', 'Fragrance Partner'],
-  ['Partners', 'Love and Flour', 'Chocolate Partner'],
+  ['Partners', 'Bella Ruh', 'Fragrance Partner', '/images/sponsors/bella-ruh.webp'],
+  ['Partners', 'Love and Flour', 'Chocolate Partner', '/images/sponsors/love-and-flour.webp'],
   ['Partners', 'Hindustan Perfume', 'Stall Partner'],
   ['Partners', 'Peppero India', null, '/images/sponsors/pepero.webp'],
-  ['Partners', 'Cloud 9', 'Energy Partner'],
+  ['Partners', 'Cloud 9', 'Energy Partner', '/images/sponsors/cloud-9.webp'],
   // second list of logos (29 Dec): new names, partner titles still to set in the dashboard
   ['Partners', 'Lotte India', null, '/images/sponsors/lotte-india.webp'],
   ['Partners', 'Impact Mints', null, '/images/sponsors/impact-mints.webp'],
   ['Partners', 'Imagicaa', null, '/images/sponsors/imagicaa.webp'],
   ['Partners', 'Rio', null, '/images/sponsors/rio.webp'],
   ['Partners', 'Trendy Katta', null, '/images/sponsors/trendy-katta.webp'],
-  ['Partners', 'Crochet by Geetanjali', 'Stall Partner', '/images/sponsors/crochet-by-geetanjali.webp']
+  ['Partners', 'Crochet by Geetanjali', 'Stall Partner', '/images/sponsors/crochet-by-geetanjali.webp'],
+  ['Partners', 'Bake Nest', null, '/images/sponsors/bake-nest.webp'],
+  ['Partners', 'Eat Fresh Cafe', null, '/images/sponsors/eat-fresh-cafe.webp'],
+  ['Partners', 'Gatsby', null, '/images/sponsors/gatsby.webp']
 ];
 
 try {
