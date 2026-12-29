@@ -3242,6 +3242,12 @@ body.nf404-open {
   transition: transform .2s, box-shadow .2s;
 }
 
+/* "Venues & Dates" is a button (it opens the pop-up), so it needs the link look spelled out */
+button.hm-btn {
+  background: transparent;
+  cursor: pointer;
+}
+
 .hm-btn-primary {
   border-color: transparent;
   background: linear-gradient(105deg, #fff 4%, #d9f4ff 58%, #20b8ff);

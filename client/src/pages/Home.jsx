@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { isLive } from '../lib/launch.jsx';
 import { MEDIA, SITE } from '../config.js';
 import PageShell from '../components/PageShell.jsx';
+import { openVenues } from '../components/SchedulePopup.jsx';
 
 // Home page (design from tremor-homepage-source.zip).
 // The college logo (top right) and the menu (bottom left) come from components/Navbar.jsx.
@@ -17,7 +18,7 @@ const FLIGHT_DISTANCE = 360;   // pixels of scrolling until the logo has landed
 
 const CARDS = [
   { to: '/events', tag: 'Events', title: 'Compete & perform', text: 'Business simulations, strategy games, aptitude rounds, job fairs and cultural stages.' },
-  { to: '/archive', tag: 'Legacy', title: 'Six years of memories', text: 'Memory videos and winners from every edition of Tremor.' },
+  { to: '/archive', tag: 'Legacy', title: 'Eight years of memories', text: 'Memory videos and winners from every edition of Tremor.' },
   { to: '/sponsors', tag: 'Partners', title: 'Backed by brands', text: 'The sponsors who power each season, and how your brand can join.' },
   // shown while the pages above are not open yet (see lib/launch.jsx)
   { to: '/members', tag: 'Team', title: 'Meet the core committee', text: 'The faculty, chairpersons and department heads behind Tremor S9.' },
@@ -245,7 +246,7 @@ export default function Home() {
             {isLive('/events')
               ? <Link className="hm-btn hm-btn-primary" to="/events" data-track="home:events">Explore Events</Link>
               : <Link className="hm-btn hm-btn-primary" to="/signin#register" data-track="home:register">Register your college</Link>}
-            <Link className="hm-btn" to="/contact?kind=sponsor" data-track="home:sponsor">Become a Sponsor</Link>
+            <button type="button" className="hm-btn" onClick={openVenues} data-track="home:venues">Venues &amp; Dates</button>
           </div>
         </div>
         <a className="hm-scroll" href="#home-intro">Scroll</a>

@@ -2,6 +2,7 @@
 // The pop-up a visitor sees when they open the site: the three days of Tremor, where each one happens,
 // and a Google Maps link for every venue (no times). Once per browser tab session,
 // after the intro film, and only on the public pages (not the sign-in, college portal or staff pages).
+// It also opens on demand: openVenues() (the "Venues & Dates" button on the home page).
 // Venues and days are in ../schedule.js. Styles: "sp-" at the end of ../styles.css.
 
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +14,10 @@ import { SITE } from '../config.js';
 
 const SEEN_KEY = 'tremor_flow_seen';
 const PUBLIC = ['/', '/about', '/archive', '/events', '/sponsors', '/members', '/contact'];
+
+const OPEN_EVENT = 'tremor:venues';
+/** Opens the pop-up from anywhere (a button on a page). */
+export const openVenues = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 const seen = () => { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } };
 
@@ -29,6 +34,13 @@ export default function SchedulePopup() {
     const t = setTimeout(() => setOpen(true), 600); // a moment after the page appears
     return () => clearTimeout(t);
   }, [playing, here]);
+
+  // Opened by a button, on any page
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
 
   const close = () => {
     try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage blocked */ }
