@@ -13,17 +13,24 @@ const SPONSORS = [
   ['Media', 'Hush App', 'Social Media Partner', '/images/sponsors/hush.webp'],
   ['Partners', 'Quill Cart', 'Gifting Partner'],
   ['Partners', 'Plum', 'Skincare Partner', '/images/sponsors/plum.webp'],
-  ['Partners', 'Totes', 'Snack Partner'],
+  ['Partners', 'Totes', 'Snack Partner', '/images/sponsors/totes.webp'],
   ['Partners', 'Zivaraa', 'Chocolate Partner'],
   ['Partners', 'Sharma G Snacks', 'Food Partner'],
   ['Partners', 'Itida', 'Beverage Partner'],
-  ['Partners', 'Petals n Stitches', 'Stall Partner'],
+  ['Partners', 'Petals n Stitches', 'Stall Partner', '/images/sponsors/petals-n-stitches.webp'],
   ['Partners', 'Devel and Innovation', 'Stall Partner'],
   ['Partners', 'Bella Ruh', 'Fragrance Partner'],
   ['Partners', 'Love and Flour', 'Chocolate Partner'],
   ['Partners', 'Hindustan Perfume', 'Stall Partner'],
-  ['Partners', 'Peppero India', null],
-  ['Partners', 'Cloud 9', 'Energy Partner']
+  ['Partners', 'Peppero India', null, '/images/sponsors/pepero.webp'],
+  ['Partners', 'Cloud 9', 'Energy Partner'],
+  // second list of logos (29 Dec): new names, partner titles still to set in the dashboard
+  ['Partners', 'Lotte India', null, '/images/sponsors/lotte-india.webp'],
+  ['Partners', 'Impact Mints', null, '/images/sponsors/impact-mints.webp'],
+  ['Partners', 'Imagicaa', null, '/images/sponsors/imagicaa.webp'],
+  ['Partners', 'Rio', null, '/images/sponsors/rio.webp'],
+  ['Partners', 'Trendy Katta', null, '/images/sponsors/trendy-katta.webp'],
+  ['Partners', 'Crochet by Geetanjali', 'Stall Partner', '/images/sponsors/crochet-by-geetanjali.webp']
 ];
 
 try {
