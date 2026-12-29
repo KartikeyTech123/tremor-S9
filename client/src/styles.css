@@ -6549,6 +6549,19 @@ body.ev-on .bg-fallback {
   white-space: nowrap
 }
 
+/* sports events: open to all */
+.ev-free {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  color: #062b14;
+  background: #5ee08a
+}
+
 .ev-tier-flagship {
   color: #ffd479;
   background: linear-gradient(90deg, rgba(255, 212, 121, .18), rgba(255, 160, 80, .08));

@@ -264,6 +264,7 @@ function EventModal({ game: current, onClose, regOpen }) {
 
           <div className="ev-chips">
             <span className={`ev-tier ${tierClass(current.tier)}`}>{current.tier}</span>
+            {current.cat === 'sports' && <span className="ev-free">Free for all</span>}
             {current.facts.map((c) => <span key={c} className="ev-chip">{c}</span>)}
           </div>
 
@@ -275,7 +276,7 @@ function EventModal({ game: current, onClose, regOpen }) {
             {current.rules.map((r, i) => <li key={i}>{r}</li>)}
           </ul>
 
-          <h3 className="ev-h3">What it&rsquo;s worth</h3>
+          <h3 className="ev-h3">PR points</h3>
           <div className="ev-podium">
             {['1st', '2nd', '3rd'].slice(0, podium).map((p, i) => (
               <div key={p} className="ev-pod"><span>{p} place</span><strong>{fmt(pts[i])}</strong></div>
@@ -496,6 +497,7 @@ function CategoryView({ k, back, openGame }) {
             <Emblem k={k} className="ev-game-ico" />
             <span className="ev-game-head">
               <span className={`ev-tier ${tierClass(g.tier)}`}>{g.tier === 'Flagship' ? '★ Flagship' : g.tier}</span>
+              {k === 'sports' && <span className="ev-free">Free for all</span>}
               {g.kind && <span className="ev-game-kind">{g.kind}</span>}
               {!isOpenEvent(g) && <span className="ev-game-status">{g.status === 'closed' ? 'Closed' : 'Opens Soon'}</span>}
             </span>
