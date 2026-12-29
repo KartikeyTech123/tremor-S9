@@ -142,6 +142,10 @@ app.use('/api/college/auth/forgot', limiter('college-forgot', 15, 30, 'Too many 
 // Contact form: stops one person (or bot) flooding the team's inbox
 app.use('/api/contact', limiter('contact', 15, 5, 'You have sent several messages already. Please wait 15 minutes.',
   { skipFailedRequests: true })); // typos (400 errors) don't use up the 5
+// Sports sign-up on the Events page: stops one person (or bot) filling the list
+app.use('/api/students/register', limiter('student-register', 15, 10,
+  'You have sent several registrations already. Please wait 15 minutes and try again.',
+  { skipFailedRequests: true })); // typos (400 errors) don't use up the 10
 // Page-view tracking: stops the activity log being flooded
 app.use('/api/track', limiter('track', 15, 300, 'Too many requests.'));
 

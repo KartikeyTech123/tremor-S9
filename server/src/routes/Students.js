@@ -1,9 +1,12 @@
 // server/src/routes/students.js
-// Students who registered themselves on the Events page, before registration moved to the CL / ACL
-// (college portal, routes/college.js). Their entries stay in the dashboard.
+// Students who register themselves on the Events page. Most events are registered by the college's
+// CL / ACL (college portal, routes/college.js); only Sports events take individual sign-ups, and only
+// while staff have that switched on (PUT /sports-solo). Earlier individual sign-ups stay here too.
 //
 // Public (mounted at /api/students):
-//   GET  /status      { open }       does the Events page show registrations as open?
+//   GET  /status      { open, sportsSolo, docs }  registrations open? Sports form on? which uploads?
+//   POST /register    multipart form: event (a Sports event), full_name, college, age, email, phone,
+//                     accepted_terms + files "aadhaar" and "college_id" (as switched on, JPG/PNG/PDF, 2 MB)
 //
 // Staff, CP and PR HOD only (mounted at /api/staff/students, behind the staff login):
 //   GET    /                 the list: ?q= &category= &event= &status= &sort= &dir= &page=
@@ -12,6 +15,7 @@
 //   GET    /:id/docs/:kind   view the student's aadhaar / college_id file (every view is logged)
 //   GET    /export.xlsx      Excel of the list, with the same filters (no paging)
 //   PUT    /open             { open: true | false }  show registrations as open or closed on the Events page
+//   PUT    /sports-solo      { on: true | false }  Sports: students can register on their own, or not
 //   PUT    /category-open    { category: "Cultural", open }  one category on its own (Events page + college portal)
 //   GET    /google-forms     the Google Forms tab: the switch, and each Cultural event with its form link
 //   PUT    /google-forms     { on: true | false }  show the forms to CL / ACL in the college portal, or hide them
@@ -26,8 +30,10 @@ import { httpError, wrap, exposeErrors, intId, text, cleanEmail } from '../conti
 import { write } from '../tracking.js';
 import { sendStudentsExcel } from '../exportStudents.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER, labelOf, findFestEvent, listFestEvents } from '../festEvents.js';
-import { closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn } from '../signupMode.js';
-import { removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
+import { closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoogleFormsOn,
+  getRequiredDocs, SOLO_CATEGORY, sportsSoloOpen, setSportsSoloOpen } from '../signupMode.js';
+import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
+import { studentRegistered } from '../mailer.js';
 
 // ---------- events ----------
 // The short version the staff list and the Excel file need
@@ -83,9 +89,14 @@ function cleanCollege(raw) {
   return v.toUpperCase();
 }
 
-async function eventFrom(raw) {
+async function eventFrom(raw, { mustBeOpen = false } = {}) {
   const ev = await findFestEvent(String(raw ?? ''));
   if (!ev) throw httpError(400, 'Choose an event from the list.');
+  if (mustBeOpen && ev.status !== 'open') {
+    throw httpError(409, ev.status === 'closed'
+      ? `Registrations for ${ev.name} are closed.`
+      : `Registrations for ${ev.name} open soon.`);
+  }
   return brief(ev);
 }
 
@@ -94,14 +105,70 @@ export const studentPublicRoutes = express.Router();
 
 studentPublicRoutes.get('/status', wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ open: await isOpen() });
+  // sportsSolo: Sports pop-ups show the form. docs: which uploads that form asks for.
+  res.json({ open: await isOpen(), sportsSolo: await sportsSoloOpen(), docs: await getRequiredDocs() });
 }));
 
-// Students used to register themselves here. Now their college's CL / ACL does it in the college portal
-// (routes/college.js). A page left open from before still gets a clear answer.
-studentPublicRoutes.post('/register', (req, res) => {
-  res.status(410).json({ error: 'Registration is now through your college. Ask your CL or ACL to sign in and register you.' });
-});
+// Sports events only, and only while staff have "Sports: register on your own" switched on.
+// Every other event is registered by the college's CL / ACL in the college portal (routes/college.js).
+// Same spam checks as the contact form: hidden "website" field and a minimum fill time.
+const MIN_FILL_MS = 3000;
+const MAX_FORM_AGE_MS = 24 * 3600 * 1000;
+const NOT_SOLO = 'Registration is through your college. Ask your CL or ACL to sign in and register you.';
+
+studentPublicRoutes.post('/register', docUpload, wrap(async (req, res) => {
+  try {
+    await register(req, res);
+  } catch (err) {
+    removeUploaded(req); // never keep documents for a sign-up that was not saved
+    throw err;
+  }
+}));
+
+async function register(req, res) {
+  const body = req.body || {};
+  const openedAt = Number(body.opened_at);
+  const age = Date.now() - openedAt;
+  if (text(body.website, 200) !== '' || !Number.isFinite(openedAt) || age < MIN_FILL_MS || age > MAX_FORM_AGE_MS) {
+    write({ req, status: 202, event: 'student_register_spam', target: 'blocked' });
+    removeUploaded(req);
+    return res.json({ ok: true }); // looks like success, so bots learn nothing
+  }
+
+  if (!(await sportsSoloOpen())) throw httpError(403, NOT_SOLO);
+  if (!(await isOpen())) throw httpError(403, 'Registrations are closed right now.');
+  const ev = await eventFrom(body.event, { mustBeOpen: true });
+  if (ev.cat !== SOLO_CATEGORY) throw httpError(403, NOT_SOLO);
+  if ((await closedCategories()).has(ev.cat)) throw httpError(409, `Registrations for ${ev.category} events are closed right now.`);
+
+  const row = {
+    full_name: cleanName(body.full_name),
+    college: cleanCollege(body.college),
+    age: cleanAge(body.age),
+    email: cleanEmail(body.email, { required: true }),
+    phone: cleanPhone(body.phone)
+  };
+  // The form is sent as multipart (it carries files), so the tick arrives as the text "true"
+  if (body.accepted_terms !== true && body.accepted_terms !== 'true') {
+    throw httpError(400, 'Please accept the terms and conditions to register.');
+  }
+  const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // Aadhaar / college ID, as switched on
+
+  const saved = await one(
+    `INSERT INTO student_signups
+       (event_slug, event_name, category, full_name, college, age, email, phone, terms_accepted_at, aadhaar_file, college_id_file)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10)
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    [ev.slug, ev.name, ev.category, row.full_name, row.college, row.age, row.email, row.phone, docs.aadhaar || null, docs.college_id || null]
+  );
+  if (!saved) throw httpError(409, `This email is already registered for ${ev.name}.`);
+
+  write({ req, event: 'student_register', target: ev.name });
+  res.json({ ok: true, event: ev.name });
+  // Confirmation email to the student (sent in the background; see mailer.js)
+  studentRegistered(req, { ...row, event_name: ev.name, event_slug: ev.slug, category: ev.category, category_key: ev.cat, tier: ev.tier });
+}
 
 studentPublicRoutes.use(exposeErrors);
 
@@ -166,6 +233,7 @@ studentStaffRoutes.get('/', wrap(async (req, res) => {
     byCategory: Object.fromEntries(byCategory.map((r) => [r.category, r.n])),
     byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])),
     open: await isOpen(),
+    sportsSolo: await sportsSoloOpen(),
     categoryOpen: await categoryOpenMap(),
     events: await eventList(),
     categories: CATEGORY_LABELS
@@ -246,6 +314,14 @@ studentStaffRoutes.put('/open', wrap(async (req, res) => {
   await setOpen(req.body.open);
   write({ req, event: 'staff_action', target: `Events page registrations ${req.body.open ? 'opened' : 'closed'}` });
   res.json({ open: req.body.open });
+}));
+
+// Sports: students register on their own from the Events page (on) or only through CL / ACL (off)
+studentStaffRoutes.put('/sports-solo', wrap(async (req, res) => {
+  if (typeof req.body?.on !== 'boolean') throw httpError(400, 'Send on: true or false.');
+  await setSportsSoloOpen(req.body.on);
+  write({ req, event: 'staff_action', target: `Sports: individual registration on the Events page switched ${req.body.on ? 'on' : 'off'}` });
+  res.json({ sportsSolo: req.body.on });
 }));
 
 // One category on its own (e.g. only Cultural): { category: "Cultural", open: true | false }.

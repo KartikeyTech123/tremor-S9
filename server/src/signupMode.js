@@ -97,6 +97,28 @@ export async function setGoogleFormsOn(on) {
   return on;
 }
 
+// ---------- Sports: students register on their own (CP + PR HOD, Student registrations tab) ----------
+// On = each Sports event's pop-up on the Events page also has a form, so a student can register
+// themselves without their college's CL / ACL. Off (the default) = only CL / ACL register.
+// The entries go to the Student registrations tab. Turning it off keeps everything already sent.
+export const SOLO_CATEGORY = 'sports';
+const SOLO_KEY = 'sports_solo_open';
+
+export async function sportsSoloOpen() {
+  const row = await one(`SELECT value FROM site_settings WHERE key = $1`, [SOLO_KEY]);
+  return row?.value === 'yes';
+}
+
+export async function setSportsSoloOpen(on) {
+  await one(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+     RETURNING key`,
+    [SOLO_KEY, on ? 'yes' : 'no']
+  );
+  return on;
+}
+
 // ---------- which documents a registration must include (CP + PR HOD, Contingent tab) ----------
 // One switch each for the Aadhaar card and the college ID card. They apply to
 // students added in the CL / ACL portal. Off = the upload box is

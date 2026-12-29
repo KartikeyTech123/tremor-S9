@@ -3,7 +3,8 @@
 // Every student a college's CL / ACL registered, grouped by CC code, each with all of their events
 // (and team number). Filter by CC code, event or category, search, download Excel.
 // The switches at the top open or close one category for the college portal and the Events page.
-// At the bottom, "Older sign-ups from the Events page" opens the earlier self sign-ups (EventsPageSignups).
+// A switch lets students register on their own for Sports events on the Events page (PUT /api/staff/students/sports-solo).
+// At the bottom, "Sign-ups from the Events page" opens those self sign-ups, and the older ones (EventsPageSignups).
 //
 // Server: GET /api/staff/contingent/students (CP and PR HOD), category switches: /api/staff/students.
 // In Dashboard.jsx:  <StudentRegistrationsPanel readOnly={readOnly} />
@@ -51,6 +52,7 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
   const [open, setOpen] = useState(null); // { Management: true, ... } from the category switches
   const [msg, setMsg] = useState('');
   const [showOld, setShowOld] = useState(false);
+  const [solo, setSolo] = useState(null); // Sports: students can register on their own on the Events page
 
   const load = useCallback(async () => {
     try {
@@ -65,7 +67,10 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    api('/staff/students?page=1').then((d) => setOpen(d.categoryOpen || {})).catch((err) => setMsg(errText(err)));
+    api('/staff/students?page=1').then((d) => {
+      setOpen(d.categoryOpen || {});
+      setSolo(d.sportsSolo === true);
+    }).catch((err) => setMsg(errText(err)));
   }, []);
 
   // Search waits until typing stops
@@ -83,6 +88,21 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
       const d = await api('/staff/students/category-open', { method: 'PUT', body: { category: label, open: next } });
       setOpen(d.categoryOpen);
       setMsg(`${label} registrations are ${next ? 'open' : 'closed'}.`);
+    } catch (err) {
+      setMsg(errText(err));
+    }
+  };
+
+  const toggleSolo = async () => {
+    const next = !solo;
+    const ask = next
+      ? 'Let students register on their own for Sports events?\n\nEach Sports event on the Events page gets a "Register on your own" form. CL / ACL can still register students too. The sign-ups show at the bottom of this tab, under "Sign-ups from the Events page".'
+      : 'Stop students registering on their own for Sports events?\n\nThe form goes away from the Events page; only CL / ACL can register. Everyone who already signed up is kept.';
+    if (!window.confirm(ask)) return;
+    try {
+      const d = await api('/staff/students/sports-solo', { method: 'PUT', body: { on: next } });
+      setSolo(d.sportsSolo);
+      setMsg(d.sportsSolo ? 'Sports: students can now register on their own on the Events page.' : 'Sports: only CL / ACL can register now.');
     } catch (err) {
       setMsg(errText(err));
     }
@@ -124,6 +144,17 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {solo !== null && (
+        <div className="sx-cats" role="group" aria-label="Sports: students register on their own">
+          <span className="muted small">Sports events: can students register on their own on the Events page?</span>
+          <button type="button" className={`sx-switch sx-switch-sm${solo ? ' is-on' : ''}`} onClick={toggleSolo}
+            aria-pressed={solo} disabled={readOnly}>
+            <span className="sx-knob" aria-hidden="true" />
+            Sports on your own: {solo ? 'on' : 'off'}
+          </button>
         </div>
       )}
 
@@ -252,7 +283,7 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
       )}
 
       <details className="sr-old" onToggle={(e) => setShowOld(e.currentTarget.open)}>
-        <summary>Older sign-ups from the Events page</summary>
+        <summary>Sign-ups from the Events page (Sports on your own, and older ones)</summary>
         {showOld && <EventsPageSignups readOnly={readOnly} />}
       </details>
     </div>
