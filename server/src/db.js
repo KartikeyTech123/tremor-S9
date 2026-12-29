@@ -288,6 +288,8 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS events_slug_unique ON events (slug);
 -- The event's Google Form for the online round (Google Forms tab). Used only while that switch is on.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS form_url TEXT;
+-- Where the event happens, shown on the Events page with its date (festEvents.js fills them once from the event flow)
+ALTER TABLE events ADD COLUMN IF NOT EXISTS venue TEXT;
 
 -- Every email the site tries to send (mailer.js), for the dashboard's Emails tab.
 -- type: student_registered, college_registered, college_login_created, admin_query, admin_security

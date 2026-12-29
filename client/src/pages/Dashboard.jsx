@@ -147,7 +147,7 @@ function QueriesTab({ isCp, readOnly }) {
 /* ---------------- Events & rules: the events on the Events page (CP and Events team) ---------------- */
 const STATUS_NAME = { open: 'Open for registration', coming_soon: 'Coming soon', closed: 'Closed' };
 const BLANK_EVENT = {
-  name: '', cat: 'management', tier: 'Tier 1', kind: '', status: 'open', event_date: '', podium: 3, sort: '',
+  name: '', cat: 'management', tier: 'Tier 1', kind: '', status: 'open', event_date: '', venue: '', podium: 3, sort: '',
   hook: '', facts: '', about: '', rules: ''
 };
 const toForm = (ev) => ({
@@ -207,7 +207,8 @@ function EventForm({ ev, readOnly, onSaved, onCancel }) {
               <option value={2}>1st and 2nd only</option>
             </select>
           </label>
-          <label>Date and time (optional)<input maxLength={60} value={f.event_date} onChange={set('event_date')} placeholder="e.g. 4 January, 11 am" /></label>
+          <label>Date (optional, shown on the Events page)<input maxLength={60} value={f.event_date} onChange={set('event_date')} placeholder="e.g. Sunday, 3 January 2027" /></label>
+          <label>Venue (optional, shown on the Events page)<input maxLength={120} value={f.venue} onChange={set('venue')} placeholder="e.g. Hinduja College, Worli Campus" /></label>
           <label>Order in its category (smaller comes first)<input type="number" min={0} value={f.sort} onChange={set('sort')} placeholder="Last" /></label>
         </div>
         <label>Hook: the one line on the event card<input required minLength={5} maxLength={240} value={f.hook} onChange={set('hook')} /></label>

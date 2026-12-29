@@ -28,7 +28,7 @@ const parseList = (json) => {
   }
 };
 
-const COLS = 'id, slug, category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at, form_url';
+const COLS = 'id, slug, category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, venue, sort, updated_at, form_url';
 
 /** One database row -> the shape the Events page and the dashboard use. */
 export const toEvent = (r) => ({
@@ -46,6 +46,7 @@ export const toEvent = (r) => ({
   podium: r.podium === 2 ? 2 : 3,
   status: r.status,
   event_date: r.event_date || '',
+  venue: r.venue || '',
   sort: r.sort,
   form_url: r.form_url || '',
   updated_at: r.updated_at
@@ -143,6 +144,47 @@ export async function seedFestEvents() {
   } finally {
     client.release();
   }
+}
+
+// ---------- the event flow: each event's date and venue, filled in once ----------
+// From the Season 9 event flow (client/public/videos/Tremor-Season-9-Event-Flow.pdf). Runs once per
+// SCHEDULE_VERSION and only fills a date or venue that is still empty, so changes made in the
+// dashboard (Events tab) are kept.
+const SCHEDULE_KEY = 'fest_schedule_version';
+const SCHEDULE_VERSION = 's9-event-flow-1';
+const DAY1 = ['Sunday, 3 January 2027', 'Hinduja College, Worli Campus'];
+const DAY2 = ['Monday, 4 January 2027', 'Ravindra Natya Mandir, Auditorium'];
+const TURF = ['Tuesday, 5 January 2027', 'Jain Gymkhana Turf, Marine Lines'];
+const CAFE = ['Tuesday, 5 January 2027', 'Void Gaming, Charni Road'];
+const LAWN = ['Tuesday, 5 January 2027', 'Pancharatna Lawns, Charni Road'];
+const SCHEDULE = {
+  'beyond-the-canvas': DAY1, 'merchant-s-gambit': DAY1, 'the-lost-city-of-code': DAY1, 'the-survivors': DAY1,
+  'eclipse-the-final-night': DAY1, 'point-break': DAY1, 'the-renaissance-of-betrayal': DAY1, 'bluff-bullet': DAY1,
+  sackstorm: DAY1, 'shadow-hunters': DAY1, supernova: DAY1,
+  'voices-unplugged': DAY2, 'the-rebirth-reveal': DAY2, 'summer-renaissance': DAY2,
+  'six-mania': TURF, 'bend-it-like-bekham': TURF, 'catch-me-if-you-can': TURF, 'speed-demons': TURF,
+  'dodge-the-odds': TURF, 'battle-of-titans': TURF,
+  'battlegrounds-mobile': CAFE, 'asphalt-racing-tournament': CAFE, 'valorant-championship': CAFE, 'mortal-kombat': CAFE,
+  'wrath-of-wav': LAWN
+};
+
+export async function applySchedule() {
+  if ((await one('SELECT value FROM site_settings WHERE key = $1', [SCHEDULE_KEY]))?.value === SCHEDULE_VERSION) return;
+  let filled = 0;
+  for (const [slug, [date, venue]] of Object.entries(SCHEDULE)) {
+    const res = await pool.query(
+      `UPDATE events SET event_date = COALESCE(NULLIF(event_date, ''), $2), venue = COALESCE(NULLIF(venue, ''), $3)
+        WHERE slug = $1 AND (COALESCE(event_date, '') = '' OR COALESCE(venue, '') = '')`,
+      [slug, date, venue]
+    );
+    filled += res.rowCount;
+  }
+  await pool.query(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [SCHEDULE_KEY, SCHEDULE_VERSION]
+  );
+  console.log(`Events page: date and venue filled in for ${filled} events (event flow ${SCHEDULE_VERSION}).`);
 }
 
 // ---------- a new brochure: copy eventsData.js in once per EVENTS_VERSION ----------

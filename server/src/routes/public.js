@@ -27,9 +27,9 @@ router.get('/fest-events', wrap(async (req, res) => {
   const closed = await closedCategories();
   // google_form: CL / ACL have a Google Form for this event in the college portal. The link itself is never sent here.
   const formsOn = await googleFormsOn();
-  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url }) =>
+  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url, event_date, venue }) =>
     ({
-      slug, cat, name, kind, tier, hook, facts, about, rules, podium, status: closed.has(cat) ? 'closed' : status,
+      slug, cat, name, kind, tier, hook, facts, about, rules, podium, event_date, venue, status: closed.has(cat) ? 'closed' : status,
       google_form: Boolean(formsOn && cat === FORM_CATEGORY && form_url)
     }));
   res.json({ events });

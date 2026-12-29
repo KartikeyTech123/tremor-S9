@@ -19,6 +19,18 @@ import { useIntroPlaying } from '../components/IntroGate.jsx';
 import { api } from '../lib/api.js';
 import { SITE } from '../config.js';
 import { CATEGORIES, CATEGORY_ORDER, CONDUCT, NO_SHOW, POINTS, TIERS } from '../eventsData.js';
+import { mapFor, shortDate } from '../schedule.js';
+
+// Small calendar / map-pin icons for an event's date and venue
+function Pin({ kind }) {
+  return (
+    <svg className="ev-when-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === 'date'
+        ? <><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>
+        : <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>}
+    </svg>
+  );
+}
 
 const fmt = (n) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-IN');
 const tierClass = (t) => 'ev-tier-' + t.toLowerCase().replace(/\s+/g, '');
@@ -497,6 +509,17 @@ function EventModal({ game: current, onClose, regOpen, sportsSolo, needDocs, sav
             {current.facts.map((c) => <span key={c} className="ev-chip">{c}</span>)}
           </div>
 
+          {(current.event_date || current.venue) && (
+            <div className="ev-when ev-when-lg">
+              {current.event_date && <span><Pin kind="date" />{current.event_date}</span>}
+              {current.venue && <span><Pin kind="place" />{current.venue}
+                {mapFor(current.venue) && (
+                  <a href={mapFor(current.venue)} target="_blank" rel="noopener noreferrer" data-track={`events:map:${current.slug}`}>Open in Maps</a>
+                )}
+              </span>}
+            </div>
+          )}
+
           <h3 className="ev-h3">How it works</h3>
           <p className="ev-about">{current.about}</p>
 
@@ -743,6 +766,12 @@ function CategoryView({ k, back, openGame }) {
             <span className="ev-game-name">{g.name}</span>
             <span className="ev-game-hook">{g.hook}</span>
             <span className="ev-game-meta">{g.facts[0]}</span>
+            {(g.event_date || g.venue) && (
+              <span className="ev-when">
+                {g.event_date && <span><Pin kind="date" />{shortDate(g.event_date)}</span>}
+                {g.venue && <span><Pin kind="place" />{g.venue}</span>}
+              </span>
+            )}
             <span className="ev-game-go">Rules and Registration<Go /></span>
           </button>
         ))}

@@ -5,7 +5,10 @@
 //   "Colleges"       each college: students and registrations
 //   "Students"       every student with the list of events they're in
 //   "Registrations"  one row per student per event, with all details
+//   "Team events"       registrations in team events, grouped by event, college and team
+//   "Individual events" registrations in events for one person
 //   one sheet per event category (Cultural, Sports, ...)
+//   one sheet per college (every-college download only): its registrations, by event and team
 //
 // Used by:
 //   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
@@ -13,6 +16,7 @@
 
 import ExcelJS from 'exceljs';
 import { many } from './db.js';
+import { teamSize } from './teamSize.js';
 
 const REG_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -52,7 +56,7 @@ const STRIPE_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF
 
 export function fetchRegistrationRows(collegeId = null) {
   return many(
-    `SELECT e.category, e.name AS event_name, e.event_date, r.team, p.college_id,
+    `SELECT e.id AS event_id, e.category, e.name AS event_name, e.event_date, e.facts_json, r.team, p.college_id, COALESCE(c.cc_code, c.temp_code) AS cc_code, c.name AS college_name,
             r.created_at AS registered_at,
             CASE WHEN c.cc_code IS NULL THEN c.name ELSE c.cc_code || ' – ' || c.name END AS college,
             p.full_name, p.department, p.year, p.phone, p.email, p.age,
@@ -229,8 +233,38 @@ export function buildWorkbook(registrations, students) {
   finishSheet(st, STUDENT_COLUMNS.length);
 
   addRegistrationSheet(wb, sheetName('Registrations', used), registrations);
+
+  // Team events and individual events, each on its own sheet. An event is individual when its facts
+  // say so ("Individual", "1 Participant"); with no size written, it is a team event if any of its
+  // registrations has a team number.
+  const hasTeam = new Set(registrations.filter((r) => r.team).map((r) => r.event_id));
+  const solo = new Map();
+  for (const r of registrations) {
+    if (solo.has(r.event_id)) continue;
+    let facts = [];
+    try { facts = JSON.parse(r.facts_json || '[]'); } catch { /* not a list */ }
+    const size = teamSize(Array.isArray(facts) ? facts : []);
+    solo.set(r.event_id, size.solo || (size.min === null && !hasTeam.has(r.event_id)));
+  }
+  addRegistrationSheet(wb, sheetName('Team events', used), registrations.filter((r) => !solo.get(r.event_id)));
+  addRegistrationSheet(wb, sheetName('Individual events', used), registrations.filter((r) => solo.get(r.event_id)));
+
   for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list);
 
+  // One sheet per college (only when the file has more than one), named by CC code and college
+  const byCollege = new Map();
+  for (const r of registrations) {
+    if (!byCollege.has(r.college_id)) byCollege.set(r.college_id, []);
+    byCollege.get(r.college_id).push(r);
+  }
+  if (byCollege.size > 1) {
+    const order = [...byCollege.values()].sort((a, b) => String(a[0].cc_code || a[0].college_name)
+      .localeCompare(String(b[0].cc_code || b[0].college_name), 'en', { numeric: true }));
+    for (const list of order) {
+      const first = list[0];
+      addRegistrationSheet(wb, sheetName(first.cc_code ? `${first.cc_code} ${first.college_name}` : first.college_name, used), list);
+    }
+  }
   return wb;
 }
 

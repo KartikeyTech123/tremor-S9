@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { migrate, seed, pool } from './db.js';
-import { applyEventsVersion, seedFestEvents } from './festEvents.js';
+import { applyEventsVersion, applySchedule, seedFestEvents } from './festEvents.js';
 import { siteFiles } from './siteFiles.js';
 import { visitorMiddleware, requestLogger, alert, write } from './tracking.js';
 import { csrfCheck, CSRF_COOKIE, isProd, STAFF_LOGIN_PATH, staffIpAllowed } from './security.js';
@@ -314,6 +314,7 @@ try {
   await seed();
   await seedFestEvents();
   await applyEventsVersion();
+await applySchedule(); // each event's date and venue from the event flow, once
   const blockedCount = await loadBlocked();
   console.log(`Connected to PostgreSQL and tables are ready.${blockedCount ? ` ${blockedCount} blocked IP address(es).` : ''}`);
   const server = app.listen(port, () => console.log(`Tremor server running on http://localhost:${port}`));

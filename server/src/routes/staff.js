@@ -93,6 +93,7 @@ function eventFields(b) {
     podium: Number(b.podium) === 2 ? 2 : 3,
     status: EVENT_STATUSES.includes(b.status) ? b.status : 'open',
     event_date: clean(b.event_date, 60),
+    venue: clean(b.venue, 120),
     sort: Number.isSafeInteger(Number(b.sort)) ? Math.max(0, Math.min(100000, Number(b.sort))) : 0
   };
   if (f.name.length < 2) return { error: 'Give the event a name.' };
@@ -105,7 +106,7 @@ function eventFields(b) {
 
 const eventValues = (f) => [
   f.cat, f.name, f.kind || null, f.tier, f.hook, JSON.stringify(f.facts), f.about,
-  JSON.stringify(f.rules), f.podium, f.status, f.event_date || null, f.sort, Date.now()
+  JSON.stringify(f.rules), f.podium, f.status, f.event_date || null, f.sort, Date.now(), f.venue || null
 ];
 
 router.get('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
@@ -121,8 +122,8 @@ router.post('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
   }
   const slug = await freeSlug(f.name);
   const row = await one(
-    `INSERT INTO events (category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at, slug)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+    `INSERT INTO events (category, name, kind, tier, hook, facts_json, about, rules_json, podium, status, event_date, sort, updated_at, venue, slug)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
     [...eventValues(f), slug]
   );
   write({ req, event: 'staff_action', target: `event created: ${f.name}` });
@@ -134,8 +135,8 @@ router.put('/events/:id', requireRole(...EVENT_EDITORS), wrap(async (req, res) =
   if (error) return res.status(400).json({ error });
   const row = await one(
     `UPDATE events SET category=$1, name=$2, kind=$3, tier=$4, hook=$5, facts_json=$6, about=$7, rules_json=$8,
-            podium=$9, status=$10, event_date=$11, sort=$12, updated_at=$13
-      WHERE id=$14 AND slug IS NOT NULL RETURNING *`,
+            podium=$9, status=$10, event_date=$11, sort=$12, updated_at=$13, venue=$14
+      WHERE id=$15 AND slug IS NOT NULL RETURNING *`,
     [...eventValues(f), Number(req.params.id)]
   );
   if (!row) return res.status(404).json({ error: 'Event not found. Refresh the page.' });
