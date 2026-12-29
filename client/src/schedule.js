@@ -1,10 +1,8 @@
 // client/src/schedule.js
 // The Season 9 event flow: the three days, where each one happens, and a Google Maps link to each venue.
 // Used by the pop-up shown when someone opens the site (components/SchedulePopup.jsx) and by the
-// Events page, which links an event's venue to its map. The full timetable is the PDF below.
+// Events page, which links an event's venue to its map. Times are not published on the site.
 // Each event's own date and venue are stored with the event (dashboard -> Events & rules).
-
-export const EVENT_FLOW_PDF = '/videos/Tremor-Season-9-Event-Flow.pdf';
 
 export const VENUES = {
   hinduja: { name: 'Hinduja College, Worli Campus', map: 'https://share.google/v0RoKn5QzAoPtCjkh' },

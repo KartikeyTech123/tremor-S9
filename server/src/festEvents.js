@@ -147,7 +147,7 @@ export async function seedFestEvents() {
 }
 
 // ---------- the event flow: each event's date and venue, filled in once ----------
-// From the Season 9 event flow (client/public/videos/Tremor-Season-9-Event-Flow.pdf). Runs once per
+// From the Season 9 event flow (dates and venues only; times are not published). Runs once per
 // SCHEDULE_VERSION and only fills a date or venue that is still empty, so changes made in the
 // dashboard (Events tab) are kept.
 const SCHEDULE_KEY = 'fest_schedule_version';

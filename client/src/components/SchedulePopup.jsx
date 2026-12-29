@@ -1,6 +1,6 @@
 // client/src/components/SchedulePopup.jsx
 // The pop-up a visitor sees when they open the site: the three days of Tremor, where each one happens,
-// a Google Maps link for every venue, and the full event flow (PDF). Once per browser tab session,
+// and a Google Maps link for every venue (no times). Once per browser tab session,
 // after the intro film, and only on the public pages (not the sign-in, college portal or staff pages).
 // Venues and days are in ../schedule.js. Styles: "sp-" at the end of ../styles.css.
 
@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { useIntroPlaying } from './IntroGate.jsx';
-import { DAYS, EVENT_FLOW_PDF, VENUES } from '../schedule.js';
+import { DAYS, VENUES } from '../schedule.js';
 import { SITE } from '../config.js';
 
 const SEEN_KEY = 'tremor_flow_seen';
@@ -85,8 +85,7 @@ export default function SchedulePopup() {
         </ol>
 
         <div className="sp-actions">
-          <a className="sp-btn sp-btn-main" href={EVENT_FLOW_PDF} target="_blank" rel="noopener" data-track="schedule:pdf">Full event flow (PDF)</a>
-          <Link className="sp-btn" to="/events" onClick={close} data-track="schedule:events">See the events</Link>
+          <Link className="sp-btn sp-btn-main" to="/events" onClick={close} data-track="schedule:events">See the events</Link>
           <button type="button" className="sp-btn sp-btn-ghost" onClick={close}>Close</button>
         </div>
       </div>
