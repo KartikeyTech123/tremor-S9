@@ -5,6 +5,7 @@ import { clean, isEmail } from '../validate.js';
 import { wrap } from '../contingentShared.js';
 import { listFestEvents } from '../festEvents.js';
 import { closedCategories, googleFormsOn, FORM_CATEGORY } from '../signupMode.js';
+import { capUsage } from '../caps.js';
 import { getVhods } from '../vhods.js';
 import { adminQuery } from '../mailer.js';
 
@@ -27,9 +28,10 @@ router.get('/fest-events', wrap(async (req, res) => {
   const closed = await closedCategories();
   // google_form: CL / ACL have a Google Form for this event in the college portal. The link itself is never sent here.
   const formsOn = await googleFormsOn();
-  const events = (await listFestEvents()).map(({ slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url, event_date, venue }) =>
+  const caps = await capUsage(); // an open event whose cap is reached shows as "full"
+  const events = (await listFestEvents()).map(({ id, slug, cat, name, kind, tier, hook, facts, about, rules, podium, status, form_url, event_date, venue }) =>
     ({
-      slug, cat, name, kind, tier, hook, facts, about, rules, podium, event_date, venue, status: closed.has(cat) ? 'closed' : status,
+      slug, cat, name, kind, tier, hook, facts, about, rules, podium, event_date, venue, status: closed.has(cat) ? 'closed' : status === 'open' && caps.get(String(id))?.full ? 'full' : status,
       google_form: Boolean(formsOn && cat === FORM_CATEGORY && form_url)
     }));
   res.json({ events });

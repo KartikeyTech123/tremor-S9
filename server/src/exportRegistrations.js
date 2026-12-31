@@ -8,7 +8,7 @@
 //   "Team events"       registrations in team events, grouped by event, college and team
 //   "Individual events" registrations in events for one person
 //   one sheet per event category (Cultural, Sports, ...)
-//   one sheet per college (every-college download only): its registrations, by event and team
+//   one sheet per event, named after it: its registrations, by college and team
 //
 // Used by:
 //   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
@@ -251,20 +251,13 @@ export function buildWorkbook(registrations, students) {
 
   for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list);
 
-  // One sheet per college (only when the file has more than one), named by CC code and college
-  const byCollege = new Map();
+  // One sheet per event that has registrations, named after the event, grouped by college and team
+  const byEvent = new Map();
   for (const r of registrations) {
-    if (!byCollege.has(r.college_id)) byCollege.set(r.college_id, []);
-    byCollege.get(r.college_id).push(r);
+    if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []);
+    byEvent.get(r.event_id).push(r);
   }
-  if (byCollege.size > 1) {
-    const order = [...byCollege.values()].sort((a, b) => String(a[0].cc_code || a[0].college_name)
-      .localeCompare(String(b[0].cc_code || b[0].college_name), 'en', { numeric: true }));
-    for (const list of order) {
-      const first = list[0];
-      addRegistrationSheet(wb, sheetName(first.cc_code ? `${first.cc_code} ${first.college_name}` : first.college_name, used), list);
-    }
-  }
+  for (const list of byEvent.values()) addRegistrationSheet(wb, sheetName(list[0].event_name, used), list);
   return wb;
 }
 

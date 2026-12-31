@@ -657,11 +657,14 @@ export default function CollegePortal() {
                     <div className="cd-evlist">
                       {list.map((ev) => {
                         const id = String(ev.id);
+                        // Full: no new entries. A college already in it can still fill up its own team.
+                        const full = ev.full && !Number(ev.registered) && !picks.has(id);
                         return (
-                          <label key={id} className={`cd-evpick${picks.has(id) ? ' is-on' : ''}`}>
-                            <input type="checkbox" checked={picks.has(id)} onChange={() => togglePick(id)} />
+                          <label key={id} className={`cd-evpick${full ? ' is-full' : ''}${picks.has(id) ? ' is-on' : ''}`}>
+                            <input type="checkbox" checked={picks.has(id)} disabled={full} onChange={() => togglePick(id)} />
                             {ev.name}
                             {ev.tier && <small className="cd-tier">{ev.tier}</small>}
+                            {ev.full && <small className="cd-tier">Full</small>}
                           </label>
                         );
                       })}
@@ -801,7 +804,7 @@ export default function CollegePortal() {
                           </a>
                         )}
                       </div>
-                      <span className={`cd-pill is-${ev.status}`}>{STATUS_LABEL[ev.status] || ev.status}</span>
+                      <span className={`cd-pill is-${ev.status === 'open' && ev.full ? 'full' : ev.status}`}>{ev.status === 'open' && ev.full ? 'Full' : STATUS_LABEL[ev.status] || ev.status}</span>
                       <strong aria-label={`${ev.registered} of your students`}>{ev.registered}</strong>
                     </li>
                   ))}

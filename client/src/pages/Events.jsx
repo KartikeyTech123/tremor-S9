@@ -45,7 +45,7 @@ function makeCatalog(list) {
 const CatalogCtx = createContext(makeCatalog(FALLBACK));
 const useCatalog = () => useContext(CatalogCtx);
 const isOpenEvent = (e) => !e || e.status === 'open';
-const STATUS_NOTE = { closed: 'Registrations for this event are closed.', coming_soon: 'Registrations for this event open soon. Check back in a few days.' };
+const STATUS_NOTE = { full: 'This event is full. Registrations have stopped.', closed: 'Registrations for this event are closed.', coming_soon: 'Registrations for this event open soon. Check back in a few days.' };
 const TIER_ORDER = { Flagship: 0, 'Tier 1': 1, 'Tier 2': 2 };
 
 const mq = (q) => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(q).matches;
@@ -761,7 +761,7 @@ function CategoryView({ k, back, openGame }) {
             <span className="ev-game-head">
               <span className={`ev-tier ${tierClass(g.tier)}`}>{g.tier === 'Flagship' ? '★ Flagship' : g.tier}</span>
               {g.kind && <span className="ev-game-kind">{g.kind}</span>}
-              {!isOpenEvent(g) && <span className="ev-game-status">{g.status === 'closed' ? 'Closed' : 'Opens Soon'}</span>}
+              {!isOpenEvent(g) && <span className="ev-game-status">{{ closed: 'Closed', full: 'Full' }[g.status] || 'Opens Soon'}</span>}
             </span>
             <span className="ev-game-name">{g.name}</span>
             <span className="ev-game-hook">{g.hook}</span>

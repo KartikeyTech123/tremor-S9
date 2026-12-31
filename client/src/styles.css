@@ -9626,6 +9626,12 @@ body:has(.cd) .bnav {
   background: rgba(139, 92, 246, .34)
 }
 
+/* its cap is reached: no new entries */
+.cd .cd-evpick.is-full {
+  opacity: .55;
+  cursor: not-allowed
+}
+
 .cd-evpick input {
   width: 16px;
   height: 16px;

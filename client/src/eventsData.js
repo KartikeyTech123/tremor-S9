@@ -405,7 +405,7 @@ export const CATEGORIES = {
         "hook": "Big hits, quick wickets, sharp fielding and last-over thrillers where every delivery matters.",
         "facts": [
           "7 players per Team: 5 boys + 2 girls compulsory",
-          "Cap: 16 Colleges",
+          "Cap: 16 Teams",
           "5 overs per innings"
         ],
         "about": "Welcome to the Pitch. Bring your team, step onto the pitch and take on colleges from across Mumbai. Big hits, quick wickets, sharp fielding and last-over thrillers where every delivery matters. Win your match and move one step closer to the trophy. Lose and your tournament journey comes to an end.\n\nCompete against other colleges in a fast-paced cricket tournament. Every match consists of 5 overs per innings, making every delivery crucial. The girls must be part of the playing seven in every match.\n\nRounds: Round of 16 · Quarter-finals · Semi-finals · Bronze match · Finals.",

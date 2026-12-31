@@ -28,7 +28,7 @@
 
 import crypto from 'node:crypto';
 import express from 'express';
-import { one, many, exec, pool, ACCOUNT_ROLES } from '../db.js';
+import { one, many, exec, ACCOUNT_ROLES } from '../db.js';
 import {
   httpError, wrap, exposeErrors, intId, refId, cleanEmail, cleanParticipant, text
 } from '../contingentShared.js';
@@ -43,6 +43,7 @@ import { sendRegistrationsExcel } from '../exportRegistrations.js';
 import { getSignupMode, nextTempCode, collegeRegsOpen, getRequiredDocs, closedCategories, FORM_CATEGORY, googleFormsOn } from '../signupMode.js';
 import { labelOf, CATEGORY_ORDER, EVENT_ORDER } from '../festEvents.js';
 import { teamSize } from '../teamSize.js';
+import { capUsage, withinCaps } from '../caps.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS, DOC_COLUMNS_SQL } from '../studentDocs.js';
 
 const router = express.Router();
@@ -508,7 +509,11 @@ router.get(
     // Online round: while Google Forms are on, the open Cultural events come with the link to their form.
     // The forms follow their own switch, so they stay when the category is closed above.
     const formsOn = await googleFormsOn();
+    const caps = await capUsage();
     for (const e of events) {
+      const cap = caps.get(String(e.id));
+      e.full = Boolean(cap?.full); // no new entries: every spot of its cap is taken (caps.js)
+      e.spots = cap ? { max: cap.max, left: cap.left, unit: cap.unit } : null;
       let facts = [];
       try { facts = JSON.parse(e.facts_json || '[]'); } catch { /* no facts */ }
       e.size = teamSize(Array.isArray(facts) ? facts.map(String) : []);
@@ -574,22 +579,26 @@ router.post(
       await assertPhoneFree(req.college.id, d.phone);
       // The events ticked in the form are checked first, so nothing is saved if one is not open
       const events = await chosenEvents(req.body?.event_ids);
-      const row = await one(
-        `INSERT INTO participants
-           (college_id, full_name, phone, email, department, year, age, added_by, aadhaar_file, college_id_file)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING id`,
-        [req.college.id, d.full_name, d.phone, d.email, d.department, d.year, d.age, req.account.id,
-          docs.aadhaar, docs.college_id]
-      );
-      if (events.length) {
-        await exec(
+      // The student and their events are saved together, or not at all if an event is full
+      let row;
+      await withinCaps(events.map((e) => e.id), async (client) => {
+        if (!events.length) return;
+        await client.query(
           `INSERT INTO participant_registrations (participant_id, event_id, added_by)
            SELECT $1, eid, $3 FROM unnest($2::int[]) AS eid
            ON CONFLICT (participant_id, event_id) DO NOTHING`,
           [row.id, events.map((e) => e.id), req.account.id]
         );
-      }
+      }, async (client) => {
+        row = (await client.query(
+          `INSERT INTO participants
+             (college_id, full_name, phone, email, department, year, age, added_by, aadhaar_file, college_id_file)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING id`,
+          [req.college.id, d.full_name, d.phone, d.email, d.department, d.year, d.age, req.account.id,
+            docs.aadhaar, docs.college_id]
+        )).rows[0];
+      });
       res.status(201).json({ id: row.id, events: events.map((e) => e.name) });
     } catch (err) {
       removeUploaded(req); // never keep files for a student that was not saved
@@ -665,13 +674,13 @@ router.post(
   wrap(async (req, res) => {
     const student = await ownStudent(req);
     const event = await openEvent(req.body?.event_id);
-    const row = await one(
+    const row = await withinCaps([event.id], async (client) => (await client.query(
       `INSERT INTO participant_registrations (participant_id, event_id, added_by)
        VALUES ($1, $2, $3)
        ON CONFLICT (participant_id, event_id) DO NOTHING
        RETURNING id`,
       [student.id, event.id, req.account.id]
-    );
+    )).rows[0]);
     if (!row) throw httpError(409, `${student.full_name} is already registered for ${event.name}.`);
     res.status(201).json({ id: row.id });
   })
@@ -710,11 +719,7 @@ router.put(
     const wanted = req.body?.team ? intId(req.body.team, 'team') : null; // empty = a new team
     const event = await openEvent(req.body?.event_id);
 
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      // One change at a time per college, so CL and ACL never get the same new team number
-      await client.query('SELECT id FROM colleges WHERE id = $1 FOR UPDATE', [req.college.id]);
+    const team = await withinCaps([event.id], async (client) => {
       const owned = (await client.query(
         'SELECT count(*)::int AS n FROM participants WHERE college_id = $1 AND id = ANY($2::int[])', [req.college.id, ids]
       )).rows[0].n;
@@ -726,27 +731,24 @@ router.put(
         [req.college.id, event.id, wanted]
       )).rows[0];
       if (wanted && !found) throw httpError(404, 'That team is not there any more. Reload the page.');
-      const team = wanted || last + 1;
+      const number = wanted || last + 1;
       await client.query(
         `DELETE FROM participant_registrations r USING participants p
           WHERE p.id = r.participant_id AND p.college_id = $1 AND r.event_id = $2 AND r.team = $3
             AND NOT (r.participant_id = ANY($4::int[]))`,
-        [req.college.id, event.id, team, ids]
+        [req.college.id, event.id, number, ids]
       );
       await client.query(
         `INSERT INTO participant_registrations (participant_id, event_id, added_by, team)
          SELECT pid, $2, $3, $4 FROM unnest($1::int[]) AS pid
          ON CONFLICT (participant_id, event_id) DO UPDATE SET team = EXCLUDED.team`,
-        [ids, event.id, req.account.id, team]
+        [ids, event.id, req.account.id, number]
       );
-      await client.query('COMMIT');
-      res.json({ event: event.name, team, students: ids.length });
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
+      return number;
+    }, (client) =>
+      // One change at a time per college, so CL and ACL never get the same new team number
+      client.query('SELECT id FROM colleges WHERE id = $1 FOR UPDATE', [req.college.id]));
+    res.json({ event: event.name, team, students: ids.length });
   })
 );
 
@@ -781,13 +783,13 @@ router.post(
     );
     if (owned.n !== ids.length) throw httpError(404, 'Some selected students are not in your list.');
 
-    const added = await many(
+    const added = await withinCaps([event.id], async (client) => (await client.query(
       `INSERT INTO participant_registrations (participant_id, event_id, added_by)
        SELECT pid, $2, $3 FROM unnest($1::int[]) AS pid
        ON CONFLICT (participant_id, event_id) DO NOTHING
        RETURNING id`,
       [ids, event.id, req.account.id]
-    );
+    )).rows);
     res.status(201).json({ event: event.name, added: added.length, already_registered: ids.length - added.length });
   })
 );

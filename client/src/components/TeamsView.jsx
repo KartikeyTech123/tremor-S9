@@ -53,7 +53,7 @@ function TeamForm({ start, events, students, canPick, saving, onSave, onClose, o
             <option value="">Choose an event</option>
             {groups.map(([label, list]) => (
               <optgroup key={label} label={label}>
-                {list.map((e) => <option key={e.id} value={String(e.id)}>{e.name}</option>)}
+                {list.map((e) => <option key={e.id} value={String(e.id)}>{e.name}{e.full ? ' (full: no new teams)' : ''}</option>)}
               </optgroup>
             ))}
           </select>
@@ -103,7 +103,7 @@ function TeamForm({ start, events, students, canPick, saving, onSave, onClose, o
 export default function TeamsView({ events, students, openIds, regsOpen, message, onSave, onRemove, onStart, onAddStudent }) {
   const [form, setForm] = useState(null); // { eventId, team, ids } while making or changing a team
   const [saving, setSaving] = useState(false);
-  const canPick = useMemo(() => (e) => !e.size.solo && openIds.has(String(e.id)), [openIds]);
+  const canPick = useMemo(() => (e) => !e.size.solo && openIds.has(String(e.id)) && (!e.full || Number(e.registered) > 0), [openIds]);
   const anyOpen = events.some(canPick);
 
   // Each event with its teams, and students registered for it who are not in a team yet

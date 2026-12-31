@@ -35,11 +35,12 @@ import { closedCategories, setCategoryOpen, FORM_CATEGORY, googleFormsOn, setGoo
   getRequiredDocs, SOLO_CATEGORY, sportsSoloOpen, setSportsSoloOpen } from '../signupMode.js';
 import { docUpload, uploadedDocs, removeUploaded, removeDoc, docKind, sendDoc, DOC_KINDS } from '../studentDocs.js';
 import { studentRegistered } from '../mailer.js';
+import { withinCaps } from '../caps.js';
 
 // ---------- events ----------
 // The short version the staff list and the Excel file need
-const brief = (e) => ({ slug: e.slug, name: e.name, category: e.category, cat: e.cat, tier: e.tier });
-const eventList = async () => (await listFestEvents()).map(brief);
+const brief = (e) => ({ id: e.id, slug: e.slug, name: e.name, category: e.category, cat: e.cat, tier: e.tier });
+const eventList = async () => (await listFestEvents()).map(brief).map(({ id, ...e }) => e);
 export const STATUSES = ['new', 'confirmed', 'cancelled'];
 
 // ---------- open / closed switch (stored in site_settings) ----------
@@ -155,14 +156,15 @@ async function register(req, res) {
   }
   const docs = uploadedDocs(req, { required: await getRequiredDocs() }); // Aadhaar / college ID, as switched on
 
-  const saved = await one(
+  // Refused when the event's cap is reached (caps.js)
+  const saved = await withinCaps([ev.id], async (client) => (await client.query(
     `INSERT INTO student_signups
        (event_slug, event_name, category, full_name, college, age, email, phone, terms_accepted_at, aadhaar_file, college_id_file)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10)
      ON CONFLICT DO NOTHING
      RETURNING id`,
     [ev.slug, ev.name, ev.category, row.full_name, row.college, row.age, row.email, row.phone, docs.aadhaar || null, docs.college_id || null]
-  );
+  )).rows[0]);
   if (!saved) throw httpError(409, `This email is already registered for ${ev.name}.`);
 
   write({ req, event: 'student_register', target: ev.name });
