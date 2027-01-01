@@ -11,6 +11,7 @@ const SPONSORS = [
   ['Education', 'Zest Global Education', 'Study Abroad Partner', '/images/sponsors/zest-global-education.webp'],
   ['Education', 'Inglu', 'Official Youth Outreach Partner', '/images/sponsors/inglu.webp'],
   ['Media', 'Hush App', 'Social Media Partner', '/images/sponsors/hush.webp'],
+  ['Media', 'PoliTechno', 'Startup News Media Partner', '/images/sponsors/politechno.webp'],
   ['Partners', 'Quill Cart', 'Gifting Partner'],
   ['Partners', 'Plum', 'Skincare Partner', '/images/sponsors/plum.webp'],
   ['Partners', 'Totes', 'Snack Partner', '/images/sponsors/totes.webp'],
