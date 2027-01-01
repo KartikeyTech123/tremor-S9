@@ -20,7 +20,7 @@ export default function Sponsors() {
     (acc[r.tier] = acc[r.tier] || []).push(r);
     return acc;
   }, {});
-  // the four tiers first, then any older tier still used by a sponsor
+  // these tiers first, then any older tier still used by a sponsor
   const order = [...SPONSOR_TIERS, ...Object.keys(tiers).filter((t) => !SPONSOR_TIERS.includes(t))];
 
   return (
