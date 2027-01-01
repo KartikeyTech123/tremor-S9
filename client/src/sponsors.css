@@ -1,0 +1,222 @@
+/* ==========================================================================
+   SPONSORS (/sponsors) · pages/Sponsors.jsx
+   The moving background (the crowd, the eclipse and the logos in lights) is <tremor-bg>, from public/tremor-bg/.
+     .sp-open    the first screen: the heading, with the crowd below it
+     .sp-group   one group of sponsors; tall, so its logos get their time in the sky
+     .sp-slip    the group's names: at the bottom on phones, on the left on wide screens
+   Sections have no background of their own, so the logos can be tapped through them.
+   ========================================================================== */
+
+.page-shell.sponsors {
+  max-width: none;
+  padding: 0;
+  min-height: 100svh
+}
+
+.sp-open {
+  min-height: 100svh
+}
+
+.sp-head {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(110px, 15svh, 150px) 24px 0;
+  text-align: center
+}
+
+.sp-head h1 {
+  font-size: clamp(2.3rem, min(10.4vw, 8.4svh), 4.9rem);
+  line-height: 1.1
+}
+
+.sp-head .lead {
+  margin-top: 14px;
+  text-wrap: balance
+}
+
+.sp-group {
+  min-height: 150svh;
+  padding: 0 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end
+}
+
+.sp-slip {
+  position: sticky;
+  bottom: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 18px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(157, 233, 254, .26);
+  background: rgba(2, 7, 14, .84);
+  color: #f4faff
+}
+
+.sp-slip h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 5.6vw, 2rem);
+  line-height: 1.15
+}
+
+.sp-slip>p {
+  margin: 8px 0 16px;
+  color: #c9dbe4
+}
+
+.sp-slip ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  margin: 10px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid rgba(157, 233, 254, .26);
+  list-style: none
+}
+
+.sp-slip ul.is-one {
+  grid-template-columns: minmax(0, 1fr)
+}
+
+.sp-slip li button {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 0 7px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .4s, text-shadow .4s
+}
+
+/* the dot by each name; it glows while that logo is in the sky (data-tremor-on, set by the background) */
+.sp-slip li button::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: rgba(157, 233, 254, .26);
+  transition: background .4s, box-shadow .4s
+}
+
+.sp-slip li button[data-tremor-on] {
+  text-shadow: 0 0 16px #9de9fe
+}
+
+.sp-slip li button[data-tremor-on]::before {
+  background: #fff;
+  box-shadow: 0 0 12px 3px #9de9fe
+}
+
+.sp-slip li small {
+  display: block;
+  margin-top: 1px;
+  font-size: .78rem;
+  font-weight: 400;
+  color: #7fd3ff
+}
+
+.sp-slip li button:focus-visible {
+  outline: 2px solid #9de9fe;
+  outline-offset: 2px
+}
+
+@media (hover:hover) {
+  .sp-slip li button:hover {
+    color: #9de9fe
+  }
+}
+
+@media (min-aspect-ratio:9/10) {
+  .page-shell.sponsors {
+    --sp-left: clamp(20px, 7vw, 150px)
+  }
+
+  .sp-open {
+    display: grid;
+    align-items: center;
+    padding: 0 clamp(20px, 7vw, 150px) 0 var(--sp-left)
+  }
+
+  .sp-head {
+    width: min(38vw, 560px);
+    margin: 0;
+    padding: 0;
+    text-align: left
+  }
+
+  .sp-head h1 {
+    font-size: clamp(2rem, 4.6vw, 4.6rem)
+  }
+
+  .sp-head .lead {
+    margin-left: 0
+  }
+
+  .sp-group {
+    padding: 0 clamp(20px, 7vw, 150px) 0 var(--sp-left);
+    justify-content: flex-start
+  }
+
+  /* --tall: about how tall the card is, so it sits in the middle of the screen, below the menu */
+  .sp-slip {
+    top: max(100px, calc(50svh - var(--tall) / 2));
+    bottom: auto;
+    width: min(36vw, 460px);
+    margin: max(100px, calc(50svh - var(--tall) / 2)) 0 30svh;
+    padding: 22px 24px 18px
+  }
+
+  .sp-slip ul {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .sp-slip li button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px
+  }
+
+  .sp-slip li small {
+    margin: 0;
+    flex: none;
+    max-width: 55%;
+    text-align: right
+  }
+}
+
+/* the menu stands on the left edge here: keep the text clear of it */
+@media (min-aspect-ratio:9/10) and (min-width:901px) {
+  .page-shell.sponsors {
+    --sp-left: max(160px, 10.5vw)
+  }
+}
+
+/* wide but short screens (a phone on its side, a small laptop window) */
+@media (min-aspect-ratio:9/10) and (max-height:640px) {
+  .sp-slip {
+    top: 84px;
+    max-height: calc(100svh - 98px);
+    margin-top: 84px;
+    padding: 12px 18px 8px;
+    overflow-y: auto
+  }
+}
