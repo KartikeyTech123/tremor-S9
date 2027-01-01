@@ -33,7 +33,8 @@ export const VHODS = {
   pr: [
     v('pr-00028', 'DSC00028', '/images/team-vhods/pr-00028.webp'),
     v('pr-09935', 'DSC09935', '/images/team-vhods/pr-09935.webp'),
-    v('pr-09987', 'DSC09987', '/images/team-vhods/pr-09987.webp')
+    v('pr-09987', 'DSC09987', '/images/team-vhods/pr-09987.webp'),
+    v('pr-1230', 'WhatsApp Image 2026-12-30 at 12.27.22 AM', '/images/team-vhods/pr-1230.webp')
   ],
   marketing: [
     v('marketing-08393', 'DSC08393', '/images/team-vhods/marketing-08393.webp'),
