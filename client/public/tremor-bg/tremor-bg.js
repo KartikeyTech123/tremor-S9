@@ -24,6 +24,7 @@
   Both:
     data-tremor-list="/a.jpg /b.jpg"  on a section, instead of data-tremor-photos: each picture's own address, separated by spaces.
     data-tremor-lights="/a.png …"     with it, on a sponsors section: each logo with a clear background, for the sky.
+    data-tremor-cards="/a.png …"      with that: each logo as it really is. The lights turn into it once they have formed the logo.
                                       (Added for the Tremor site, together with the lines marked "Tremor site": keep them when this file is replaced.)
     data-tremor-open="1"              on a button: opens that season's album, or that group's logos
     data-tremor-header                on the page's heading block. The scene keeps clear of it.
@@ -594,7 +595,7 @@ void main(){
     }
 
     lay() {
-      const el = this.el, sets = [...el.sets.values()].sort((a, b) => a.n - b.n), key = sets.map((s) => `${s.n}:${s.count}`).join(); if (key === this.key) return; this.key = key; this.items = [];
+      const el = this.el, sets = [...el.sets.values()].sort((a, b) => a.n - b.n), key = sets.map((s) => `${s.n}:${s.count}`).join(); if (key === this.key) return; this.key = key; (this.pics || []).forEach((p) => p.remove()); this.pics = []; this.items = [];
       this.groups = sets.map((set) => { const n = set.items.length || Math.ceil(set.count / set.each), G = { set, at: 0, list: Array.from({ length: n }, (_, i) => ({ set, i, photo: i * set.each, lit: 0, glow: 0, flare: 0, pts: null })) }; this.items.push(...G.list); return G; });
     }
     async load(G, across) {
@@ -622,13 +623,22 @@ void main(){
     }
     slot(i, v) { const n = this.items.length, a = -Math.PI / 2 + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.min(.34, 3.9 / Math.max(n, 1)), r = v.er * mix(1.62, 2.2, v.a), q = v.room / Math.max(this.V.last.room, 1), k = (this.places[i] || [0, 0, 1]).map((x) => x * mix(1, q, v.b)), b = ease(v.b * 1.5 - .3); return { x: v.ex + mix(Math.cos(a) * r, k[0], b), y: v.ey + mix(Math.sin(a) * r, k[1], b), half: mix(v.er * .30, k[2], b), open: b }; }
 
+    /* the real logo, k: how much of it shows. x, y, half in CSS pixels */
+    card(it, k, x, y, half) {
+      if (!it.set) return 0; const url = it.set.cards[it.i]; if (!url) return 0;
+      if (k < .004) { if (it.img && it.shown) { it.img.style.visibility = 'hidden'; it.img.style.opacity = it.shown = 0; } return 0; }
+      if (!it.img) { it.img = new Image(); it.img.alt = ''; it.img.decoding = 'async'; it.img.onload = () => this.el.wake(); it.img.src = url; this.el.shadowRoot.append(it.img); this.pics = (this.pics || []).concat(it.img); }
+      if (!it.img.complete || !it.img.naturalWidth) return 0;
+      const d = this.el.dpr / this.el.scale, n = Math.round(half * 2), st = it.img.style; it.shown = k; st.visibility = 'visible'; st.opacity = k.toFixed(3); st.width = st.height = n + 'px'; st.transform = `translate(${Math.round((x - n / 2) * d) / d}px,${Math.round((y - n / 2) * d) / d}px)`; return k;
+    }
+
     /* whose name is in the sky */
     turn(dt, s) {
       const N = this.groups.length, el = this.el, calm = el.calm, g = Math.round(s), c = this.now; let want = c && c.it, G = null;
-      if (g <= 0) want = null; else if (g > N) want = this.sign; else { G = this.groups[g - 1]; if (!calm && c && c.it.set === G.set && c.p >= 1 && G.list.length > 1 && (this.rest += dt) > (this.stay || 2.6)) { let n = G.at; do n = (n + 1) % G.list.length; while (n !== G.at && !G.list[n].pts); G.at = n; this.rest = this.stay = 0; } want = G.list[G.at]; if (want.gone) { const i = G.list.findIndex((x) => x.pts); if (i >= 0) want = G.list[G.at = i]; } }
-      if (want !== (c && c.it) && (!want || want.pts)) { if (c) this.going.push({ ...c, up: 0, a: 1 }); this.now = want ? { it: want, p: calm ? 1 : 0 } : null; this.rest = 0; }
-      const n = this.now; if (n && n.p < 1) { n.p = Math.min(1, n.p + dt / 2.1); el.busy = Math.max(el.busy, .2); if (n.p >= 1) this.flash = 1; }
-      for (const o of this.going) { if (calm) o.up = 1; o.up += dt / 1.5; if (o.it.sign) o.a -= dt / .5; if (o.up >= 1) { o.a = 0; if (!o.it.lit) o.it.flare = 1; o.it.lit = 1; } el.busy = Math.max(el.busy, .2); } this.going = this.going.filter((o) => o.a > 0);
+      if (g <= 0) want = null; else if (g > N) want = this.sign; else { G = this.groups[g - 1]; if (!calm && c && c.it.set === G.set && c.p >= 1 && G.list.length > 1 && (this.rest += dt) > (this.stay || 3.6)) { let n = G.at; do n = (n + 1) % G.list.length; while (n !== G.at && !G.list[n].pts); G.at = n; this.rest = this.stay = 0; } want = G.list[G.at]; if (want.gone) { const i = G.list.findIndex((x) => x.pts); if (i >= 0) want = G.list[G.at = i]; } }
+      if (want !== (c && c.it) && (!want || want.pts)) { if (c) this.going.push({ ...c, up: 0, a: 1 }); this.now = want ? { it: want, p: calm ? 1 : 0, card: calm ? 1 : 0 } : null; this.rest = 0; }
+      const n = this.now; if (n && n.p < 1) { n.p = Math.min(1, n.p + dt / 2.1); el.busy = Math.max(el.busy, .2); if (n.p >= 1) this.flash = 1; } if (n && n.p > .93 && n.card < 1) { n.card = Math.min(1, n.card + dt / .5); el.busy = Math.max(el.busy, .2); }
+      for (const o of this.going) { if (calm) o.up = 1; o.up += dt / 1.5; o.card = Math.max(0, (o.card || 0) - dt / .3); if (o.it.sign) o.a -= dt / .5; if (o.up >= 1) { o.a = 0; if (!o.it.lit) o.it.flare = 1; o.it.lit = 1; } el.busy = Math.max(el.busy, .2); } this.going = this.going.filter((o) => o.a > 0);
       const all = s > N + .3; for (const it of this.items) { it.glow += ((it.lit || all ? 1 : 0) - it.glow) * Math.min(1, calm ? 1 : dt * 3); it.flare *= Math.exp(-dt * 2); } this.flash *= Math.exp(-dt * 2.4); if (this.flash > .02) el.busy = Math.max(el.busy, .1);
       this.rise += ((g <= 0 ? 1 : 0) - this.rise) * Math.min(1, calm ? 1 : dt * 2.2); const mark = n && n.it.set ? `${n.it.set.n}/${n.it.i}` : ''; if (mark !== this.mark) { this.mark = mark; for (const q of this.groups) (q.set.els || []).forEach((e, i) => e.toggleAttribute('data-tremor-on', `${q.set.n}/${i}` === mark)); }
     }
@@ -640,7 +650,7 @@ void main(){
     }
     /* one chosen moment, for posters and screenshots: which logo of the group, and how far it has formed */
     stage(s, i = 0, p = 1) {
-      this.lay(); this.words(); const N = this.groups.length, g = Math.round(s), G = this.groups[g - 1], it = g <= 0 ? null : g > N ? this.sign : G.list[i % G.list.length]; if (G) G.at = i % G.list.length; this.now = it ? { it, p } : null; this.going = []; this.flash = this.on = 0; this.air = null; this.rise = g <= 0 ? 1 : 0;
+      this.lay(); this.words(); const N = this.groups.length, g = Math.round(s), G = this.groups[g - 1], it = g <= 0 ? null : g > N ? this.sign : G.list[i % G.list.length]; if (G) G.at = i % G.list.length; this.now = it ? { it, p, card: p >= 1 ? 1 : 0 } : null; this.going = []; this.flash = this.on = 0; this.air = null; this.rise = g <= 0 ? 1 : 0;
       for (const x of this.items) { x.lit = x.glow = s > N + .4 || x.set.n < g || (x.set.n === g && x.i < i) ? 1 : 0; x.flare = 0; }
     }
 
@@ -667,16 +677,16 @@ void main(){
       if (this.rise > .01) for (const [q, mode] of [[this.comet, g.LINES], [this.stream, g.POINTS]]) { const line = mode === g.LINES; u = use(q); g.uniform4f(u.uSun, X(v.ex), Y(v.ey), v.er * D, 0); g.uniform1f(u.uA, this.rise * (line ? .42 : 1.25)); g.uniform1f(u.uTail, .016); attr(q, 'aS', line ? this.seed2 : this.seed, 4); if (line) attr(q, 'aE', this.ends, 1); else if (q.a.aE != null) g.vertexAttrib1f(q.a.aE, 0); g.drawArrays(mode, 0, this.flow * (line ? 2 : 1)); }
 
       // logos that have had their moment stay up there; on the last screen they stand round the sun
-      this.items.forEach((it, i) => { if (it.glow < .01) return; const k = this.slot(i, v), a = it.glow * (1 - k.open), t = it.pts ? it.pts.tint : [.8, .93, 1];
+      const held = new Set(); this.items.forEach((it, i) => { if (it.glow < .01) return; const k = this.slot(i, v), a = it.glow * (1 - k.open), t = it.pts ? it.pts.tint : [.8, .93, 1];
         if (a > .01) { u = use(this.glint); g.uniform4f(u.uBox, X(k.x), Y(k.y), D * Math.max(v.er * .46, 15) * (1 + 1.1 * it.flare), 0); g.uniform3fv(u.uTint, t); g.uniform1f(u.uA, a * (.75 + .25 * Math.sin(S.t * 1.7 + i * 2.1) + 1.2 * it.flare)); attr(this.glint, 'p', this.quad, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
-        if (k.open > .01 && it.pts) { u = use(this.logo); g.uniform4f(u.uBox, X(k.x), Y(k.y), D * k.half, 0); g.uniform1i(u.tLogo, bind(0, it.pts.small)); g.uniform1f(u.uA, it.glow * k.open * .95); g.uniform1f(u.uSweep, ((S.t * .35 + i * .17) % 3) * 1.2 - .6); attr(this.logo, 'p', this.quad, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } });
+        if (k.open > .01 && it.set.cards[it.i] && !(c && c.it === it) && !this.going.some((o) => o.it === it) && this.card(it, it.glow * k.open, k.x, k.y, k.half * .90)) held.add(it); else if (k.open > .01 && it.pts) { u = use(this.logo); g.uniform4f(u.uBox, X(k.x), Y(k.y), D * k.half, 0); g.uniform1i(u.tLogo, bind(0, it.pts.small)); g.uniform1f(u.uA, it.glow * k.open * .95); g.uniform1f(u.uSweep, ((S.t * .35 + i * .17) % 3) * 1.2 - .6); attr(this.logo, 'p', this.quad, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } });
 
       const turn = this.orbit + calm * .13 * Math.sin(S.t * .45) + S.lx * .35, fly = (o, up, a, slot) => {
-        const k = o.it.pts, e = ease(up), box = [lx, ly, half * D], tails = o.p < 1 && up <= 0 && !el.calm, side = slot && slot.x < L.x ? -1 : 1, to = slot ? [mix(lx, X(slot.x), e) + side * Math.sin(Math.PI * e) * v.er * D * 2.3, mix(ly, Y(slot.y), e), mix(1, slot.half / half, e), e] : [lx, ly, 1, 0];
-        const face = ease(o.p * 5 - 4) * a * (1 - ease(up * 4 - 3)); if (face > .01) { u = use(this.logo); g.uniform4f(u.uBox, to[0], to[1], box[2] * to[2], turn); g.uniform1i(u.tLogo, bind(0, e > .55 ? k.small : k.big)); g.uniform1f(u.uA, face * (.26 + .40 * this.flash + .45 * ease(up * 4))); g.uniform1f(u.uSweep, (S.t * .55 % 4.2) / 2 - .55); attr(this.logo, 'p', this.quad, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
-        for (const q of tails ? [this.tail, this.light] : [this.light]) { const line = q === this.tail; u = use(q); attr(q, 'aT', line ? k.pos2 : k.pos, 4); attr(q, 'aC', line ? k.col2 : k.col, 4, g.UNSIGNED_BYTE, true); attr(q, 'aS', line ? this.seed2 : this.seed, 4); g.uniform4f(u.uLogo, ...box, 0); g.uniform4f(u.uUp, ...to); g.uniform4f(u.uTouch, X(S.px || 0), Y(S.py || 0), Math.min(w, h) * .13 * D, S.hot * calm); g.uniform1f(u.uTurn, turn); g.uniform1f(u.uP, o.p); g.uniform1f(u.uA, a * (line ? .34 : 1)); g.uniform1f(u.uGap, Math.max(k.gap * half * D, 1.1 * D)); g.uniform1f(u.uTail, .030); g.drawArrays(line ? g.LINES : g.POINTS, 0, line ? k.n2 : up > .6 ? Math.ceil(k.n * .35) : k.n); }
+        held.add(o.it); const k = o.it.pts, real = this.card(o.it, ease(o.card || 0) * a, L.x, L.y, half), e = ease(up), box = [lx, ly, half * D], tails = o.p < 1 && up <= 0 && !el.calm, side = slot && slot.x < L.x ? -1 : 1, to = slot ? [mix(lx, X(slot.x), e) + side * Math.sin(Math.PI * e) * v.er * D * 2.3, mix(ly, Y(slot.y), e), mix(1, slot.half / half, e), e] : [lx, ly, 1, 0];
+        const turned = turn * (1 - ease(o.card || 0)), face = (1 - real) * ease(o.p * 5 - 4) * a * (1 - ease(up * 4 - 3)); if (face > .01) { u = use(this.logo); g.uniform4f(u.uBox, to[0], to[1], box[2] * to[2], turned); g.uniform1i(u.tLogo, bind(0, e > .55 ? k.small : k.big)); g.uniform1f(u.uA, face * (.26 + .40 * this.flash + .45 * ease(up * 4))); g.uniform1f(u.uSweep, (S.t * .55 % 4.2) / 2 - .55); attr(this.logo, 'p', this.quad, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+        if (real < .996) for (const q of tails ? [this.tail, this.light] : [this.light]) { const line = q === this.tail; u = use(q); attr(q, 'aT', line ? k.pos2 : k.pos, 4); attr(q, 'aC', line ? k.col2 : k.col, 4, g.UNSIGNED_BYTE, true); attr(q, 'aS', line ? this.seed2 : this.seed, 4); g.uniform4f(u.uLogo, ...box, 0); g.uniform4f(u.uUp, ...to); g.uniform4f(u.uTouch, X(S.px || 0), Y(S.py || 0), Math.min(w, h) * .13 * D, S.hot * calm); g.uniform1f(u.uTurn, turned); g.uniform1f(u.uP, o.p); g.uniform1f(u.uA, a * (1 - real) * (line ? .34 : 1)); g.uniform1f(u.uGap, Math.max(k.gap * half * D, 1.1 * D)); g.uniform1f(u.uTail, .030); g.drawArrays(line ? g.LINES : g.POINTS, 0, line ? k.n2 : up > .6 ? Math.ceil(k.n * .35) : k.n); }
       };
-      for (const o of this.going) fly(o, clamp(o.up), o.a, this.slot(this.items.indexOf(o.it), v)); if (pts) fly(c, 0, 1, null); g.disable(g.BLEND); (this.used || []).forEach((l) => g.disableVertexAttribArray(l)); this.used = [];
+      for (const o of this.going) fly(o, clamp(o.up), o.a, this.slot(this.items.indexOf(o.it), v)); if (pts) fly(c, 0, 1, null); this.items.forEach((it) => { if (it.shown && !held.has(it)) this.card(it, 0); }); g.disable(g.BLEND); (this.used || []).forEach((l) => g.disableVertexAttribArray(l)); this.used = [];
     }
 
     hit(x, y) {                                     // the logo in the sky, or one that has its place round the sun
@@ -707,6 +717,7 @@ void main(){
       root.innerHTML = `<style>
         :host{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:0;overflow:hidden;pointer-events:none;background:#00030a center/cover no-repeat}
         canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .7s}canvas.on{opacity:1}
+        img{position:absolute;left:0;top:0;opacity:0;object-fit:contain;visibility:hidden;filter:drop-shadow(0 6px 26px rgba(120,190,255,.28))}
       </style><canvas></canvas>`;
       this.canvas = root.querySelector('canvas');
       this.off = [];
@@ -937,7 +948,7 @@ void main(){
         const names = [...el.querySelectorAll('[data-tremor-name]')], each = +el.getAttribute('data-tremor-each') || 1, split = (a) => (el.getAttribute(a) || '').split(' ').filter(Boolean), files = split('data-tremor-list'), dir = files.length ? '/' : el.getAttribute('data-tremor-photos'), count = files.length || +el.getAttribute('data-tremor-count') || names.length * each;
         if (dir && count && !this.sets.has(n)) {
           const d = dir.endsWith('/') ? dir : dir + '/', name = el.querySelector('h1,h2,h3'), of = (x, a) => (x.getAttribute('data-tremor-' + a) || '').trim();
-          this.sets.set(n, { n, dir: d, count, each, els: names, lights: split('data-tremor-lights'), sheet: !files.length, state: '', ready: 0, title: name ? name.textContent.trim() : `Season ${n}`, items: names.map((x) => ({ name: of(x, 'name'), line: of(x, 'line'), link: /^(https?:|\/)/.test(of(x, 'link')) ? of(x, 'link') : '' })), url: (i) => files[i] || d + String(i + 1).padStart(2, '0') + '.jpg' });
+          this.sets.set(n, { n, dir: d, count, each, els: names, lights: split('data-tremor-lights'), cards: split('data-tremor-cards'), sheet: !files.length, state: '', ready: 0, title: name ? name.textContent.trim() : `Season ${n}`, items: names.map((x) => ({ name: of(x, 'name'), line: of(x, 'line'), link: /^(https?:|\/)/.test(of(x, 'link')) ? of(x, 'link') : '' })), url: (i) => files[i] || d + String(i + 1).padStart(2, '0') + '.jpg' });
           this.first = Math.max(this.first || 0, n); document.body.style.touchAction = 'pan-y pinch-zoom';      // sideways swipes belong to the scene
         }
       }

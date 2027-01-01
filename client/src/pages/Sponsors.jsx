@@ -1,5 +1,5 @@
 // Sponsors (/sponsors): a crowd under the eclipse holds up its phones, and the lights rise and write each
-// sponsor's logo in the sky. The logos of a group take turns; tapping a name lights up its logo, and tapping
+// sponsor's logo in the sky, then turn into the real logo, sharp and in its own colours. The logos of a group take turns; tapping a name lights up its logo, and tapping
 // the logo (or the name again) opens that sponsor. At the end every logo stands round the sun.
 // The scene is TremorBackground, scene "sponsors" (client/public/tremor-bg/). It follows the sections
 // below by their data-tremor-* attributes. Styles: ../sponsors.css.
@@ -32,7 +32,7 @@ function makeGroups(rows) {
 
 export default function Sponsors() {
   const [rows, setRows] = useState([]);
-  const [pictures, setPictures] = useState(null); // { plate, light } of each sponsor, in the order of the groups
+  const [pictures, setPictures] = useState(null); // { card, plate, light } of each sponsor, in the order of the groups
   useEffect(() => { api('/sponsors').then(setRows).catch(() => setRows([])); }, []);
   const groups = useMemo(() => makeGroups(rows), [rows]);
 
@@ -40,7 +40,7 @@ export default function Sponsors() {
     if (!groups.length) return undefined;
     let made = [];
     let gone = false;
-    const drop = () => made.forEach((p) => { URL.revokeObjectURL(p.plate); URL.revokeObjectURL(p.light); });
+    const drop = () => made.forEach((p) => Object.values(p).forEach((url) => URL.revokeObjectURL(url)));
     Promise.all(groups.flatMap((g) => g.list).map(sponsorPictures)).then((list) => {
       made = list;
       if (gone) drop(); else setPictures(list);
@@ -65,7 +65,7 @@ export default function Sponsors() {
         at += g.list.length;
         return (
           <section className="sp-group" key={`${g.title} ${i}`} data-tremor-group={i + 1}
-            {...(mine ? { 'data-tremor-list': mine.map((p) => p.plate).join(' '), 'data-tremor-lights': mine.map((p) => p.light).join(' ') } : {})}>
+            {...(mine ? { 'data-tremor-list': mine.map((p) => p.plate).join(' '), 'data-tremor-lights': mine.map((p) => p.light).join(' '), 'data-tremor-cards': mine.map((p) => p.card).join(' ') } : {})}>
             <article className="sp-slip" data-tremor-card style={{ '--tall': `${104 + 48 * g.list.length}px` }}>
               <h2 className="chrome-text">{g.title}</h2>
               <ul className={g.list.length === 1 ? 'is-one' : undefined}>
