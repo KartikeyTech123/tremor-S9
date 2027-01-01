@@ -10,6 +10,9 @@
 //   one sheet per event category (Cultural, Sports, ...)
 //   one sheet per event, named after it: its registrations, by college and team
 //
+// Highlights (see excelLook.js): each category has its own colour, in the cells and on the sheet tabs;
+// red = phone, email, department or year missing; yellow = a student or college with no event yet.
+//
 // Used by:
 //   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
 //   CL / ACL                  -> only their own college
@@ -17,6 +20,7 @@
 import ExcelJS from 'exceljs';
 import { many } from './db.js';
 import { teamSize } from './teamSize.js';
+import { finishLook, colours, YELLOW } from './excelLook.js';
 
 const REG_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -48,9 +52,7 @@ const STUDENT_COLUMNS = [
   { header: 'Events', key: 'events', width: 60 }
 ];
 
-const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF03070B' } };
-const HEADER_FONT = { bold: true, color: { argb: 'FF9FE9FF' } };
-const STRIPE_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF8FF' } };
+const HEAD = { font: 'FF9FE9FF', fill: 'FF03070B' };
 
 // ---------- data ----------
 
@@ -119,27 +121,19 @@ function eventDateCell(value) {
   return s;
 }
 
-function finishSheet(ws, columnCount) {
-  const header = ws.getRow(1);
-  header.font = HEADER_FONT;
-  header.fill = HEADER_FILL;
-  header.height = 20;
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
-  if (ws.rowCount > 1) {
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnCount } };
-  }
-}
+const categoryOf = (r) => (r.category || '').trim() || 'Uncategorised';
 
-function addRegistrationSheet(wb, name, rows) {
+// tint: colour of each category
+function addRegistrationSheet(wb, name, rows, tint, tab) {
   const ws = wb.addWorksheet(name);
   ws.columns = REG_COLUMNS;
   rows.forEach((r, i) => {
-    const row = ws.addRow({
+    ws.addRow({
       sr: i + 1,
       college: r.college,
       event: r.event_name,
-      category: r.category || '',
-      team: r.team ? `Team ${r.team}` : '',
+      category: categoryOf(r),
+      team: r.team || '', // a number shown as "Team 2", so Team 10 sorts after Team 2
       eventDate: eventDateCell(r.event_date),
       name: r.full_name,
       department: r.department || '',
@@ -150,11 +144,15 @@ function addRegistrationSheet(wb, name, rows) {
       addedBy: r.added_by_name ? `${r.added_by_name} (${String(r.added_by_role).toUpperCase()})` : '',
       registeredAt: toDate(r.registered_at)
     });
-    if (i % 2 === 1) row.fill = STRIPE_FILL;
   });
+  ws.getColumn('team').numFmt = '"Team "0';
+  ws.getColumn('team').alignment = { horizontal: 'left' };
   ws.getColumn('eventDate').numFmt = 'dd-mmm-yyyy';
   ws.getColumn('registeredAt').numFmt = 'dd-mmm-yyyy hh:mm';
-  finishSheet(ws, REG_COLUMNS.length);
+  finishLook(ws, {
+    head: HEAD, tab, bold: ['name'], missing: ['phone', 'email', 'department', 'year'], groups: ['event', 'college', 'team'],
+    values: { category: [...tint] }
+  });
 }
 
 export function buildWorkbook(registrations, students) {
@@ -165,10 +163,12 @@ export function buildWorkbook(registrations, students) {
 
   const byCategory = new Map();
   for (const r of registrations) {
-    const cat = (r.category || '').trim() || 'Uncategorised';
+    const cat = categoryOf(r);
     if (!byCategory.has(cat)) byCategory.set(cat, []);
     byCategory.get(cat).push(r);
   }
+
+  const tint = colours(byCategory.keys());
 
   // Summary: per event
   const summary = wb.addWorksheet(sheetName('Summary', used));
@@ -188,8 +188,11 @@ export function buildWorkbook(registrations, students) {
     }
     for (const [event, e] of perEvent) summary.addRow({ category: cat, event, count: e.count, teams: e.teams.size || '' });
   }
+  // an empty row keeps TOTAL at the bottom when the list is sorted
+  const lastEvent = summary.rowCount;
+  summary.addRow({});
   summary.addRow({ category: 'TOTAL', event: '', count: registrations.length }).font = { bold: true };
-  finishSheet(summary, 4);
+  finishLook(summary, { head: HEAD, last: lastEvent, bold: ['event'], values: { category: [...tint] } });
 
   // Colleges
   const perCollege = new Map();
@@ -210,13 +213,13 @@ export function buildWorkbook(registrations, students) {
   [...perCollege.entries()]
     .sort((a, b) => b[1].registrations - a[1].registrations)
     .forEach(([college, c]) => colleges.addRow({ college, ...c }));
-  finishSheet(colleges, 4);
+  finishLook(colleges, { head: HEAD, bold: ['college'], values: { registrations: [[0, YELLOW]] } });
 
   // Students
   const st = wb.addWorksheet(sheetName('Students', used));
   st.columns = STUDENT_COLUMNS;
   students.forEach((s, i) => {
-    const row = st.addRow({
+    st.addRow({
       sr: i + 1,
       college: s.college,
       name: s.full_name,
@@ -228,11 +231,10 @@ export function buildWorkbook(registrations, students) {
       eventCount: s.event_count,
       events: s.events
     });
-    if (i % 2 === 1) row.fill = STRIPE_FILL;
   });
-  finishSheet(st, STUDENT_COLUMNS.length);
+  finishLook(st, { head: HEAD, bold: ['name'], missing: ['phone', 'email', 'department', 'year'], groups: ['college'], values: { eventCount: [[0, YELLOW]] } });
 
-  addRegistrationSheet(wb, sheetName('Registrations', used), registrations);
+  addRegistrationSheet(wb, sheetName('Registrations', used), registrations, tint);
 
   // Team events and individual events, each on its own sheet. An event is individual when its facts
   // say so ("Individual", "1 Participant"); with no size written, it is a team event if any of its
@@ -246,10 +248,10 @@ export function buildWorkbook(registrations, students) {
     const size = teamSize(Array.isArray(facts) ? facts : []);
     solo.set(r.event_id, size.solo || (size.min === null && !hasTeam.has(r.event_id)));
   }
-  addRegistrationSheet(wb, sheetName('Team events', used), registrations.filter((r) => !solo.get(r.event_id)));
-  addRegistrationSheet(wb, sheetName('Individual events', used), registrations.filter((r) => solo.get(r.event_id)));
+  addRegistrationSheet(wb, sheetName('Team events', used), registrations.filter((r) => !solo.get(r.event_id)), tint);
+  addRegistrationSheet(wb, sheetName('Individual events', used), registrations.filter((r) => solo.get(r.event_id)), tint);
 
-  for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list);
+  for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list, tint, tint.get(cat));
 
   // One sheet per event that has registrations, named after the event, grouped by college and team
   const byEvent = new Map();
@@ -257,7 +259,7 @@ export function buildWorkbook(registrations, students) {
     if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []);
     byEvent.get(r.event_id).push(r);
   }
-  for (const list of byEvent.values()) addRegistrationSheet(wb, sheetName(list[0].event_name, used), list);
+  for (const list of byEvent.values()) addRegistrationSheet(wb, sheetName(list[0].event_name, used), list, tint, tint.get(categoryOf(list[0])));
   return wb;
 }
 

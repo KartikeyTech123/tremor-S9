@@ -4,25 +4,26 @@
 //   "Colleges"  one row per college: CC code, college, CL and ACL name / phone / e-mail, when it registered
 //   "Logins"    one row per CL / ACL login, in the order they registered
 //
+// Highlights: red = a detail is missing or the person never signed in; yellow = no students or registrations yet.
+//
 // Used by CP and PR HOD (Colleges tab -> "Download sign-ups").
 
 import ExcelJS from 'exceljs';
 import { many } from './db.js';
+import { finishLook, YELLOW } from './excelLook.js';
 
 const num = (code) => {
   const m = /^(?:CC|TC)-(\d+)$/i.exec(code || '');
   return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
 };
 
-const HEAD = { bold: true, color: { argb: 'FFFFFFFF' } };
-const FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3A5E' } };
+const HEAD = { font: 'FFFFFFFF', fill: 'FF0B3A5E' };
 
-function sheet(wb, name, columns, rows) {
-  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+function sheet(wb, name, columns, rows, look) {
+  const ws = wb.addWorksheet(name);
   ws.columns = columns;
-  ws.getRow(1).eachCell((c) => { c.font = HEAD; c.fill = FILL; c.alignment = { vertical: 'middle' }; });
   rows.forEach((r) => ws.addRow(r));
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  finishLook(ws, { head: HEAD, ...look });
   return ws;
 }
 
@@ -83,7 +84,11 @@ export async function buildSignupsWorkbook({ kind = 'all' } = {}) {
     aclName: c.acl_name || '', aclPhone: c.acl_phone || '', acl: c.acl_email || '', aclLast: when(c.acl_last),
     students: c.students, registrations: c.registrations,
     at: when(c.created_at)
-  })));
+  })), {
+    bold: ['college'],
+    missing: ['clName', 'clPhone', 'cl', 'clLast', 'aclName', 'aclPhone', 'acl', 'aclLast'],
+    values: { students: [[0, YELLOW]], registrations: [[0, YELLOW]] }
+  });
 
   sheet(wb, 'Logins', [
     { header: 'Sr No', key: 'sr', width: 7 },
@@ -97,7 +102,9 @@ export async function buildSignupsWorkbook({ kind = 'all' } = {}) {
     { header: 'Email', key: 'email', width: 34 },
     { header: 'Registered', key: 'at', width: 18, style: { numFmt: fmt } },
     { header: 'Last sign-in', key: 'last', width: 18, style: { numFmt: fmt } }
-  ], logins.map((a, i) => ({ sr: i + 1, cc: a.cc_code || '', temp: a.temp_code || '', college: a.college, city: a.city || '', role: a.role.toUpperCase(), name: a.name || '', phone: a.phone || '', email: a.email, at: when(a.created_at), last: when(a.last_login_at) })));
+  ], logins.map((a, i) => ({ sr: i + 1, cc: a.cc_code || '', temp: a.temp_code || '', college: a.college, city: a.city || '', role: a.role.toUpperCase(), name: a.name || '', phone: a.phone || '', email: a.email, at: when(a.created_at), last: when(a.last_login_at) })), {
+    bold: ['name'], missing: ['name', 'phone', 'last']
+  });
   return wb;
 }
 

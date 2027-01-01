@@ -6,14 +6,22 @@
 //   "By event"    how many students each event has (new / confirmed / cancelled)
 //   one sheet per category (Management, Cultural, Sports, E-Sports)
 //
+// Highlights: yellow = New, green = Confirmed / Uploaded, grey = Cancelled, red = a card is missing.
+//
 // Used by CP and PR HOD (Dashboard -> Student registrations -> Download Excel).
 
 import ExcelJS from 'exceljs';
+import { finishLook, GREEN, GREY, RED, YELLOW } from './excelLook.js';
 
-const HEAD = { bold: true, color: { argb: 'FFFFFFFF' } };
-const FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3A5E' } };
+const HEAD = { font: 'FFFFFFFF', fill: 'FF0B3A5E' };
 const DATE_FMT = 'dd-mmm-yyyy hh:mm';
 const STATUS = { new: 'New', confirmed: 'Confirmed', cancelled: 'Cancelled' };
+
+const CARD = [['Uploaded', GREEN], ['Missing', RED]];
+const LOOK = {
+  bold: ['name'],
+  values: { status: [['New', YELLOW], ['Confirmed', GREEN], ['Cancelled', GREY]], aadhaar: CARD, college_id: CARD }
+};
 
 const COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -31,12 +39,11 @@ const COLUMNS = [
   { header: 'Notes', key: 'notes', width: 34 }
 ];
 
-function sheet(wb, name, columns, rows) {
-  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+function sheet(wb, name, columns, rows, look = LOOK) {
+  const ws = wb.addWorksheet(name);
   ws.columns = columns;
-  ws.getRow(1).eachCell((c) => { c.font = HEAD; c.fill = FILL; c.alignment = { vertical: 'middle' }; });
   rows.forEach((r) => ws.addRow(r));
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  finishLook(ws, { head: HEAD, ...look });
   return ws;
 }
 
@@ -79,7 +86,7 @@ export async function sendStudentsExcel(res, rows, events) {
   ], events.map((e) => {
     const c = count.get(e.slug) || { new: 0, confirmed: 0, cancelled: 0 };
     return { event: e.name, category: e.category, tier: e.tier, total: c.new + c.confirmed + c.cancelled, ...c };
-  }));
+  }), { bold: ['event'], values: { total: [[0, YELLOW]] } });
 
   for (const category of [...new Set(events.map((e) => e.category))]) {
     sheet(wb, category, COLUMNS, rows.filter((r) => r.category === category).map(toRow));
