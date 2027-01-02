@@ -2,7 +2,7 @@
 // One-click Excel download, built fresh from the database on every click.
 //
 //   "Summary"        each event: how many students registered
-//   "Colleges"       each college: students and registrations
+//   "Colleges"       each college: students and registrations; its name is a link to its students
 //   "Students"       every student with the list of events they're in
 //   "Registrations"  one row per student per event, with all details
 //   "Team events"       registrations in team events, grouped by event, college and team
@@ -123,6 +123,14 @@ function eventDateCell(value) {
 
 const categoryOf = (r) => (r.category || '').trim() || 'Uncategorised';
 
+// A college's name that jumps to its first row on the Students sheet. It looks the row up when clicked, so it
+// still works after either sheet is sorted. (~ * ? mean something to MATCH, so they are escaped.)
+function collegeLink(college) {
+  const quoted = (v) => `"${v.replace(/"/g, '""')}"`;
+  const row = `MATCH(${quoted(college.replace(/[~*?]/g, '~$&'))},Students!$B:$B,0)`;
+  return { formula: `HYPERLINK("#Students!B"&${row},${quoted(college)})`, result: college };
+}
+
 // tint: colour of each category
 function addRegistrationSheet(wb, name, rows, tint, tab) {
   const ws = wb.addWorksheet(name);
@@ -212,8 +220,11 @@ export function buildWorkbook(registrations, students) {
   ];
   [...perCollege.entries()]
     .sort((a, b) => b[1].registrations - a[1].registrations)
-    .forEach(([college, c]) => colleges.addRow({ college, ...c }));
-  finishLook(colleges, { head: HEAD, bold: ['college'], values: { registrations: [[0, YELLOW]] } });
+    .forEach(([college, c]) => colleges.addRow({ college: collegeLink(college), ...c }));
+  finishLook(colleges, { head: HEAD, values: { registrations: [[0, YELLOW]] } });
+  colleges.getColumn('college').eachCell((cell, row) => {
+    if (row > 1) cell.font = { bold: true, underline: true, color: { argb: 'FF0563C1' } };
+  });
 
   // Students
   const st = wb.addWorksheet(sheetName('Students', used));
