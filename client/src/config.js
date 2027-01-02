@@ -14,7 +14,7 @@ export const SITE = {
   theme: 'ECLIPSE · AGE OF RENAISSANCE',
   college: 'K.P.B. Hinduja College of Commerce',
   address: 'Sadhana House, Pandurang Budhkar Marg, Behind Mahindra Towers, Worli, Mumbai 400018',
-  eventDate: '2027-01-03T01:00:00+05:30',       // countdown target
+  eventDate: '2027-01-03T09:00:00+05:30',       // countdown target
   contactEmail: 'tremor@hindujacollege.com',
   contactPhone: '+91 99494 20780',
   // "Follow us" in the footer

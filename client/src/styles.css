@@ -3137,6 +3137,63 @@ body.nf404-open {
   color: var(--white);
 }
 
+/* When the countdown ends: the cheer and its confetti (pages/Home.jsx, Cheer) */
+.hm-cheer { text-align: center }
+.hm-cheer p { margin: 0 }
+
+.hm-cheer-big {
+  font: 700 clamp(1.9rem, 6vw, 3.4rem)/1.15 Georgia, serif;
+  width: fit-content;
+  background: var(--chrome); /* the same moving white, blue and black as the other headings */
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 16px rgba(42, 180, 255, .5));
+  animation: hm-cheer-pop .8s cubic-bezier(.2, 1.5, .4, 1) backwards, chromeMove 8s linear infinite;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
+}
+
+.hm-cheer .hm-cheer-big { margin: 0 auto }
+
+.hm-cheer-big:hover {
+  transform: translateY(-4px) scale(1.04);
+  filter: drop-shadow(0 0 26px rgba(42, 180, 255, .95));
+}
+
+.hm-cheer .hm-live { margin-top: 12px }
+
+.hm-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hm-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  animation: hm-confetti-fall 3.5s linear both;
+}
+
+@keyframes hm-cheer-pop {
+  from { opacity: 0; transform: scale(.6) }
+}
+
+@keyframes hm-confetti-fall {
+  to { transform: translate(var(--drift), calc(100vh + 50px)) rotate(900deg) }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-cheer-big { animation: none; transition: none }
+  .hm-cheer-big:hover { transform: none }
+  .hm-confetti { display: none }
+}
+
 .hm-cta {
   display: flex;
   justify-content: center;

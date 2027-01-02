@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { isLive } from '../lib/launch.jsx';
 import { MEDIA, SITE } from '../config.js';
 import PageShell from '../components/PageShell.jsx';
+import { useIntroPlaying } from '../components/IntroGate.jsx';
 import { openVenues } from '../components/SchedulePopup.jsx';
 
 // Home page (design from tremor-homepage-source.zip).
@@ -35,6 +36,43 @@ const INTRO = [
   ['compete,', 0], ['network', 0], ['and', 0], ['rise.', 0]
 ];
 
+// What shows in place of the countdown once it ends: a cheer, with confetti once per visit.
+const CHEER_KEY = 'tremor_cheered';
+const CHEER_MS = 7000;
+const CONFETTI = ['#ffffff', '#2ab4ff', '#0f172a', '#9fe9ff', '#0284c7'];
+const cheered = () => { try { return sessionStorage.getItem(CHEER_KEY) === '1'; } catch { return false; } };
+
+function Cheer() {
+  const playing = useIntroPlaying(); // wait for the intro video to finish
+  const [on, setOn] = useState(() => !cheered());
+  const [bits] = useState(() => Array.from({ length: 90 }, (_, i) => ({
+    left: `${Math.random() * 100}%`,
+    background: CONFETTI[i % CONFETTI.length],
+    animationDelay: `${Math.random() * 2.5}s`,
+    animationDuration: `${2.6 + Math.random() * 1.8}s`,
+    '--drift': `${Math.round(Math.random() * 200 - 100)}px`
+  })));
+  useEffect(() => {
+    if (!on || playing) return undefined;
+    const t = setTimeout(() => {
+      try { sessionStorage.setItem(CHEER_KEY, '1'); } catch { /* storage blocked */ }
+      setOn(false);
+    }, CHEER_MS);
+    return () => clearTimeout(t);
+  }, [on, playing]);
+
+  return (
+    <div className="hm-cheer" role="status">
+      <p className="hm-cheer-big">The fest has begun!</p>
+      <p className="hm-live">TREMOR IS LIVE</p>
+      {on && !playing && createPortal(
+        <div className="hm-confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={b} />)}</div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 function Countdown() {
   const target = new Date(SITE.eventDate).getTime();
   const [left, setLeft] = useState(target - Date.now());
@@ -43,7 +81,7 @@ function Countdown() {
     return () => clearInterval(t);
   }, [target]);
 
-  if (left <= 0) return <p className="hm-live">TREMOR IS LIVE</p>;
+  if (left <= 0) return <Cheer />;
 
   const parts = [
     ['Days', Math.floor(left / 86400000)],
