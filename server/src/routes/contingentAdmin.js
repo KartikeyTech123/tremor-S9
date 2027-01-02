@@ -390,9 +390,9 @@ router.get(
       const id = intId(req.query.college_id, 'college');
       const college = await one(`SELECT id, cc_code, name FROM colleges WHERE id = $1`, [id]);
       if (!college) throw httpError(404, 'College not found.');
-      return sendRegistrationsExcel(res, { collegeId: college.id, label: college.cc_code || college.name });
+      return sendRegistrationsExcel(res, { marks: true, collegeId: college.id, label: college.cc_code || college.name });
     }
-    return sendRegistrationsExcel(res, { collegeId: null, label: 'all-colleges' });
+    return sendRegistrationsExcel(res, { marks: true, collegeId: null, label: 'all-colleges' });
   })
 );
 

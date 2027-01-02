@@ -13,6 +13,9 @@
 // Highlights (see excelLook.js): each category has its own colour, in the cells and on the sheet tabs;
 // red = phone, email, department or year missing; yellow = a student or college with no event yet.
 //
+// The team's file (marks: true) also has empty columns to fill in by hand on every registrations sheet:
+// Status (a Yes / No list) and the replacement's name, number and CC. Colleges don't get these.
+//
 // Used by:
 //   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
 //   CL / ACL                  -> only their own college
@@ -20,7 +23,7 @@
 import ExcelJS from 'exceljs';
 import { many } from './db.js';
 import { teamSize } from './teamSize.js';
-import { finishLook, colours, YELLOW } from './excelLook.js';
+import { finishLook, colours, GREEN, RED, YELLOW } from './excelLook.js';
 
 const REG_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -38,6 +41,15 @@ const REG_COLUMNS = [
   { header: 'Registered By', key: 'addedBy', width: 20 },
   { header: 'Registered On', key: 'registeredAt', width: 18 }
 ];
+
+// Empty columns the team fills in, placed right after the student's name
+const MARK_COLUMNS = [
+  { header: 'Status', key: 'status', width: 10 },
+  { header: 'Replacement Name', key: 'repName', width: 26 },
+  { header: 'Replacement Number', key: 'repPhone', width: 18 },
+  { header: 'Replacement CC', key: 'repCc', width: 14 }
+];
+const MARKED_COLUMNS = REG_COLUMNS.flatMap((c) => (c.key === 'name' ? [c, ...MARK_COLUMNS] : [c]));
 
 const STUDENT_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -131,10 +143,10 @@ function collegeLink(college) {
   return { formula: `HYPERLINK("#Students!B"&${row},${quoted(college)})`, result: college };
 }
 
-// tint: colour of each category
-function addRegistrationSheet(wb, name, rows, tint, tab) {
+// tint: colour of each category; marks: with the columns the team fills in
+function addRegistrationSheet(wb, name, rows, { tint, marks }, tab) {
   const ws = wb.addWorksheet(name);
-  ws.columns = REG_COLUMNS;
+  ws.columns = marks ? MARKED_COLUMNS : REG_COLUMNS;
   rows.forEach((r, i) => {
     ws.addRow({
       sr: i + 1,
@@ -157,13 +169,23 @@ function addRegistrationSheet(wb, name, rows, tint, tab) {
   ws.getColumn('team').alignment = { horizontal: 'left' };
   ws.getColumn('eventDate').numFmt = 'dd-mmm-yyyy';
   ws.getColumn('registeredAt').numFmt = 'dd-mmm-yyyy hh:mm';
+  if (marks) {
+    ws.getColumn('repPhone').numFmt = '@'; // text, so a leading + or 0 is kept
+    if (rows.length) {
+      const { letter } = ws.getColumn('status');
+      ws.dataValidations.add(`${letter}2:${letter}${rows.length + 1}`, {
+        type: 'list', allowBlank: true, formulae: ['"Yes,No"'],
+        showErrorMessage: true, errorTitle: 'Status', error: 'Pick Yes or No from the list.'
+      });
+    }
+  }
   finishLook(ws, {
     head: HEAD, tab, bold: ['name'], missing: ['phone', 'email', 'department', 'year'], groups: ['event', 'college', 'team'],
-    values: { category: [...tint] }
+    values: { category: [...tint], ...(marks ? { status: [['Yes', GREEN], ['No', RED]] } : {}) }
   });
 }
 
-export function buildWorkbook(registrations, students) {
+export function buildWorkbook(registrations, students, { marks = false } = {}) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Tremor S9 website';
   wb.created = new Date();
@@ -177,6 +199,7 @@ export function buildWorkbook(registrations, students) {
   }
 
   const tint = colours(byCategory.keys());
+  const look = { tint, marks };
 
   // Summary: per event
   const summary = wb.addWorksheet(sheetName('Summary', used));
@@ -245,7 +268,7 @@ export function buildWorkbook(registrations, students) {
   });
   finishLook(st, { head: HEAD, bold: ['name'], missing: ['phone', 'email', 'department', 'year'], groups: ['college'], values: { eventCount: [[0, YELLOW]] } });
 
-  addRegistrationSheet(wb, sheetName('Registrations', used), registrations, tint);
+  addRegistrationSheet(wb, sheetName('Registrations', used), registrations, look);
 
   // Team events and individual events, each on its own sheet. An event is individual when its facts
   // say so ("Individual", "1 Participant"); with no size written, it is a team event if any of its
@@ -259,10 +282,10 @@ export function buildWorkbook(registrations, students) {
     const size = teamSize(Array.isArray(facts) ? facts : []);
     solo.set(r.event_id, size.solo || (size.min === null && !hasTeam.has(r.event_id)));
   }
-  addRegistrationSheet(wb, sheetName('Team events', used), registrations.filter((r) => !solo.get(r.event_id)), tint);
-  addRegistrationSheet(wb, sheetName('Individual events', used), registrations.filter((r) => solo.get(r.event_id)), tint);
+  addRegistrationSheet(wb, sheetName('Team events', used), registrations.filter((r) => !solo.get(r.event_id)), look);
+  addRegistrationSheet(wb, sheetName('Individual events', used), registrations.filter((r) => solo.get(r.event_id)), look);
 
-  for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list, tint, tint.get(cat));
+  for (const [cat, list] of byCategory) addRegistrationSheet(wb, sheetName(cat, used), list, look, tint.get(cat));
 
   // One sheet per event that has registrations, named after the event, grouped by college and team
   const byEvent = new Map();
@@ -270,17 +293,17 @@ export function buildWorkbook(registrations, students) {
     if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []);
     byEvent.get(r.event_id).push(r);
   }
-  for (const list of byEvent.values()) addRegistrationSheet(wb, sheetName(list[0].event_name, used), list, tint, tint.get(categoryOf(list[0])));
+  for (const list of byEvent.values()) addRegistrationSheet(wb, sheetName(list[0].event_name, used), list, look, tint.get(categoryOf(list[0])));
   return wb;
 }
 
-/** Builds and streams the file. collegeId = null means every college. */
-export async function sendRegistrationsExcel(res, { collegeId = null, label = 'registrations' } = {}) {
+/** Builds and streams the file. collegeId = null means every college; marks adds the team's columns to fill in. */
+export async function sendRegistrationsExcel(res, { collegeId = null, label = 'registrations', marks = false } = {}) {
   const [registrations, students] = await Promise.all([
     fetchRegistrationRows(collegeId),
     fetchStudentRows(collegeId)
   ]);
-  const wb = buildWorkbook(registrations, students);
+  const wb = buildWorkbook(registrations, students, { marks });
   const today = new Date().toISOString().slice(0, 10);
   const safe = String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'registrations';
 
