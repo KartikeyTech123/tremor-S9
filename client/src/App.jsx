@@ -5,6 +5,7 @@ import IntroGate from './components/IntroGate.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import SchedulePopup from './components/SchedulePopup.jsx';
+import ChatBot from './components/ChatBot.jsx';
 import { track } from './lib/track.js';
 import { loadAnalytics, pageView } from './lib/analytics.js';
 import { applySeo } from './lib/seo.js';
@@ -71,6 +72,8 @@ export default function App() {
       <Navbar />
       {/* The three days and their venues, shown once when someone opens the site */}
       <SchedulePopup />
+      {/* "Ask Tremor": answers about events, venues, caps, signing in and registering */}
+      <ChatBot />
       {/* While a page's file downloads, the current page stays on screen */}
       <Suspense fallback={<div className="route-wrap" aria-busy="true" />}>
       <div key={pathname} className="route-wrap">
