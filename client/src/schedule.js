@@ -16,10 +16,10 @@ export const DAYS = [
   { n: 1, date: 'Sunday, 3 January 2027', short: '3 Jan', title: 'Management Day', places: [{ what: 'Management events', venue: 'hinduja' }] },
   { n: 2, date: 'Monday, 4 January 2027', short: '4 Jan', title: 'Cultural Day', places: [{ what: 'Cultural events', venue: 'auditorium' }] },
   {
-    n: 3, date: 'Tuesday, 5 January 2027', short: '5 Jan', title: 'Sports, E-Sports & Pro Night', places: [
+    n: 3, date: 'Tuesday, 5 January 2027', short: '5 Jan', title: 'Sports, E-Sports & PRONITE', places: [
       { what: 'Sports', venue: 'turf' },
       { what: 'E-Sports', venue: 'cafe' },
-      { what: 'Wrath of .WAV & Pro Night', venue: 'lawn' }
+      { what: 'Wrath of .WAV & PRONITE', venue: 'lawn' }
     ]
   }
 ];
