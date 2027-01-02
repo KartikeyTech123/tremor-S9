@@ -28,7 +28,7 @@
 
 import crypto from 'node:crypto';
 import express from 'express';
-import { one, many, exec, ACCOUNT_ROLES } from '../db.js';
+import { one, many, exec, pool, ACCOUNT_ROLES } from '../db.js';
 import {
   httpError, wrap, exposeErrors, intId, refId, cleanEmail, cleanParticipant, text
 } from '../contingentShared.js';
