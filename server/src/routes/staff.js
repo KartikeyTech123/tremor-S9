@@ -18,6 +18,7 @@ import { locate, geoAvailable } from '../geo.js';
 import {
   listFestEvents, listOlderEvents, toEvent, freeSlug, syncSignups, CATEGORY_ORDER, TIERS, EVENT_STATUSES
 } from '../festEvents.js';
+import { capUsage } from '../caps.js';
 
 const router = Router();
 
@@ -111,6 +112,13 @@ const eventValues = (f) => [
 
 router.get('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {
   res.json({ events: await listFestEvents(), older: await listOlderEvents() });
+}));
+
+// How full every event with a cap is (caps.js). PR sees it too, in "Student registrations".
+router.get('/caps', requireRole('cp', 'events', 'pr'), wrap(async (req, res) => {
+  const [events, caps] = await Promise.all([listFestEvents(), capUsage()]);
+  res.json(events.filter((e) => caps.has(String(e.id)))
+    .map((e) => ({ id: e.id, category: e.category, ...caps.get(String(e.id)) })));
 }));
 
 router.post('/events', requireRole(...EVENT_EDITORS), wrap(async (req, res) => {

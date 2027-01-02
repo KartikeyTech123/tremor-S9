@@ -11876,3 +11876,68 @@ video {
     animation: none
   }
 }
+
+/* =====================================================================
+   STAFF DASHBOARD · Event caps: how full each event is · components/CapsPanel.jsx
+   ===================================================================== */
+.caps {
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px
+}
+
+.caps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px
+}
+
+.caps-head .sub { margin: 0 }
+.caps-head .btn { margin-left: auto }
+.caps-sum { color: #34e08f; font-weight: 600 }
+.caps-sum.is-full { color: #ff8e97 }
+
+.caps-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none
+}
+
+.caps-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-content: space-between;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: .85rem
+}
+
+.caps-list li.is-full {
+  border-color: #ff8e97;
+  background: rgba(255, 85, 96, .1)
+}
+
+.caps-name { grid-column: 1 / -1; font-weight: 600; overflow-wrap: anywhere }
+.caps-name small { display: block; font-weight: 400; color: var(--muted) }
+.caps-read { font-variant-numeric: tabular-nums }
+.caps-left { color: #34e08f; font-weight: 600; text-align: right }
+.is-full .caps-left { color: #ff8e97 }
+
+.caps-bar {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(159, 233, 255, .14);
+  overflow: hidden
+}
+
+.caps-bar i { display: block; height: 100%; background: #34e08f }
+.is-full .caps-bar i { background: #ff8e97 }

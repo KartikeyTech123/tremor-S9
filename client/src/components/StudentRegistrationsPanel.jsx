@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, staffCollegesApi, formatDate } from '../lib/api.js';
+import CapsPanel from './CapsPanel.jsx';
 import StudentDocs from './StudentDocs.jsx';
 import EventsPageSignups from './EventsPageSignups.jsx';
 
@@ -161,6 +162,8 @@ export default function StudentRegistrationsPanel({ readOnly = false }) {
           </a>
         </div>
       )}
+
+      <CapsPanel />
 
       <div className="sx-stats">
         <div className="sx-stat sx-stat-main"><b>{totals.students}</b><span>students</span></div>

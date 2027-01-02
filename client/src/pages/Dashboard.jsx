@@ -5,6 +5,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useAuth, canEdit, staffTitle, fullTitle, DEPARTMENTS, DEPARTMENT_NAME, } from '../lib/auth.jsx';
 import { CATEGORIES, CATEGORY_ORDER, POINTS, TIERS } from '../eventsData.js';
+import CapsPanel from '../components/CapsPanel.jsx';
 import CollegesPanel from '../components/CollegesPanel.jsx';
 import StudentRegistrationsPanel from '../components/StudentRegistrationsPanel.jsx';
 import GoogleFormsPanel from '../components/GoogleFormsPanel.jsx';
@@ -302,6 +303,7 @@ function EventsTab({ readOnly }) {
 
   return (
     <div className="list">
+      <CapsPanel refresh={data.events} />
       <DownloadRegistrations />
       <p className="muted">
         These are the {data.events.length} events on the <Link to="/events" target="_blank" rel="noopener">Events page</Link>.
