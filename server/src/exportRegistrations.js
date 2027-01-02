@@ -14,7 +14,7 @@
 // red = phone, email, department or year missing; yellow = a student or college with no event yet.
 //
 // The team's file (marks: true) also has empty columns to fill in by hand on every registrations sheet:
-// Status (a Yes / No list) and the replacement's name, number and CC. Colleges don't get these.
+// Status (green, a Yes / No list) and the replacement's name, number and CC (red). Colleges don't get these.
 //
 // Used by:
 //   CP / PR HOD / Events HOD  -> every college (or one, with ?college_id=)
@@ -23,7 +23,7 @@
 import ExcelJS from 'exceljs';
 import { many } from './db.js';
 import { teamSize } from './teamSize.js';
-import { finishLook, colours, GREEN, RED, YELLOW } from './excelLook.js';
+import { finishLook, colours, withMarks, addMarks, MARK_LOOK, YELLOW } from './excelLook.js';
 
 const REG_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -41,15 +41,6 @@ const REG_COLUMNS = [
   { header: 'Registered By', key: 'addedBy', width: 20 },
   { header: 'Registered On', key: 'registeredAt', width: 18 }
 ];
-
-// Empty columns the team fills in, placed right after the student's name
-const MARK_COLUMNS = [
-  { header: 'Status', key: 'status', width: 10 },
-  { header: 'Replacement Name', key: 'repName', width: 26 },
-  { header: 'Replacement Number', key: 'repPhone', width: 18 },
-  { header: 'Replacement CC', key: 'repCc', width: 14 }
-];
-const MARKED_COLUMNS = REG_COLUMNS.flatMap((c) => (c.key === 'name' ? [c, ...MARK_COLUMNS] : [c]));
 
 const STUDENT_COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -146,7 +137,7 @@ function collegeLink(college) {
 // tint: colour of each category; marks: with the columns the team fills in
 function addRegistrationSheet(wb, name, rows, { tint, marks }, tab) {
   const ws = wb.addWorksheet(name);
-  ws.columns = marks ? MARKED_COLUMNS : REG_COLUMNS;
+  ws.columns = marks ? withMarks(REG_COLUMNS) : REG_COLUMNS;
   rows.forEach((r, i) => {
     ws.addRow({
       sr: i + 1,
@@ -169,19 +160,11 @@ function addRegistrationSheet(wb, name, rows, { tint, marks }, tab) {
   ws.getColumn('team').alignment = { horizontal: 'left' };
   ws.getColumn('eventDate').numFmt = 'dd-mmm-yyyy';
   ws.getColumn('registeredAt').numFmt = 'dd-mmm-yyyy hh:mm';
-  if (marks) {
-    ws.getColumn('repPhone').numFmt = '@'; // text, so a leading + or 0 is kept
-    if (rows.length) {
-      const { letter } = ws.getColumn('status');
-      ws.dataValidations.add(`${letter}2:${letter}${rows.length + 1}`, {
-        type: 'list', allowBlank: true, formulae: ['"Yes,No"'],
-        showErrorMessage: true, errorTitle: 'Status', error: 'Pick Yes or No from the list.'
-      });
-    }
-  }
+  if (marks) addMarks(ws);
   finishLook(ws, {
     head: HEAD, tab, bold: ['name'], missing: ['phone', 'email', 'department', 'year'], groups: ['event', 'college', 'team'],
-    values: { category: [...tint], ...(marks ? { status: [['Yes', GREEN], ['No', RED]] } : {}) }
+    values: { category: [...tint], ...(marks ? MARK_LOOK.values : {}) },
+    columns: marks ? MARK_LOOK.columns : {}
   });
 }
 

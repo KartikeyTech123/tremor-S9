@@ -11,7 +11,7 @@
 // Used by CP and PR HOD (Dashboard -> Student registrations -> Download Excel).
 
 import ExcelJS from 'exceljs';
-import { finishLook, GREEN, GREY, RED, YELLOW } from './excelLook.js';
+import { finishLook, withMarks, addMarks, MARK_LOOK, GREEN, GREY, RED, YELLOW } from './excelLook.js';
 
 const HEAD = { font: 'FFFFFFFF', fill: 'FF0B3A5E' };
 const DATE_FMT = 'dd-mmm-yyyy hh:mm';
@@ -22,6 +22,9 @@ const LOOK = {
   bold: ['name'],
   values: { status: [['New', YELLOW], ['Confirmed', GREEN], ['Cancelled', GREY]], aadhaar: CARD, college_id: CARD }
 };
+
+// The Sports individuals file also has the columns the team fills in (excelLook.js)
+const SOLO_LOOK = { ...LOOK, values: { ...LOOK.values, ...MARK_LOOK.values }, columns: MARK_LOOK.columns };
 
 const COLUMNS = [
   { header: 'Sr No', key: 'sr', width: 7 },
@@ -43,6 +46,7 @@ function sheet(wb, name, columns, rows, look = LOOK) {
   const ws = wb.addWorksheet(name);
   ws.columns = columns;
   rows.forEach((r) => ws.addRow(r));
+  if (look === SOLO_LOOK) addMarks(ws);
   finishLook(ws, { head: HEAD, ...look });
   return ws;
 }
@@ -122,10 +126,12 @@ export async function sendSportsSoloExcel(res, rows, sportsEvents) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Tremor';
   const used = new Set();
-  const cols = COLUMNS.filter((c) => c.key !== 'category');
-  sheet(wb, sheetName('All sports individuals', used), cols, rows.map(toRow));
+  // "Status" is the Yes / No column here, so the sign-up's own status (New, Confirmed ...) is named apart
+  const cols = withMarks(COLUMNS.filter((c) => c.key !== 'category')
+    .map((c) => (c.key === 'status' ? { ...c, header: 'Sign-up status' } : c)));
+  sheet(wb, sheetName('All sports individuals', used), cols, rows.map(toRow), SOLO_LOOK);
   for (const e of sportsEvents) {
-    sheet(wb, sheetName(e.name, used), cols, rows.filter((r) => r.event_slug === e.slug).map(toRow));
+    sheet(wb, sheetName(e.name, used), cols, rows.filter((r) => r.event_slug === e.slug).map(toRow), SOLO_LOOK);
   }
   await send(res, wb, 'tremor-sports-individual');
 }
